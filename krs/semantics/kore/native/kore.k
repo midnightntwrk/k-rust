@@ -1960,7 +1960,7 @@ module KORE-NATIVE
   // before any reader runs.
   rule <k> read(scope(_, X, C, L), Cm) => judge(readSentences(L, sig(.Map, .Map, .List, C)), Cm &&C ovlArgCheck(L), aliasDefs(L), cellDecls(L)) </k>
        <missing> _ => X </missing>
-       <attrs> _ => withSymOrder(sortAttrs(L, symAttrs(L)), L) </attrs>
+       <attrs> _ => writtenCensus(withSymOrder(sortAttrs(L, symAttrs(L)), L), L) </attrs>   // the census of the MInt literals the scope's sentences write (MINTCENSUS3, section 16)
 
   // The axioms of the theory: each written one read through its aliases (section 15), then the
   // expanded ones but the errata ("errata", above; keptAxioms and errataCheck at aliasRead, below).
@@ -2001,9 +2001,10 @@ module KORE-NATIVE
   syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
   // Ax is the theory k-rust-a8's ruling of 2026-12-01 (2) names: the axioms of $MODULE and of its
   // transitive import closure (visit, importsOf, section 1), after the errata (keptAxioms, aliasRead),
-  // and no claim (a claim sentence answers ticketClaim before this verdict, readSentence). The
-  // census of MInt literals reads the same closure plus the input evaluated, here the start; kore.k
-  // has no prove entry, and one would pass the claim under proof where P stands.
+  // and no claim (readSentence leaves a claim out of the theory, t692-claim-no-axiom). The census of
+  // MInt literals reads more: every sentence of the closure as written, claims and errata included
+  // (writtenCensus, MINTCENSUS3), plus the input evaluated, here the start; kore.k has no prove
+  // entry, and one would pass the claim under proof where P stands.
   // The start's literals are searched here, first ("the order of the checks", K149): a start holding
   // a literal that checks 0 or 0b would refuse in the text is no valid KORE pattern
   // (kk:t492-raw-non-ascii-literal (4)), and is refused by the entry of the character's class, as a
@@ -2024,6 +2025,9 @@ module KORE-NATIVE
   // what the pattern denotes, so a literal written in an argument the alias drops still marks its
   // sort (boot{}(0p16) := go writes 16 at SortMInt{SortW}). <start> keeps the census's reading of the
   // literals expansion brings in from an alias's right side, as the axioms' are read (Ax expanded).
+  // MINTCENSUS3 (VMINT-01, -03, -04): the census continues the one read took of every sentence of the
+  // scope as written (writtenCensus, section 16), so an axiom's literal an alias drops, an alias's
+  // right side, an erratum and a claim count as the start's written literals do.
   rule [t463-start-literals-after-validity]: <k> verdict(pass, _) => rawClassed(rawInPat(nonAsciiChar, W)) </k>
        <written> W:KorePattern </written>
     requires rawInPat(rawChar, W)
@@ -2032,7 +2036,7 @@ module KORE-NATIVE
        <written> W:KorePattern </written>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-       <attrs> At => At:Map [ mintLitsKey <- mintLitXs(At, ListItem(W) ListItem(P) Ax) ] </attrs>   // PARAM5's census of MInt literals over the axioms and the start, as written and as expanded (mintLitXs, section 16)
+       <attrs> At => At:Map [ mintLitsKey <- mintLitsIn(At, ListItem(W) ListItem(P) Ax, mintLitsAt(At)) ] </attrs>   // PARAM5's census of MInt literals: the scope's sentences as written (read's writtenCensus), the start as written, and the start and axioms as expanded (MINTCENSUS3, section 16)
     requires notBool rawInPat(rawChar, W)
   rule <k> theoryHeld(Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
@@ -8656,8 +8660,23 @@ module KORE-NATIVE
   // ground; it may apply function symbols (fnTerm), and is evaluated first (begin).
   rule <k> stepFrom => sortChecked(sortOf(names(So, Sy), P), P) </k>
        <start> P:KorePattern </start>
+       <written> W </written>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
+    requires notBool writtenBindFault(W)
+  // MINTCENSUS3 (VMINT-05): a binder of the start as written whose bound name occurs free in its
+  // body at another sort (\exists{S}(X:B, X:S)) fails kk:t418-variable-binding (3), and
+  // kk:t463-start-not-valid-pattern (5) case 5 refuses such a start, (6)-(7) after the text's
+  // verdict. Validity is the written pattern's: an alias whose right side drops the argument holding
+  // the binder (ignore{}(@X) := a) erases it from <start>, and sortOf compares no binder's sort, so
+  // the condition is read on <written>, after the text's verdict and the start's raw literals.
+  rule [t463-start-binder-refused]: <k> stepFrom => .K </k>
+       <written> W </written>
+       <answer> _ => refused(startNotValidPattern()) </answer>
+    requires writtenBindFault(W)
+  syntax Bool ::= writtenBindFault(K) [function, total, symbol(writtenBindFault)]
+  rule writtenBindFault(P:KorePattern) => notBool bindersAgree(P)
+  rule writtenBindFault(_) => false [owise]
   rule <k> sortChecked(sorted(S:KoreSort, pass), P:KorePattern) => groundChecked(fnTerm(Sy, At, P, false), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
@@ -10048,6 +10067,14 @@ module KORE-NATIVE
   //     (A < B < C makes inj{A,C}(a) = inj{B,C}(inj{A,B}(a)), and an apart axiom can empty
   //     inj{A,B}), so M' is not shown a model. The premise is read from the attributes themselves:
   //     subPairs over the stated sentences and every rewrite axiom finds no pair.
+  //     MINTCENSUS3 (VMINT-09): or no pair the conventions read at F{Ss}. M' changes F at the
+  //     instance Ss alone. t399 [ruling.kore] (5) adds, at a chain A < B < C of the closed relation,
+  //     a sentence at the instances (B, C), (A, B) and (A, C), and at a pair A < B one at (A, B):
+  //     every instance a convention sentence names is a pair of the closed relation. So where Ss is
+  //     two ground sorts (S, T) and (S, T) is not in the closure of the written pairs (unitSubOf's,
+  //     every pair ground), no convention sentence names F{S, T}: each holds in M' as in M, and the
+  //     pair (U, V) of a sentence that touches neither keeps the proof. Any other Ss, a pair with a
+  //     sort variable, or (S, T) in the closure (directly or by a chain, S < U < T) keeps the ticket.
   //   - The rewrite axioms (appStartRules): F occurs in a right side only at its top at arguments
   //     holding no F (appRight); a left side holding F is F{Ss}(A'1, .., A'n) itself, ground, its
   //     arguments holding no F (appLeftShape). At the step's sort (appStepRules) each left side is T
@@ -10094,11 +10121,29 @@ module KORE-NATIVE
        andBool notBool ctorSelected(cxSy(Cx), cxAt(Cx), F)
        andBool appStartDecl(cxAt(Cx), So, F, cxSy(Cx)::Map [ F ] orDefault F, Ss)
        andBool appSortAlone(cxAt(Cx), cxSy(Cx), F, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), symIds(cxAt(Cx)))
-       andBool appStated(F, St) andBool subPairs(St AR) ==K .List   // no subsort{A, B}() on any axiom (MINTCENSUS2, above)
+       andBool appStated(F, St) andBool heldSubFree(Ss, subPairs(St AR))   // no subsort pair the conventions read at F{Ss} (MINTCENSUS2, MINTCENSUS3, above)
        andBool appStartRules(F, Ss, AR)
        andBool appStepRules(Cx, F, Ss, T, `kore'App`(F, Ss, Ps), Rs)
     requires F in_keys(cxSy(Cx))
   rule heldAppStartEnd(_, _, _, _, _, _, _, _) => false [owise]
+  // MINTCENSUS3 (VMINT-09, above): the written pairs leave F{Ss} out of every convention sentence.
+  syntax Bool ::= heldSubFree(KoreSorts, List)  [function, total, symbol(heldSubFree)]   // Ss, the written pairs
+                | pairsGround(List)             [function, total, symbol(pairsGround)]
+                | sortGround(KoreSort)          [function, total, symbol(sortGround)]
+                | sortsGround(KoreSorts)        [function, total, symbol(sortsGround)]
+  rule heldSubFree(_, .List) => true
+  rule heldSubFree(`kore'Sorts`(S:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)), Ps:List)
+    => sortGround(S) andBool sortGround(T) andBool pairsGround(Ps)
+       andBool notBool subBelow(S, T) in subClosure(supersOf(Ps, .Map), Ps)
+    requires Ps =/=K .List
+  rule heldSubFree(_, _) => false [owise]
+  rule pairsGround(.List) => true
+  rule pairsGround(ListItem(subPair(A:KoreSort, B:KoreSort)) L) => sortGround(A) andBool sortGround(B) andBool pairsGround(L)
+  rule pairsGround(_) => false [owise]
+  rule sortGround(`kore'Sort'App`(_:KoreId, Ss:KoreSorts)) => sortsGround(Ss)
+  rule sortGround(_) => false [owise]   // a sort variable
+  rule sortsGround(.KoreSorts) => true
+  rule sortsGround(`kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => sortGround(S) andBool sortsGround(Ss)
   rule appStart(Cx, Sg, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, As:KorePatterns), F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
     => G ==K F andBool Gs ==K Ss
        andBool freeVars(`kore'App`(G, Gs, As), .Set) ==K .Set
@@ -29184,6 +29229,19 @@ module KORE-NATIVE
        <sorts> So </sorts>
        <symbols> Sy </symbols>
   rule [start-read-stopped]: <k> startRead(expStop(T), C, Ax, _, Lc) => aliasVerdict(C &&C partial(T), Ax, Lc) </k>
+       <written> W </written>
+    requires notBool writtenRaw(W)
+  // MINTCENSUS3 (VMINT-06): a start whose expansion stops (a reading no entry gives) but whose
+  // written text holds a literal the lexical production refuses is no valid KORE pattern
+  // (kk:t492-raw-non-ascii-literal (3)-(5)), whatever its expansion would mean: the stop is not kept,
+  // so the verdict's raw search over <written> refuses it ([t463-start-literals-after-validity]),
+  // after the text's own checks (C, which a ticket of the text's keeps).
+  rule [start-read-stopped-raw]: <k> startRead(expStop(_), C, Ax, _, Lc) => aliasVerdict(C, Ax, Lc) </k>
+       <written> W </written>
+    requires writtenRaw(W)
+  syntax Bool ::= writtenRaw(K) [function, total, symbol(writtenRaw)]
+  rule writtenRaw(P:KorePattern) => rawInPat(rawChar, P)
+  rule writtenRaw(_) => false [owise]
 
   // kk:t751-string-literal-pattern (5): an alias of $MODULE's scope (Ad holds exactly those) whose
   // right side is a string literal alone leaves the module no theory whichever way 4c goes
@@ -32814,26 +32872,39 @@ module KORE-NATIVE
   // (4) leave it open, and t454 (2) tests an instance by its sorts, so a width per application is no
   // sentence's (a8's ruling on DEEPREVIEW Q35, (c)): ticketMIntWidth, before any value is read
   // (KRULES). PARAM2's getMInt and updateMInt read the same test (listMIntParamAt, below).
-  rule [t454-instance-width-unruled]: mintParamAt(Cx, _, `kore'App`(_:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(_:KorePatterns))
+  rule [t454-instance-width-unruled]: mintParamAt(Cx, _, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(_:KorePatterns))
     => evStop(unsupported(ticketMIntWidth()))
-    requires instUnruled(cxAt(Cx), Ss) [priority(45)]
-  syntax Bool ::= instUnruled(Map, KoreSorts)   [function, total, symbol(instUnruled)]
-                | paramUnruled(Map, KoreSort)   [function, total, symbol(paramUnruled)]
-  rule instUnruled(_, .KoreSorts) => false
-  rule instUnruled(At, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => paramUnruled(At, S) orBool instUnruled(At, Ss)
+    requires declUnruled(cxAt(Cx), cxSy(Cx)::Map [ F ] orDefault F, Ss) [priority(45)]
+  // MINTCENSUS3 (VMINT-02, VMINT-07; replaces MINTCENSUS2's recursion into a sort argument): which X
+  // is tested. t454 (4) tests an instance at its MInt places, each "a sort SortMInt{X}, SortMInt
+  // declared with hook{}("MINT.MInt")", and the width there is X's, the immediate argument of the
+  // MInt sort at that place, whatever X's form; t454 (1) makes the instance the declaration's
+  // signature at the sort arguments. So the places are read from the declaration with the sort
+  // arguments substituted (as t823-no-width-instance reads them): gm{I}(L, I) at SortMInt{SortW} and
+  // gm{W}(L, SortMInt{W}) at SortW both have the place SortMInt{SortW}, and X is SortW; a width the
+  // declaration fixes (gm{L}(L, SortMInt{SortW}) at SortL) is a place too; gm{W}(L, SortMInt{W}) at
+  // SortMInt{SortW} has the place SortMInt{SortMInt{SortW}}, and X is SortMInt{SortW}, whose own
+  // literals are read, not SortW's (a conflict at SortW says nothing of the width SortMInt{SortW}
+  // writes). The census keys each X whole, a sort with arguments included (mintLitAdd).
+  syntax Bool ::= declUnruled(Map, KItem, KoreSorts)                 [function, total, symbol(declUnruled)]    // attributes, F's declaration, its sort arguments
+                | instUnruled(Map, Inst, KoreSorts, KoreSort)        [function, total, symbol(instUnruled)]
+                | placesUnruled(Map, KoreSorts)                      [function, total, symbol(placesUnruled)]
+                | paramUnruled(Map, KoreSort)                        [function, total, symbol(paramUnruled)]   // X of a place SortMInt{X}
+  rule declUnruled(At, sym(Vs:KoreSortVars, As:KoreSorts, R:KoreSort, _), Ss:KoreSorts) => instUnruled(At, instOf(Vs, Ss, .Map), As, R)
+  rule declUnruled(_, _, _) => false [owise]   // an alias, or no declaration (mintParamApp admits none)
+  rule instUnruled(At, theta(Th), As:KoreSorts, R:KoreSort) => placesUnruled(At, `kore'Sorts`(substSort(Th, R), substSorts(Th, As)))
+  rule instUnruled(_, _, _, _) => false [owise]   // another number of sort arguments (paramCount)
+  rule placesUnruled(_, .KoreSorts) => false
+  rule placesUnruled(At, `kore'Sorts`(`kore'Sort'App`(N:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), Ss:KoreSorts))
+    => (hookIs(At, N, "MINT.MInt") andBool paramUnruled(At, X)) orBool placesUnruled(At, Ss)
+  rule placesUnruled(At, `kore'Sorts`(_:KoreSort, Ss:KoreSorts)) => placesUnruled(At, Ss) [owise]
   rule [t454-census-parted-width]: paramUnruled(At, `kore'Sort'App`(X:KoreId, .KoreSorts))
     => nameWidth(idString(X)) ==K rwNone andBool litWidthAt(At, `kore'Sort'App`(X, .KoreSorts)) ==K rwUnruled
-  // MINTCENSUS2 (REV6-04): a sort argument may be the MInt sort itself. t454 (4) tests an instance at
-  // its MInt places, each "a sort SortMInt{X}, SortMInt declared with hook{}("MINT.MInt")", and the
-  // width there is X's. Where a sort argument lands is the declaration's choice: gm{I}(L, I) at the
-  // sort argument SortMInt{SortW} puts SortMInt{SortW} at the MInt place, as gm{W}(L, SortMInt{W})
-  // does at the sort argument SortW, and both instances are the one symbol at the sorts (L,
-  // SortMInt{SortW}) (t454 (1)). So the X whose literals of two suffixes leave the instance unruled
-  // (Q35 (c)) is read inside a sort argument that is a MINT.MInt sort, as well as at the argument.
-  rule [t454-census-parted-width-inner]: paramUnruled(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)))
-    => paramUnruled(At, X)
-    requires hookIs(At, N, "MINT.MInt")
-  rule paramUnruled(_, _) => false [owise]
+  // An X with sort arguments has no name t800 reads (resultWidth, sortWidth: its width is its
+  // literals'), so two suffixes there leave it unruled whatever its head is called.
+  rule [t454-census-parted-width-compound]: paramUnruled(At, `kore'Sort'App`(X:KoreId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)))
+    => litWidthAt(At, `kore'Sort'App`(X, `kore'Sorts`(S, Ss))) ==K rwUnruled
+  rule paramUnruled(_, _) => false [owise]   // a sort variable: no instance is ground there
   rule mintParamAt(_, _, _, argNone) => vals(.List)
   rule mintParamAt(_, _, _, argStop(E)) => E
   rule mintParamAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: mintParamApp admits none
@@ -32909,8 +32980,8 @@ module KORE-NATIVE
   rule listMIntParamAt("LIST.sizeMInt", Cx, Sg, Stk, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, sizeMIntAt(plainHook(Cx, F), Cx, Sg, Stk, Th, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), Ps))
     requires F in_keys(cxSy(Cx))
-  rule listMIntParamAt(H, Cx, _, _, _, _:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) => evStop(unsupported(ticketMIntWidth()))
-    requires (H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt") andBool instUnruled(cxAt(Cx), Ss) [priority(45)]   // Q35 (c), at mintParamAt's rule t454-instance-width-unruled
+  rule listMIntParamAt(H, Cx, _, _, _, F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) => evStop(unsupported(ticketMIntWidth()))
+    requires (H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt") andBool declUnruled(cxAt(Cx), cxSy(Cx)::Map [ F ] orDefault F, Ss) [priority(45)]   // Q35 (c), at mintParamAt's rule t454-instance-width-unruled
   rule listMIntParamAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) => collAt(H, Cx, Sg, Stk, Th, F, Ps) [owise]
 
   // ---------------------------------------------------------------- PARAM5, PARAM6: a MINT hook at an instance of no width
@@ -32949,8 +33020,8 @@ module KORE-NATIVE
   // attribute map under mintLitsKey, a key no KORE name is, as cellsKey (section 12): a Map from each
   // X at which a \dv of a sort hooked MINT.MInt is written to the width its MInt literals write (the
   // suffix of each string read as MInt's token, mintDec, as litOf reads it): rwN(N) where every
-  // literal there has the suffix N, rwUnruled where two suffixes sit there, rwNone where only strings
-  // of no literal's form do (litWidthJoin, joined by the widths' equality as each \dv is read, so no
+  // literal there has the suffix N, rwUnruled where two suffixes sit there; a string of no literal's
+  // form adds no entry (MINTCENSUS3, below) (litWidthJoin, joined by the widths' equality as each \dv is read, so no
   // Set of widths is matched). So the configuration holds no second copy of the text. mintLits is its
   // keys, the sorts t823-writes-no-width asks for; litWidthAt the width at one X, which the width
   // reader reads (sortWidth, MINTCENSUS, section 11).
@@ -32967,9 +33038,43 @@ module KORE-NATIVE
   // other axiom or in the start does. No entry limits the literals that count to the sentences that
   // state something, so the census reads every axiom of Ax, the closure the verdict rule gives it
   // (section 2: $MODULE's import closure after the errata), simplification included, and the start.
-  // Which literals outside Ax mark a width (an axiom an erratum drops, a module outside the closure)
-  // is not settled here; claims answer ticketClaim before the census.
+  // A module outside the closure is not read: it is not the text whose theory is asked for.
+  //
+  // MINTCENSUS3 (VMINT-01, VMINT-03, VMINT-04): the census reads what is written, before any alias is
+  // expanded. t454 (4) and reason (6) count a literal "wherever the literal is written"; the mark is
+  // its notation, so where it sits in the text decides, and what the pattern holding it denotes does
+  // not. Alias expansion is a reading of what a pattern denotes (kk:t419-alias-sentence (3),
+  // kk:t480-alias-sort-instance (2)): an alias whose right side does not use an argument
+  // (boot{}(@X) := go) drops that argument's literals from the expanded pattern, and an alias whose
+  // application is so dropped never brings its right side's literals in. Neither changes what was
+  // written. So the census reads every pattern of every sentence of the scope as written
+  // (the patterns patternsOf, section 1, names: each axiom's, each claim's and each alias's right
+  // side, read by mintLitsIn's sentence rules), at read, before
+  // any expansion or erratum (writtenCensus), and then, at the verdict, the start as written and the
+  // start and the axioms as expanded. The expanded reads add the literals an alias's right side
+  // writes at a sort argument of the alias (a{S}() := \dv{SortMInt{S}}("1p8") applied as a{SortW}()
+  // puts 1p8 at SortMInt{SortW}), which the written right side holds at its sort variable only.
+  //   - An erratum's axiom (kk:t100-ctor-unit (4)) is out of the theory, as a claim is (t692 (2)), and
+  //     its patterns are still patterns written in the text over its signature; its literals count.
+  //   - A claim (kk:t692-claim-sentence (1): "Its pattern is a pattern", over the module's
+  //     signature): t692 (2) excludes what a claim asserts from the theory, and says nothing of its
+  //     notation. t454 reason (6) counts the start "since a start is a pattern over the same
+  //     signature", a reason that holds of a claim's pattern word for word, and MINTCENSUS already
+  //     counts an axiom carrying simplification{}(), which Q65 reads as a claim. Counting one claim
+  //     and not the other would make a literal's sort depend on the keyword of the sentence it sits
+  //     in. So a claim's literals count.
+  //   - A string of no literal's form (\dv{SortMInt{X}}("bad"), kk:t815-dv-outside-domain) writes no
+  //     width and is no MInt literal (kk:t427-mint-literal-width (2)-(3)), so it adds no entry
+  //     (VMINT-08): t823's test, "no MInt literal is written at SortMInt{X}", reads mintLits, and an
+  //     entry of rwNone would read a non-literal as a literal there.
   syntax KItem ::= "mintLitsKey" [symbol(mintLitsKey)]
+  // The sentences themselves are read (mintLitsIn's sentence rules, below), so an axiom's literals are
+  // read by one rule whether written or expanded: the patterns patternsOf gives (section 1), an
+  // alias's left side not among them (condition 4's).
+  syntax Map ::= writtenCensus(Map, List)   [function, total, symbol(writtenCensus)]   // the attributes, the scope's sentences
+               | mintLitsAt(Map)            [function, total, symbol(mintLitsAt)]      // the census so far
+  rule writtenCensus(At, L:List) => At [ mintLitsKey <- mintLitXs(At, L) ]
+  rule mintLitsAt(At) => mapOr(At:Map [ mintLitsKey ] orDefault .Map, .Map)
   syntax Set ::= mintLits(Map)                [function, total, symbol(mintLits)]      // each X with an MInt \dv at SortMInt{X}
   syntax WidthRd ::= litWidthAt(Map, KoreSort)         [function, total, symbol(litWidthAt)]     // the width the literals at SortMInt{X} write
                    | widthOr(KItem, WidthRd)           [function, total, symbol(widthOr)]        // the entry, its default
@@ -32989,11 +33094,13 @@ module KORE-NATIVE
   rule mintLitXs(At, L:List) => mintLitsIn(At, L, .Map)
   rule mintLitsIn(_, .List, M:Map) => M
   rule [t454-census-simplification-read]: mintLitsIn(At, ListItem(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs) L:List, M:Map) => mintLitsIn(At, ListItem(P) L, M)   // simplification included (MINTCENSUS, above)
+  rule [t454-census-claim-read]: mintLitsIn(At, ListItem(`kore'Claim`(_:KoreSortVars, P:KorePattern, _:KoreAttrs)) L:List, M:Map) => mintLitsIn(At, ListItem(P) L, M)   // a claim's pattern (MINTCENSUS3, above)
+  rule [t454-census-alias-read]: mintLitsIn(At, ListItem(alias _:KoreHead ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs) L:List, M:Map) => mintLitsIn(At, ListItem(P) L, M)   // an alias's right side (MINTCENSUS3, above)
   rule mintLitsIn(At, ListItem(P:KorePattern) L:List, M:Map) => mintLitsIn(At, subPatterns(P) L, mintLitAdd(At, P, M))
   rule mintLitsIn(At, ListItem(_) L:List, M:Map) => mintLitsIn(At, L, M) [owise]
   rule mintLitAdd(At, \dv { `kore'Sort'App`(N:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)) } ( S:KoreString ), M:Map)
     => M [ X <- litWidthJoin(widthOr(M [ X ] orDefault rwNone, rwNone), mintLitWidth(mintDec(decodeLit(unquote(kstring(S)))))) ]
-    requires hookIs(At, N, "MINT.MInt")
+    requires hookIs(At, N, "MINT.MInt") andBool mintLitWidth(mintDec(decodeLit(unquote(kstring(S))))) =/=K rwNone   // a string of no literal's form adds no entry (MINTCENSUS3, VMINT-08)
   rule mintLitAdd(_, _, M:Map) => M [owise]
   rule mintLitWidth(dvLitMInt(W, _)) => rwN(W)
   rule mintLitWidth(_) => rwNone [owise]   // no literal of MInt's token: no width

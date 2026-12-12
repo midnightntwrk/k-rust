@@ -3143,7 +3143,7 @@ reason = "DEEPREVIEW SURVIVORS t454-census-parted-width-unread: getMInt{SortW} a
 
 # MINTCENSUS2 (2026-12-12; ASTRA REV6-04, REV6-05): c6309's point reached two other ways, each waived at
 # the same ticket for c6309's reason. c6940 declares gm{I}(L, I) and applies gm{SortM{SortW}}, so the
-# width parameter sits inside the sort argument (rule t454-census-parted-width-inner); c6941 writes 0p16
+# width parameter sits inside the sort argument (rule t454-instance-width-unruled, declUnruled since MINTCENSUS3); c6941 writes 0p16
 # only in the start's argument of an alias that drops it (the verdict rule's census over <written>).
 # Before the fix each answered the reading-(a) value {c(k(2))} (kink-flow run --baselines-only at fab4088c53).
 [[waiver]]
@@ -3161,6 +3161,60 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-M
 cites = "kk:t454-sort-parametric-hook-signature"
 ticket = "KK-WAVE0-S2-MINT-WIDTH"
 reason = "ASTRA REV6-05: c6309's two suffixes at SortM{SortW}, the 16 written only in the start boot{}(0p16), whose alias drops its argument. t454 [ruling.kore] (4) and reason (6) count a literal wherever it is written, a start included, so the point is c6309's, unruled (a8's Q35 (c)); the end is open (end.toml's argument), and kore.k answers the interim ticket. Waived for c6309's reason. The waiver closes with c6309's."
+
+# MINTCENSUS3 (2026-12-12; ASTRA VMINT-01..04): c6309's point reached by literals only the text as
+# written holds (the census reads every sentence of the scope before alias expansion, a claim included,
+# and the X of each MInt place of the declaration at its sort arguments). Each waived at the same
+# ticket for c6309's reason. Measured (kink-flow run --baselines-only): at main 5ac74ce822, c6944
+# answered {c(round(5p16))} and the others the reading-(a) value {c(k(2))}; at 9b9a7acd7e (MINTCENSUS2)
+# c6944 answered {c(5p8)}, a value a model refutes (VMINT-01), and the others {c(k(2))}.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6944-mintcensus3-t454-dropped-marks-axiom-and-start/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "VMINT-01: SortEight carries 16 in the go/c apart axiom and 8 in the start, each in the argument boot drops. The point is c6309's, unruled (t454 (4), (6); t427 (4); a8's Q35 (c)). The end is the unnamed round application, exact by the written one-value sentence; kore.k answers the interim ticket Q35 (c) rules it to answer at an unruled instance, waived as c6309's (an unjudged program's document states its end alone). The waiver closes with c6309's."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6945-mintcensus3-t454-axiom-literal-unused-alias-argument/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "MINTCENSUS2's residual: 0p16 at SortM{SortW} only in the argument boot drops inside the go/c apart axiom; 1p8 the index. The point is c6309's, the end open (end.toml's argument); kore.k answers the interim ticket. Waived for c6309's reason. The waiver closes with c6309's."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6946-mintcensus3-t454-getmint-compound-width/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "VMINT-02: the MInt place is SortM{SortM{SortW}}, X = SortM{SortW} carrying literals of two suffixes, its name writing no width. The point is c6309's at a compound X, the end open; kore.k answers the interim ticket. Waived for c6309's reason. The waiver closes with c6309's."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6947-mintcensus3-t454-getmint-declared-width/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "VMINT-02: the declaration gm{L}(L, SortM{SortW}) fixes the MInt place, X = SortW carrying literals of two suffixes. The point is c6309's, the end open; kore.k answers the interim ticket. Waived for c6309's reason. The waiver closes with c6309's."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6948-mintcensus3-t454-alias-right-side-literal/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "VMINT-03: 0p16 at SortM{SortW} written only on the right side of mark, applied in the argument boot drops. The point is c6309's, the end open; kore.k answers the interim ticket. Waived for c6309's reason. The waiver closes with c6309's."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6949-mintcensus3-t454-claim-literal/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-MINT-WIDTH"
+reason = "VMINT-04: 0p16 at SortM{SortW} written only in a claim, a pattern over the signature (t692 (1); t454 reason (6)). The point is c6309's, the end open; kore.k answers the interim ticket. Waived for c6309's reason. The waiver closes with c6309's."
 
 # MINTCENSUS2 (ASTRA REV3-02): c6943's end is done with no finals, and kore.k now keeps the held start's
 # ticket (rule t423-held-app-start-undetermined reads the subsort attributes; measured, kink-flow run

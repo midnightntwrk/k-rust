@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1707; inside 977, outside 451, unjudged 279.
+# Programs: 1720; inside 985, outside 452, unjudged 283.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8941,6 +8941,71 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c6944-mintcensus3-t454-dropped-marks-axiom-and-start"
+verdict = "unjudged"
+reasons = [
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (not) at C6944-MINTCENSUS3-T454-DROPPED-MARKS-AXIOM-AND-START#15" },
+]
+
+[[program]]
+id = "native/controls/c6945-mintcensus3-t454-axiom-literal-unused-alias-argument"
+verdict = "unjudged"
+reasons = [
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (not) at C6945-MINTCENSUS3-T454-AXIOM-LITERAL-UNUSED-ALIAS-ARGUMENT#15" },
+]
+
+[[program]]
+id = "native/controls/c6946-mintcensus3-t454-getmint-compound-width"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6947-mintcensus3-t454-getmint-declared-width"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6948-mintcensus3-t454-alias-right-side-literal"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6949-mintcensus3-t454-claim-literal"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6950-mintcensus3-t463-start-binder-unused-alias-argument"
+verdict = "outside"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C6950-MINTCENSUS3-T463-START-BINDER-UNUSED-ALIAS-ARGUMENT#2: SortS{}, Lbla, Lblb" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (application) at C6950-MINTCENSUS3-T463-START-BINDER-UNUSED-ALIAS-ARGUMENT#10" },
+  { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
+]
+
+[[program]]
+id = "native/controls/c6951-mintcensus3-t492-start-raw-literal-expansion-stop"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C6951-MINTCENSUS3-T492-START-RAW-LITERAL-EXPANSION-STOP#2: SortS{}, Lbla, Lblb" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (application) at C6951-MINTCENSUS3-T492-START-RAW-LITERAL-EXPANSION-STOP#10" },
+  { kind = "start-unread", count = 1, first = "invalid KORE (kk:t492-raw-non-ascii-literal): pattern node 2: a string literal writes U+00E9 as itself; write it as an escape (kore-syntax.md:17-29, String literals; kore-syntax.md:323, a valid pattern conforms to the grammar of <pattern>)" },
+]
+
+[[program]]
+id = "native/controls/c6952-mintcensus3-t454-getmint-nested-mint-width"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6953-mintcensus3-t823-dropped-non-literal-string"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6954-mintcensus3-t423-held-start-unrelated-subsort"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C6954-MINTCENSUS3-T423-HELD-START-UNRELATED-SUBSORT#5: SortS{}, Lbla, Lblb" },
+  { kind = "subsort-axiom-not-injection", count = 1, first = "subsort-axiom-not-injection at C6954-MINTCENSUS3-T423-HELD-START-UNRELATED-SUBSORT#7: SortU{}, SortV{}" },
+  { kind = "injection-off-relation", count = 1, first = "injection-off-relation at C6954-MINTCENSUS3-T423-HELD-START-UNRELATED-SUBSORT#10: inj, SortS{}, SortT{}" },
+]
+
+[[program]]
 id = "native/controls/c7-t425-disjoint"
 verdict = "inside"
 
@@ -8950,6 +9015,14 @@ verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C700-INJ-CLOSURE-PAIR#4: SortS{}, Lbla, Lblb" },
 ]
+
+[[program]]
+id = "native/controls/c7000-survmiss-t356-make-in-range-after-step"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7001-survmiss-t356-size-of-make-in-range"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c701-inj-inj-apart"

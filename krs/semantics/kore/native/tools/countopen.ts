@@ -401,13 +401,21 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
     const r = rewriteRight(ax);
     if (r !== null) directCounted(r, counted, passes, written);
   }
-  const startP = binding.parseKore(start).kore.term;
-  const startKey = canon(startP);
-  const stepped = axioms.some((ax: P) => rewriteRight(ax) !== null);
-
   const blocks: P[] = Array.isArray(end.end) ? end.end : [];
   const strict = blocks.find((b: P) => !b.readings || b.readings.length === 0) ?? {};
   const strictForm = ["finals", "open", "nomodel", "refused", "unsupported", "unwritable", "undetermined"].find((k) => k in strict) ?? "none";
+  // A start the binding refuses as no valid KORE pattern (MINTCENSUS3: c6942's and c6951's raw é,
+  // kk:t492-raw-non-ascii-literal) has no term whose count could decide an end; its strict end is a
+  // refusal, which names no count entry. Any other strict end beside such a start is an error.
+  let startP: P;
+  try {
+    startP = binding.parseKore(start).kore.term;
+  } catch (e) {
+    if (strictForm !== "refused") throw e;
+    return { id, namingParts, writtenFixes, kind: "none", required: [], named: [], strictForm, missing: [], terms: [], reachedOnly: [], surplus: [], readers: [], exactBeside: false, released: [] };
+  }
+  const startKey = canon(startP);
+  const stepped = axioms.some((ax: P) => rewriteRight(ax) !== null);
   const named: string[] = strictForm === "open" ? (Array.isArray(strict.open) ? strict.open : [strict.open]) : [];
   const finals: P[] = (end.default_end?.finals ?? strict.finals ?? []).map((f: string) => binding.parseKore(f).kore.term);
   const exactBeside = strictForm === "finals" && end.default_end !== undefined;

@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c6945-mintcensus3-t454-axiom-literal-unused-alias-argument
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MINTCENSUS3, ASTRA MINTCENSUS2's residual); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6945-MINTCENSUS3-T454-AXIOM-LITERAL-UNUSED-ALIAS-ARGUMENT"
+argument = '''
+The text: native/controls/c6941-mintcensus-t454-start-literal-unused-alias-argument's, with the start
+go, and with boot{}(0p16) in place of go in the go/c apart axiom (the d symbol dropped). So 0p16 at
+SortM{SortW} is written only in the argument boot drops, inside an axiom; 1p8 is the index in go's
+rewrite. kk:t454-sort-parametric-hook-signature [ruling.kore] (4), reason (6): a literal marks its
+sort wherever it is written, and kk:t419-alias-sentence (3)'s unused formal changes what the axiom
+denotes, not what it writes. So SortW carries literals of two suffixes and its name writes no width.
+The end. As at native/controls/c6309-survkill-t454-getmint-two-suffix-instance, gm at that instance
+is unruled (kk:t454-sort-parametric-hook-signature [ruling.kore] (4), kk:t427-mint-literal-width (4),
+a8's Q35 (c)): under reading (a) the instance passes kk:t405-hook-attribute [ruling.kore] (2) at width 8
+and the end is {c(k(2))}; under reading (b) the hook states nothing there, gm is a function no sentence
+covers at this argument, whose value rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
+No reading makes {c(k(2))} the end in every model: the end is open.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results"]

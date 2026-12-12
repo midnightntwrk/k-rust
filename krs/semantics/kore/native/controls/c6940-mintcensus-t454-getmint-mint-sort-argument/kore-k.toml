@@ -26,7 +26,8 @@
 #   end is open, on t454 and the points reading (b) brings in.
 #   What this control tells. A reader that tests only the sort arguments themselves, and not the width
 #   parameter inside a sort argument that is the MInt sort, gives gm the reading-(a) value {c(k(2))}, a T3
-#   defect against this open end (kore.k section 16, rule [t454-census-parted-width-inner]).
+#   defect against this open end (kore.k section 16, rule [t454-instance-width-unruled], declUnruled: the
+#   MInt places of the declaration at the sort arguments, since MINTCENSUS3).
 
 [inputs]
 DEF = { "$file" = "c6940-mintcensus-t454-getmint-mint-sort-argument.kore" }
