@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c6907-eqprio2-param-instance-equality-withdrawn
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO2, Astra EQPRIO-01: an equation axiom of a sort-parametric function's instance, absent from the index of equation axioms, was read as restricted by nothing); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6907-EQPRIO2-PARAM-INSTANCE-EQUALITY-WITHDRAWN"
+argument = '''
+The text: N hooked INT.Int, B hooked BOOL.Bool, ite{Sort} hooked KEQUAL.ite, g : -> N a function,
+unhooked. ite{N}(true, 1, 2) = 1 at priority 40; ite{N}(true, 1, 2) = g() under owise{}(); g() = 9.
+Each \implies(\top, \equals(ite{N}(..), ..)) is an equation axiom of the instance ite{N}, one symbol
+per instance (kk:t454-sort-parametric-hook-signature (1), [ruling.kore] (2)), so both sentences are
+siblings under kk:t12-eq-priority-owise [ruling.kore]: 40 < 200 (owise), and the 200 axiom's A_200 is
+\in(true, true), \in(1, 1), \in(2, 2) with the 40 axiom's \top premise, which holds: each \dv denotes
+one element (kk:t405-hook-attribute (B)). So the owise axiom states nothing, its ite{N}(..) = g()
+included. ite{N}(true, 1, 2) is 1 by the hook (kk:t32-keq-ite [ruling]), as the 40 axiom states.
+g's one axiom has no sibling: g() = 9. The integers, the booleans, ite as KEQUAL.ite and g := 9
+satisfy every restricted axiom, so the text has a model, and in every model g() is 9. The start g()
+steps nowhere (no rewrite axiom): {9} (kk:t11-eq-applies, kk:t06-final-configuration).
+Taken without the restriction, the owise axiom would state g() = 1 beside g() = 9: no model.
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("9")']

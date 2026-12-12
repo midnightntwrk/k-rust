@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7702-eqprio2-arg-and-flat.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: I hooked INT.Int; d : I, I -> I hooked INT.tdiv; g : -> I a function, unhooked.
+#   d(X, 0) = \bottom at priority 40; d(W, 0) = g() unmarked (50), W the integer -7 conjoined with two
+#   \top{I}, nested in one control and flat in its twin; g() = 9; the start g(). \top{I} is the whole
+#   carrier, so W denotes -7 at either nesting (kk:t745-propositional-connectives-quantifiers [ruling]
+#   (2), (3)(a)). The 50 axiom's A_50 holds at X = -7 (\in(W, X), \in(0, 0), the 40 axiom's premise \top),
+#   so it states nothing (kk:t12-eq-priority-owise [ruling.kore]). The 40 axiom agrees with the hook at
+#   every X (kk:t31-int-division (3)). The integers with the partial quotient and g := 9 are a model;
+#   every model gives g() = 9, and no rewrite axiom applies: {9} (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c7702-eqprio2-arg-and-flat.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7702-EQPRIO2-ARG-AND-FLAT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\"))))" } }]

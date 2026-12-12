@@ -1,0 +1,13 @@
+[]
+module C7701-EQPRIO2-ARG-AND-NESTED
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  // d: INT.tdiv, no totality or one-value sentence written
+  hooked-symbol Lbld{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.tdiv")]
+  // g: a nullary function, unhooked
+  symbol Lblg{}() : SortI{} [function{}()]
+  // d's two equation axioms: no value at (X, 0) at 40; g() at 50 at the argument -7 written with nested top conjuncts, withdrawn
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(X:SortI{}, \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("40")]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(\and{SortI{}} (\dv{SortI{}}("-7"), \and{SortI{}} (\top{SortI{}}(), \top{SortI{}}())), \dv{SortI{}}("0")), Lblg{}())) []
+  // g's one equation axiom
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblg{}(), \dv{SortI{}}("9"))) []
+endmodule []

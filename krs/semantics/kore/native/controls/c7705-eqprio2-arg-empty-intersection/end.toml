@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c7705-eqprio2-arg-empty-intersection
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO2, Astra EQPRIO-07: a ground argument that denotes no element was taken as one in the priority restriction); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C7705-EQPRIO2-ARG-EMPTY-INTERSECTION"
+argument = '''
+The text: I hooked INT.Int; d : I, I -> I hooked INT.tdiv; g : -> I a function, unhooked.
+d(X, 0) = \bottom at priority 40; d(\and(1, 2), 0) = g() unmarked (50); g() = 9; the start g().
+\and(1, 2) denotes the intersection of {1} and {2}, empty (kk:t745-propositional-connectives-
+quantifiers (2), kk:t405-hook-attribute (D)). The 50 axiom's A_50 needs an X with \in(\and(1, 2),
+X), which fails at every X (kk:t746-definedness-equality-membership (1)), so A_50 is false and the
+50 axiom states d(\and(1, 2), 0) = g() (kk:t12-eq-priority-owise [ruling.kore]). An application at
+an empty argument is empty (kk:t10-fn-innermost (2)), so g() is empty, against g() = 9: no model
+(kk:t836-written-facts-no-denotation (4a')).
+'''
+
+[[end]]
+nomodel = ['kk:t836-written-facts-no-denotation']
+
+[[p3]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+under = "strict"
+evidence = "argued"

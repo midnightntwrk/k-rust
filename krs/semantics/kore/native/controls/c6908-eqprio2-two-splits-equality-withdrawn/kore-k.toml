@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6908-eqprio2-two-splits-equality-withdrawn.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: KItem hooked INT.Int, M hooked MAP.Map with unit, elem and concat and their written
+#   one-value axioms; d : KItem, KItem -> KItem hooked INT.tdiv; g : M -> KItem a function, unhooked.
+#   d(-7, 0) = \bottom at priority 40; \in(X, concat(elem(K, V), Rest)) -> d(-7, 0) = g(X) unmarked
+#   (50); g(X) = 9. The start g(concat(elem(1, 2), elem(3, 4))).
+#   Both d axioms are equation axioms of d (kk:t12-eq-priority-owise [ruling.kore], the key). The 50
+#   axiom's A_50 is \in(-7, -7), \in(0, 0) with the 40 axiom's \top premise, which holds at every
+#   valuation, whatever X and whichever split of the map binds K, V and Rest
+#   (kk:t38-collection-patterns (3), [ruling.kore] (2)). So the 50 axiom states nothing at any
+#   valuation. d at a zero divisor has no value (kk:t31-int-division (3)), as the 40 axiom states, and
+#   A_p reads the arguments alone (kk:t746-definedness-equality-membership (1)). Finite maps with
+#   disjoint union (kk:t36-map-concat), the partial quotient and g := 9 everywhere are a model, and
+#   every model gives the start 9 (kk:t11-eq-applies); no rewrite axiom: {9}
+#   (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c6908-eqprio2-two-splits-equality-withdrawn.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6908-EQPRIO2-TWO-SPLITS-EQUALITY-WITHDRAWN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\"))))" } }]
