@@ -2395,7 +2395,7 @@ module KORE-NATIVE
   //   cellsKey |-> a List: judge (cellDecls); gr2Key |-> a List and dvNamedKey |-> a Set:
   //     theoryHeld (gr2Cands, dvNamedOf); unitSubKey |-> a Set: theoryHeld (unitSubOf);
   //     mintLitsKey |-> a Set: verdict (mintLitXs);
-  //   subPairsKey |-> a List: convWith; schemaKey(F) |-> a List: schemaAt;
+  //   subPairsKey |-> a List and injCountKey |-> a MaybeSym: convWith; schemaKey(F) |-> a List: schemaAt;
   //   ovlNjKey |-> a List of ovlNj items: ovlEqRecord, through ovlNjPut (section 3b, OVLFIX8).
   // The map starts as .Map (<attrs>, noFacts) and no other rule writes it; no key of one line is a
   // key of another (no KORE name is a KItem constant, an attrIdx(..) or a schemaKey(..)). So no text
@@ -27891,12 +27891,13 @@ module KORE-NATIVE
   // KEEPS2) and its declaration has the role's shape (roleShape, COLLWRITE), both on every path. The
   // shape is read at the hook that gives G the role (roleSigOf: hookOf's where G has one operation,
   // the first of its hooks with the role otherwise); a symbol that has the role and not the shape is
-  // elemMistyped (roleKept), never a writer.
+  // elemMistyped (roleKept), never a writer. Check the signature only for the requested role,
+  // and read the individual hooks only when hookOf gives no unique operation.
   rule [collwrite-keeps2-role-writer]: roleSymIn(Sy, At, K, S:KoreSort, R, C, ListItem(G:KoreSymbolId) L, E)
     => roleSymIn(Sy, At, K, S, R, C, L, roleKept(At, E, G, roleShape(R, S, roleSigOf(At, K, R, G), Sy:Map [ G ] orDefault G)))
     requires resultAt(Sy, G) ==K S
-             andBool ((collRole(K, hookOf(At, G)) ==K R andBool (notBool C orBool c1Sym(Sy, At, G)))
-                      orBool (hookOf(At, G) ==String "" andBool roleHookIn(Sy, At, K, R, C, G, hookNamesIn(attrsAt(At, G)))))
+             andBool ((collRole(K, hookOf(At, G)) ==K R andThenBool (notBool C orElseBool c1Sym(Sy, At, G)))
+                      orElseBool (hookOf(At, G) ==String "" andThenBool roleHookIn(Sy, At, K, R, C, G, hookNamesIn(attrsAt(At, G)))))
   rule roleSymIn(Sy, At, K, S:KoreSort, R, C, ListItem(_) L, E) => roleSymIn(Sy, At, K, S, R, C, L, E) [owise]
   // a8's merge of COLLWRITE and NAMING (2026-12-12): a candidate of the role and the shape is ordered
   // by NAMING's roleBefore (kind, then name); one of the role and not the shape is elemMistyped.
@@ -28493,8 +28494,14 @@ module KORE-NATIVE
   syntax KorePattern ::= collWrite(KoreSymbolId, KoreSymbolId, CollSort, List) [function, total, symbol(collWrite)]
   syntax KorePatterns ::= elemArgs(CollSort, KItem)                       [function, total, symbol(elemArgs)]
   syntax String ::= unwrittenTicket(CollSort)                             [function, total, symbol(unwrittenTicket)]
-  rule collOut(Cx, K, S:KoreSort, Is)
-    => collOutBy(collSym(Cx, K, S, roleUnit), collSym(Cx, K, S, roleElem), collSym(Cx, K, S, roleConcat), K, Is)
+  // collOutBy and its unwrittenBy read exactly the same roles at each length.
+  // Pass noElem in the unused places so no declaration scan runs for them.
+  rule collOut(Cx, K, S:KoreSort, .List)
+    => collOutBy(collSym(Cx, K, S, roleUnit), noElem, noElem, K, .List)
+  rule collOut(Cx, K, S:KoreSort, ListItem(I))
+    => collOutBy(noElem, collSym(Cx, K, S, roleElem), noElem, K, ListItem(I))
+  rule collOut(Cx, K, S:KoreSort, ListItem(I) ListItem(J) Is)
+    => collOutBy(noElem, collSym(Cx, K, S, roleElem), collSym(Cx, K, S, roleConcat), K, ListItem(I) ListItem(J) Is)
   rule collOutBy(elemIs(U:KoreSymbolId), _, _, _, .List) => vals(ListItem(`kore'App`(U, .KoreSorts, .KorePatterns)))
   rule collOutBy(_, elemIs(E:KoreSymbolId), _, K, ListItem(I)) => vals(ListItem(`kore'App`(E, .KoreSorts, elemArgs(K, I))))
   rule collOutBy(_, elemIs(E:KoreSymbolId), elemIs(C:KoreSymbolId), K, ListItem(I) ListItem(J) Is) => vals(ListItem(collWrite(E, C, K, ListItem(I) ListItem(J) Is)))
@@ -29335,8 +29342,13 @@ module KORE-NATIVE
                  | rmRangeOne(Ctx, MaybeSym, RItem)                     [function, total, symbol(rmRangeOne)]
                  | rmValuesOut(Ctx, KoreSort, KeyV, List)               [function, total, symbol(rmValuesOut)]
                  | rmChoiceBy(Ctx, Dec)                                 [function, total, symbol(rmChoiceBy)]
+  // The count is the same at every key and bound. Read convWith's result,
+  // falling back to the same fold for facts without the conventions.
   syntax MaybeSym ::= rmInjSym(Ctx) [function, total, symbol(rmInjSym)]
-  rule rmInjSym(Cx) => injSymIn(cxAt(Cx), symIds(cxAt(Cx)))
+                    | rmInjAt(Map, KItem) [function, total, symbol(rmInjAt)]
+  rule rmInjSym(ectx(facts(_, _, _, At, _), _, _, _, _, _)) => rmInjAt(At, At:Map [ injCountKey ] orDefault injCountKey)
+  rule rmInjAt(_, M:MaybeSym) => M
+  rule rmInjAt(At, _) => injSymIn(At, symIds(At)) [owise]
   rule [t736-keys]: rmListBy("RANGEMAP.keys", Cx, R:KoreSort, decItems(L)) => rmRangesOut(Cx, collSet, R, rmInjSym(Cx), L)
   rule [t566-keys-list]: rmListBy("RANGEMAP.keys_list", Cx, R:KoreSort, decItems(L)) => rmRangesOut(Cx, collList, R, rmInjSym(Cx), L)
     requires size(L) <=Int 1
@@ -35713,7 +35725,7 @@ module KORE-NATIVE
             keqKeep(Q, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy), U, Us, L)
   rule keqCx(Cx) => Cx [owise]
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
-    => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
+    => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs), injSymsIn(At, symIds(At)))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
   // text's one injection, and the pairs where it gives each element one element. injItems reads
   // whether the injection symbols are exactly one, which no order changes, so they are listed in
@@ -35723,11 +35735,15 @@ module KORE-NATIVE
   // is (as symOrderKey, section 2), so a fold over them visits a List
   // and no Facts gains an argument; where the key is absent no pair is known and no reader passes.
   syntax KItem ::= "subPairsKey" [symbol(subPairsKey)]
-  syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
-  rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
-    => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, injSyms(At, symIds(At)), Fu, Ps)
+  // injSymsIn filters symIds by the same sortInjection name test as injSyms.
+  // Share that list with injItems and retain injSymIn's result for rmInjSym.
+  // This counts declarations even where injSym fails its signature test.
+  syntax KItem ::= "injCountKey" [symbol(injCountKey)]
+  syntax Facts ::= convWith(Facts, List, Set, List) [function, total, symbol(convWith)]
+  rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov, Is)
+    => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, Is, Fu, Ps)
              |Set meetItems(supersOf(Ps, .Map), Ps) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps)
-             |Set schemaItems(supersOf(Ps, .Map), Ps), Di, In, At [ subPairsKey <- Ps ], Sy)
+             |Set schemaItems(supersOf(Ps, .Map), Ps), Di, In, At [ subPairsKey <- Ps ] [ injCountKey <- injSymOne(Is) ], Sy)
 
   // ---- schematic pairs: where a missing item is no answer (NAMING2, review V01)
   //
