@@ -1,0 +1,10 @@
+[]
+module C8260-BURNHOST-ITE-BOOL
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-symbol pick{S}(SortB{}, S, S) : S [function{}(), total{}(), hook{}("KEQUAL.ite"), functional{}()]
+  symbol g{}() : SortB{} [function{}()]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortB{}, R}(pick{SortB{}}(\dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false")), g{}())) [owise{}()]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortB{}, R}(pick{SortB{}}(\dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false")), \dv{SortB{}}("true"))) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortB{}, R}(pick{SortB{}}(\dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false")), \dv{SortB{}}("false"))) [priority{}("35")]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortB{}, R}(g{}(), \dv{SortB{}}("true"))) []
+endmodule []

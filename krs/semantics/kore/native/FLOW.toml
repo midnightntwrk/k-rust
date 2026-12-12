@@ -1859,18 +1859,9 @@ reason = "ASTRA REV6-05: c6309's two suffixes at SortM{SortW}, the 16 written on
 
 # MINTCENSUS3 (2026-12-12; ASTRA VMINT-01..04): c6309's point reached by literals only the text as
 # written holds (the census reads every sentence of the scope before alias expansion, a claim included,
-# and the X of each MInt place of the declaration at its sort arguments). Each waived at the same
-# ticket for c6309's reason. Measured (kink-flow run --baselines-only): at main 5ac74ce822, c6944
-# answered {c(round(5p16))} and the others the reading-(a) value {c(k(2))}; at 9b9a7acd7e (MINTCENSUS2)
-# c6944 answered {c(5p8)}, a value a model refutes (VMINT-01), and the others {c(k(2))}.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6944-mintcensus3-t454-dropped-marks-axiom-and-start/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
-cites = "kk:t454-sort-parametric-hook-signature"
-ticket = "KK-WAVE0-S2-MINT-WIDTH"
-reason = "VMINT-01: SortEight carries 16 in the go/c apart axiom and 8 in the start, each in the argument boot drops. The point is c6309's, unruled (t454 (4), (6); t427 (4); a8's Q35 (c)). The end is the unnamed round application, exact by the written one-value sentence; kore.k answers the interim ticket Q35 (c) rules it to answer at an unruled instance, waived as c6309's (an unjudged program's document states its end alone). The waiver closes with c6309's."
-
+# and the X of each MInt place of the declaration at its sort arguments).
+# The getMInt controls keep c6309's ticket. At c6944 the written one-value
+# sentence lets the run retain round itself without choosing a width.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c6945-mintcensus3-t454-axiom-literal-unused-alias-argument/kore-k.toml"
@@ -2226,26 +2217,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\
 cites = "kk:t466-string-int-conversions-off-syntax"
 ticket = "KK-EQ-SILENT"
 reason = "Lane HOOKS4 (R4SB-4): the end is {} (end.toml's argument). Main before DEFDROP answered {7}; since DEFDROP the hit does not hold the default's held application, so the silent ticket (measured on trio-land and HOOKS4). It closes when string2base's stated no value at the empty string is read at a held radix, as [t177-get-empty-any-index] reads BYTES.get's (HOOKS4, c7715)."
-# EQPRIO2 (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c6907, c7706 (an equation axiom of
-# a sort-parametric hook instance, which kore.k does not index, now reads as unread rather than giving nomodel or a
-# value) and c7703, c7704, c7707 (an \exists witness kore.k does not search). The argued ends are end.toml's; each
-# ticket is sound and, where the text is inside the boundary, N3 debt. Measured with kink-flow run --baselines-only
-# on main d766c3fdd6 merged with eqprio 7cd0e77ae6.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6907-eqprio2-param-instance-equality-withdrawn/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t454-sort-parametric-hook-signature"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "Lane EQPRIO2 (EQPRIO-01): the end is [9] (end.toml's argument). The priority-40 equation of the instance ite{N} is not indexed by eqsOf, so its place reads as unread (eqOffOf, eqRankOff) and kore.k answers the hook-equation ticket where main answered nomodel. It closes when kore.k indexes equation axioms of sort-parametric instances."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7706-eqprio2-param-instance-hook-sentence-withdrawn/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t454-sort-parametric-hook-signature"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "Lane EQPRIO2 (EQPRIO-01, hook-sentence reader): the end is [1] (end.toml's argument); kore.k answers the hook-equation ticket before and after EQPRIO2, as at c6907. It closes as c6907's does."
 
 [[waiver]]
 check = "expectation"
