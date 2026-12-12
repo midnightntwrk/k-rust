@@ -1,0 +1,13 @@
+[]
+module T90-NAN-LITERAL-IDENTITY-OCCURRENCE-DISTINCT-TAKEN
+  sort SortS{} []
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \rewrites{SortS{}}(Lblgo{}(), Lblc{}(\dv{SortF{}}("NaN"))) []
+endmodule []

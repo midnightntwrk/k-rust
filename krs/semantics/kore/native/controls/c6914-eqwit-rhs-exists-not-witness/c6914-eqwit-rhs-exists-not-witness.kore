@@ -1,0 +1,13 @@
+[]
+module C6914-EQWIT-RHS-EXISTS-NOT-WITNESS
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // a and c one value each, and apart
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  // f(X) = c and E, E = \exists Y. \not(Y = X and \top), a right-side predicate (ZOOM-02)
+  axiom{R} \implies{R} (\top{R}(), \equals{SortS{}, R} (Lblf{}(X:SortS{}), \and{SortS{}} (Lblc{}(), \exists{SortS{}} (Y:SortS{}, \not{SortS{}} (\and{SortS{}} (\equals{SortS{}, SortS{}} (Y:SortS{}, X:SortS{}), \top{SortS{}}())))))) []
+endmodule []

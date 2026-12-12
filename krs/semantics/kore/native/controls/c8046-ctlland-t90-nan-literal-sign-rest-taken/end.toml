@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c8046-ctlland-t90-nan-literal-sign-rest-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T90-NAN-LITERAL-SIGN-REST-TAKEN"
+argument = '''
+By kk:t90-float-literal-forms reasons (1),(3), NaNd denotes the binary64 literal NaN.
+The point nan-literal-sign determines the bit read by FLOAT.sign (kk:t405-hook-attribute [ruling.kore] (2), domains.md 1532-1536).
+Under one-positive-nan the bit is clear, so the Bool is false. Under rest the bit can be set, giving true instead. Injectivity of c distinguishes those results.
+The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+open = "kk:t90-float-literal-forms"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortB{}}("false"))']
+defaults = { float-nan-literal-identity = "one-positive-nan" }

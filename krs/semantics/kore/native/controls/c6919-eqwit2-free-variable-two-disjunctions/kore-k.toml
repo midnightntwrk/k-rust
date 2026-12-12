@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6919-eqwit2-free-variable-two-disjunctions.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5591-eqtwice-args-twice-below-ctor (go, c and e constructors with their written one-value and apartness axioms, N hooked INT.Int), go => e(g(c(0), c(5))), g(Y, Z) = 0 [owise], and e1: g(X, Z) = 1 at number 50 under (((U in Y) and (X in U)) or bottom) and (((Z in Y) and top) or bottom), U and Y free, all of sort S.
+#   {e(0)}. An equation holds at every valuation of its free variables (kk:t11-eq-applies; kk:t750-element-variable (3)), and its premise holds at a valuation where both disjunctions hold there at once (kk:t745-propositional-connectives-quantifiers (2)): X = U = Y and Z = Y (kk:t746-definedness-equality-membership (1), kk:t750-element-variable (2)), so X = Z. At X = c(0), Z = c(5), apart by the written one-value facts and c's constructor reading (kk:t396-ctor-attribute-alone (4), kk:t405-hook-attribute (D)), no valuation does: e1 does not apply, and the owise equation (A_200, kk:t12-eq-priority-owise) gives 0. e(0) is final (kk:t06-final-configuration). A model: free constructors with g the equality indicator.
+#   What kore.k reaches. Each disjunct's conjunction is judged as a subpattern, which answers a verdict only, so its free variables unvalued there (U, Y) are shut (EQWIT2, kore.k wShut): no match binds them, and Y's reading names the unbound variable, KK-WAVE0-S2-UNBOUND-VAR, sound. Before EQWIT2 each conjunction bound its own Y (c(0), then c(5)) and the run answered {e(1)}, a wrong value; on main 5ac74ce822 this order gave the ticket and its twin c6920 {e(1)} (measured, astra EQWIT-01).
+
+[inputs]
+DEF = { "$file" = "c6919-eqwit2-free-variable-two-disjunctions.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6919-EQWIT2-FREE-VARIABLE-TWO-DISJUNCTIONS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

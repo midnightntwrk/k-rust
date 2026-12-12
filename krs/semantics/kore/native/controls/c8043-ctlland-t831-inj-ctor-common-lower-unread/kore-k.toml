@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8043-ctlland-t831-inj-ctor-common-lower-unread.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The subsort sentences and the single injection give two triangles from C to T (kk:t399-inj-coherence-convention [ruling.kore] (3)-(5)).
+#   The images of A and B share the image of z, so kk:t401-inj-ctor-distinct (2) cannot separate the whole images (reason (5)).
+#   But a has result A, carries no excluded attribute, belongs to no overload and A is not below B.
+#   By kk:t831-inj-ctor-common-lower reasons (2)-(3) and [ruling.kore] (1), the T image of a is outside the entire B image.
+#   The T image of b is one element by the written sentences. It misses the only left side and is final by kk:t06-final-configuration reason (1).
+
+[inputs]
+DEF = { "$file" = "c8043-ctlland-t831-inj-ctor-common-lower-unread.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T831-INJ-CTOR-COMMON-LOWER-UNREAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

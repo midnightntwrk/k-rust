@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8032-ctlland-t399-closure-unread.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The written subsort sentences give the S to T and T to U injections one value. There is exactly one sortInjection symbol.
+#   By kk:t399-inj-coherence-convention reason (1) and [ruling.kore] (3)-(5), the relation includes S below U, each injection is one-to-one, and the direct injection equals the composite.
+#   The direct image of b therefore matches the composite image in the left side (kk:t16-match-inj reason (3)).
+#   The sole rule gives the composite image of a, equivalently the direct image (kk:t02-step-successors [ruling.kore] (2)-(3)).
+#   The written separation of a and b survives injection. The successor cannot match again and is the unique final by kk:t06-final-configuration reason (1).
+
+[inputs]
+DEF = { "$file" = "c8032-ctlland-t399-closure-unread.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T399-CLOSURE-UNREAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortU\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

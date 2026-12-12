@@ -1,0 +1,18 @@
+# The end the native kore.k must give the control c8031-ctlland-t296-keq-unnamed-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T296-KEQ-UNNAMED-UNREAD"
+argument = '''
+The two literal occurrences name the same binary64 element by kk:t90-float-literal-forms (3).
+Under kk:t143-float-special-operands, the negation discussion (c)-(d), neg-nan gives a NaN of that format but leaves its identity unspecified. The functional sentence still gives exactly one value under rest.
+The written one-value and injectivity sentences for k and kseq make the two singleton sequences equal exactly when the negated datum equals the literal.
+By kk:t32-keq-ite reasons (1)-(2) eqk gives true on equality and false otherwise. Its value is one Bool in each model, with no uniform choice of literal (kk:t296-total-silent-hook (1),(5)).
+The application itself denotes precisely this Bool on every reading, so the strict final retains it.
+The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lbleqk{}(kseq{}(Lblk{}(Lblneg{}(\dv{SortF{}}("NaNp53x11"))), dotk{}()), kseq{}(Lblk{}(\dv{SortF{}}("NaNp53x11")), dotk{}())))']

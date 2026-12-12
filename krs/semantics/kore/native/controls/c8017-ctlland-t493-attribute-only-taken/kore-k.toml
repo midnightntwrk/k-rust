@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8017-ctlland-t493-attribute-only-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The equation only asserts k(e) = k(e), by its membership premise (kk:t11-eq-applies (2)).
+#   The declaration carries anywhere, so kk:t493-injective-attribute-alone (9) applies, and the equation has no anywhere mark of its own.
+#   Under injectivity-unless-equated, k keeps its injectivity. Its functional sentence and kk:t465-total-with-function (4) give one output per input.
+#   Since a and b are apart, their images differ. Injectivity of g and the shared valuation of X (kk:t17-nonlinear (1)) rule out the match.
+#   Thus the start alone is final (kk:t06-final-configuration (1)).
+#   Under attribute-only, a constant k is also possible and gives a c successor, so t493 bears.
+
+[inputs]
+DEF = { "$file" = "c8017-ctlland-t493-attribute-only-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T493-ATTRIBUTE-ONLY-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

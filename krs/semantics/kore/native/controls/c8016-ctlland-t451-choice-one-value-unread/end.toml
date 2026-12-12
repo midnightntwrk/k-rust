@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c8016-ctlland-t451-choice-one-value-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T451-CHOICE-ONE-VALUE-UNREAD"
+argument = '''
+The Int literals 9 and 10 denote distinct integers (kk:t405-hook-attribute [ruling.kore] (3)).
+Their images under the written subsort injection are singletons and distinct by kk:t399-inj-coherence-convention [ruling.kore] (3), (5).
+Thus the two singleton sets are disjoint and their concatenation has two members (kk:t35-set-concat-overlap).
+By kk:t451-collection-member-order (1), (4)–(5), ch gives one stable member under every reading, the least in the interpretation's order under value-order.
+The sole rule binds X to that member and gives u in either case (kk:t02-step-successors [ruling.kore] (2)–(3)).
+The written exclusions keep u outside every t image, so u alone is final (kk:t06-final-configuration (1)).
+The choice of order changes no final.
+'''
+
+[[end]]
+finals = ['Lblu{}()']

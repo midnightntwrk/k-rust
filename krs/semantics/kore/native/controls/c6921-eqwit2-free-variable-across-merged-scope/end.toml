@@ -1,0 +1,12 @@
+# The end the native kore.k must give the control c6921-eqwit2-free-variable-across-merged-scope (README.md,
+# "Controls"; EQWIT2, astra EQWIT-02). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6921-EQWIT2-FREE-VARIABLE-ACROSS-MERGED-SCOPE"
+argument = '''
+The text: c5591-eqtwice-args-twice-below-ctor (go, c and e constructors with their written one-value and apartness axioms, N hooked INT.Int), go => e(g(c(0), c(5))), g(Y, Z) = 0 [owise], and e1: g(X, Z) = 1 at number 50 under (\exists H. ((\exists U. (X in Y and U = H)) and H = X and (Z and B) = bottom)) and (B or bottom), B = ((Z in Y) and top), Y free, all of sort S.
+{e(0)}. The second conjunct holds only where Z = Y (kk:t746-definedness-equality-membership (1), kk:t750-element-variable (2)-(4)); there B holds, so Z guarded by B is Z's singleton, not empty, and the comparison with bottom fails whatever H and U are (kk:t745-propositional-connectives-quantifiers (2)-(3a)). No valuation satisfies the premise: e1 does not apply (kk:t11-eq-applies) and the owise equation gives 0 (kk:t12-eq-priority-owise). e(0) is final (kk:t06-final-configuration).
+What kore.k reaches. H's scope is judged as a subpattern of the premise and answers a verdict only, so the free Y, unvalued there, is shut (EQWIT2, kore.k wShut); so is it in B's conjunction under the \or. Y's reading names the unbound variable, KK-WAVE0-S2-UNBOUND-VAR, sound. EQWIT bound Y = c(0) in the merged scope and dropped it, and B bound Y = c(5) apart: {e(1)}, a wrong value. Main 5ac74ce822 answered {e(0)} by binding Y apart in each place, the reasoning that gives EQWIT-03 a wrong value (measured, astra EQWIT-02).
+'''
+
+[[end]]
+finals = ['''Lble{}(\dv{SortN{}}("0"))''']

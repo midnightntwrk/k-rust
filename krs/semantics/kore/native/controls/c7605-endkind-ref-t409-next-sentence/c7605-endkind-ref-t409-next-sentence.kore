@@ -1,0 +1,13 @@
+[]
+module C7605-ENDKIND-REF-T409-NEXT-SENTENCE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{},R}(Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{},R}(Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())) []
+  axiom{} \rewrites{SortS{}}(Lbla{}(), Lblb{}()) [priority{}("-1")]
+  axiom{} \rewrites{SortS{}}(Lbla{}(), Lbla{}()) []
+  // no element is two steps from another
+  axiom{} \not{SortS{}}(\next{SortS{}}(\next{SortS{}}(\top{SortS{}}()))) []
+endmodule []

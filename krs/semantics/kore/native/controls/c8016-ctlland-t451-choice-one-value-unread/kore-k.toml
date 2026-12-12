@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8016-ctlland-t451-choice-one-value-unread.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The Int literals 9 and 10 denote distinct integers (kk:t405-hook-attribute [ruling.kore] (3)).
+#   Their images under the written subsort injection are singletons and distinct by kk:t399-inj-coherence-convention [ruling.kore] (3), (5).
+#   Thus the two singleton sets are disjoint and their concatenation has two members (kk:t35-set-concat-overlap).
+#   By kk:t451-collection-member-order (1), (4)–(5), ch gives one stable member under every reading, the least in the interpretation's order under value-order.
+#   The sole rule binds X to that member and gives u in either case (kk:t02-step-successors [ruling.kore] (2)–(3)).
+#   The written exclusions keep u outside every t image, so u alone is final (kk:t06-final-configuration (1)).
+#   The choice of order changes no final.
+
+[inputs]
+DEF = { "$file" = "c8016-ctlland-t451-choice-one-value-unread.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T451-CHOICE-ONE-VALUE-UNREAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblu\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6923-eqwit2-sibling-binders-witness-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3622-rename3-exists-witness-premise (a, c and f of sort S, f a function, a and c one value each), start f(a()), and the one equation f(X) = c() under \exists Y. (A and B), A = \exists U. (U = X and Y = U), B = \exists U. (U = X).
+#   {c()}. For every X take Y = X, and each U = X on its own (kk:t750-element-variable (2)-(4), kk:t746-definedness-equality-membership (1), kk:t745-propositional-connectives-quantifiers (2)): the premise holds, the equation gives c() (kk:t11-eq-applies), and no rewrite applies (kk:t06-final-configuration).
+#   What kore.k reaches. A and B bind U, one name, so neither is merged into Y's scope (EQWIT2, kore.k exBindsIn): each is its own scope, judged after Y's binding pass with Y's mark closed, so Y names the witness kore.k lacks, KK-WAVE0-S2-EXISTS-WITNESS, sound, in either order (c6924). EQWIT merged whichever came first and answered {c()} here and the ticket in c6924 (measured, astra EQWIT-04).
+
+[inputs]
+DEF = { "$file" = "c6923-eqwit2-sibling-binders-witness-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6923-EQWIT2-SIBLING-BINDERS-WITNESS-FIRST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

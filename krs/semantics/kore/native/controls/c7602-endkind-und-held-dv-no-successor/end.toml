@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c7602-endkind-und-held-dv-no-successor (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND, Astra UND-03, /artifacts/astra/VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7602-ENDKIND-UND-HELD-DV-NO-SUCCESSOR"
+argument = '''
+c30-h0-int-not-literal's text with the axiom \not(\next(Y)), Y a free element variable of S. By
+kk:t421 (4)-(5) \next(P) is P's set of predecessors, so the axiom says no element has a successor in any
+{y}: there are no edges. D = \dv{N}("7.0") is no Int literal and no sentence constrains it
+(kk:t405-hook-attribute (11), kk:t815-dv-outside-domain), so it may denote any subset. If D were
+nonempty, c(plus(1, D)) would be nonempty (c one-valued, plus total) and the rewrite axiom would ask an
+edge from go (kk:t02-step-successors). So D is empty in every model, go has no successor, and under
+kk:t03-applied-rule-blocks's decided applied-blocks go is not final: the finals are [] in every model.
+Model: the integers, D empty, S = go and one c(n) per integer, no edges.
+kore.k's held-\dv pair (heldDvEnd) differs from c30's two models in transitions alone; since ENDKIND
+(stepsByRules) a stated sentence that speaks of the transitions withholds it, and the missing fact's
+ticket stands (outside the boundary: an unread axiom).
+What this control tells. A pair built while a sentence constrains the transitions answers undetermined
+where the end is [] (T3).
+'''
+
+[[end]]
+finals = []

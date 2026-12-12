@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8040-ctlland-t522-far-degree-rounded-one.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The binary64 input is exactly 2^53 by kk:t90-float-literal-forms (2). The positive root is r = 2^(53/54) by kk:t522-float-root reasons (2)-(4).
+#   It lies between 1 and 2 and is irrational. A rational 54th power has a 2-adic valuation divisible by 54, whereas 53 is not divisible by 54.
+#   By kk:t843-float-root-inexact reasons (2)-(5), nearest-even chooses the nearest binary64 datum.
+#   With m = 8892321182752715, the exact integer bounds (2m - 1)^54 < 2^2915 < (2m + 1)^54 place r strictly between the adjacent rounding midpoints (2m ± 1)/2^53.
+#   Thus the result is m/2^52, exactly 1.9744919438908137276911247681709937751293182373046875.
+#   The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+#   By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+#   No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+#   Under unnamed-or-none no particular datum is forced and the partial application can be empty.
+#   In that case go has no successor. Whether go itself stays final then depends on kk:t03-applied-rule-blocks reasons (1)-(4), so both points bear on the strict end.
+
+[inputs]
+DEF = { "$file" = "c8040-ctlland-t522-far-degree-rounded-one.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T522-FAR-DEGREE-ROUNDED-ONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.9744919438908137276911247681709937751293182373046875p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

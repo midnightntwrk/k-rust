@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8058-ctlland-k175-top-family-same-signature-unread.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The attribute on top names q and p as a family by kk:t407-overload-uncovered [ruling.kore] (2).
+#   Both signatures are I to E, so neither is strictly more specific and the one tuple supplies its own meet.
+#   All arguments are uncovered by t407 (1), leaving no covered case for kk:t197-overload-ctor.
+#   Under overload-equal, t407 (5) separates every q-term from the strict lower image of I.
+#   The written injectivity of w therefore excludes the only rule, so the start is final by kk:t06-final-configuration (1).
+#   Three distinct E elements for q(one), p(one) and the injection satisfy the facts.
+#   Under covered-only the injection can instead equal q(one), preserving the written q,p separation and the cover, in which case r(one) is reached.
+
+[inputs]
+DEF = { "$file" = "c8058-ctlland-k175-top-family-same-signature-unread.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "CTRL-K175-TOP-FAMILY-SAME-SIGNATURE-UNREAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortE\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

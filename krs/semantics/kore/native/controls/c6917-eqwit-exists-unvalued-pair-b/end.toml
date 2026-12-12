@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c6917-eqwit-exists-unvalued-pair-b (README.md,
+# "Controls"; EQWIT, a8's zoom-out ZOOM-04 (b)). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6917-EQWIT-EXISTS-UNVALUED-PAIR-B"
+argument = '''
+The text: sort S, constants a and c, f a function from S to S; written sentences state that a and c
+have one value each. The one equation is f(X) = c and \top under \exists Y. \exists W. (the
+conjunction of Y = W and W = X, written W = X, then Y = W). The start is f(a). c6916 and c6917 differ only in
+the order of the two conjuncts.
+{c()}. At X = a's element (kk:t750-element-variable (3)) the premise is the union over y and w of
+the meet of y = w and w = a (kk:t750-element-variable (4); kk:t745-propositional-connectives-quantifiers),
+which holds at y = w = a's element (kk:t746-definedness-equality-membership (1)); \and's meet does
+not depend on its operands' order. The equation gives f(a) = c (kk:t11-eq-applies, kk:t15-eq-ensures),
+one element, final (kk:t06-final-configuration).
+What kore.k reaches. Its binding pass is repeated while it binds a new variable (rule
+eqwit-bind-again): W = X binds W, then Y = W binds Y, in either order. Before EQWIT the order Y = W
+first deferred that conjunct for good and answered KK-WAVE0-S2-EXISTS-WITNESS (zoom-out ZOOM-04).
+'''
+
+[[end]]
+finals = ['''Lblc{}()''']

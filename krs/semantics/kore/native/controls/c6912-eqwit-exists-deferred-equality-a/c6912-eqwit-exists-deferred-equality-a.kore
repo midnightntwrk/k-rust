@@ -1,0 +1,7 @@
+[]
+module C6912-EQWIT-EXISTS-DEFERRED-EQUALITY-A
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lblf{}(SortI{}) : SortI{} [function{}()]
+  // f(X) = 7 where some Y and Z equal X and each other (REV4-07, conjuncts in order A)
+  axiom{R} \implies{R} (\exists{R} (Y:SortI{}, \exists{R} (Z:SortI{}, \and{R} (\equals{SortI{}, R} (X:SortI{}, Y:SortI{}), \equals{SortI{}, R} (Y:SortI{}, Z:SortI{})))), \equals{SortI{}, R} (Lblf{}(X:SortI{}), \dv{SortI{}}("7"))) []
+endmodule []

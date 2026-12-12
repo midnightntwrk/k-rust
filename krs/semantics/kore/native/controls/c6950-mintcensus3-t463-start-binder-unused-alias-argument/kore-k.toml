@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6950-mintcensus3-t463-start-binder-unused-alias-argument.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c6942-mintcensus-t463-start-raw-literal-unused-alias-argument's, with a sort
+#   SortB. The start is ignore{}(\exists{SortS}(X:SortB, X:SortS)): the binder binds X at SortB and its
+#   body uses X free at SortS, which kk:t418-variable-binding (3) excludes. kk:t463-start-not-valid-pattern
+#   (5) case 5 names such a start no valid pattern, and (6)-(7) refuse it after the text's verdict, which
+#   passes (the text is c6942's, valid, its module present). That ignore's right side drops its argument
+#   (kk:t419-alias-sentence (3)) gives the expansion a meaning (a, whose step is b); validity is of the
+#   pattern as written, so the expansion does not repair it.
+
+[inputs]
+DEF = { "$file" = "c6950-mintcensus3-t463-start-binder-unused-alias-argument.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6950-MINTCENSUS3-T463-START-BINDER-UNUSED-ALIAS-ARGUMENT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t463-start-not-valid-pattern\\\"\",\"String\"))" } }]

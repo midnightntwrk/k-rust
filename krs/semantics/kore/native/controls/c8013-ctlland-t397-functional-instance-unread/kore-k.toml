@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8013-ctlland-t397-functional-instance-unread.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The sort arguments give sx an Int to Int instance (kk:t454-sort-parametric-hook-signature (1)).
+#   The hook supplies no named result here (kk:t563-mint-sext (2)–(4), kk:t405-hook-attribute [ruling.kore] (2)).
+#   The functional-axiom reading of kk:t397-functional-attribute-alone (1), (4) applies at each instance, giving sx{N,N}(5) exactly one value.
+#   Without that reading the instance may be empty, so the count depends on t397.
+#   Under the default, the sole step gives the singleton c of that application (kk:t02-step-successors [ruling.kore] (2)–(3)).
+#   The written exclusion of go makes it final (kk:t06-final-configuration (1)).
+
+[inputs]
+DEF = { "$file" = "c8013-ctlland-t397-functional-instance-unread.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T397-FUNCTIONAL-INSTANCE-UNREAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsx\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

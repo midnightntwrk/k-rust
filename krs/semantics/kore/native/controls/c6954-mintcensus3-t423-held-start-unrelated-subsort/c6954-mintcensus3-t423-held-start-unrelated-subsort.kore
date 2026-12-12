@@ -1,0 +1,15 @@
+[]
+module C6954-MINTCENSUS3-T423-HELD-START-UNRELATED-SUBSORT
+  // VMINT-09: one written pair, U < V, touching neither S nor T
+  sort SortS{} []
+  sort SortT{} []
+  sort SortU{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [subsort{SortU{}, SortV{}}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \rewrites{SortT{}} (inj{SortS{}, SortT{}} (Lbla{}()), inj{SortS{}, SortT{}} (Lblb{}())) []
+endmodule []
