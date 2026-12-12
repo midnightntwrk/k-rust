@@ -5949,10 +5949,8 @@ id = "t782-exists-empty-carrier-taken"
 misunderstanding = "A sort's carrier is read as possibly empty, so a quantifier \\exists{S}(X:T, P) whose variable P does not hold free holds nowhere: \\exists X:MetaVariable. \\top, the left side's conjunct of c1063's go rule, is read as \\bottom. Against kk:t782-unification-world [ruling] (MetaVariable, a sort with no production, has an element in every model; every carrier of a model is non-empty, introduction-to-matching-logic.tex:704-710) and kk:t745-propositional-connectives-quantifiers [ruling] (2) (\\exists denotes the union, over every element of the carrier, of what its body denotes: with X not free and the carrier non-empty, what P denotes). The edit is at jdg's \\exists rule (kore.k section 7), which a left side's predicate conjunct reaches since SIDE2 (KDSIDE3; predRead admits \\exists of a predicate where its variable is not free); taken, such a quantifier fails. native/controls/c1063-sort-library-constructor-sorts kills it: its end c(#istream(0), #sint); taken, go's rule applies nowhere and go is final, {go} [premise: final]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule jdg(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
-    => jdOf(conj(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(X, S)), conjOf(B)))'''
-  replace = '''rule jdg(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
-    => #if `kore'ElemVar`(X, S) in freeVars(B, .Set) #then jdOf(conj(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(X, S)), conjOf(B))) #else jFails #fi'''
+  find = '''jdOf(exScope(Cx, Sg, Stk, exBind(wShut(Th, \exists { Sx } ( `kore'ElemVar`(X, S) , B )), `kore'ElemVar`(X, S)), ListItem(`kore'ElemVar`(X, S)), .List, conjOf(B)))'''
+  replace = '''#if `kore'ElemVar`(X, S) in freeVars(B, .Set) #then jdOf(exScope(Cx, Sg, Stk, exBind(wShut(Th, \exists { Sx } ( `kore'ElemVar`(X, S) , B )), `kore'ElemVar`(X, S)), ListItem(`kore'ElemVar`(X, S)), .List, conjOf(B))) #else jFails #fi'''
 
 [[mutation]]
 id = "t234-lhs-inner-pred-ignored-taken"
@@ -5968,9 +5966,9 @@ misunderstanding = "\\floor{T, S}(t) of a term t is read as holding wherever t h
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule jdgFloor(false, Cx, Sg, Stk, Th, S1:KoreSort, S2:KoreSort, P:KorePattern)
-    => floorTerm(Cx, S1, ev(Cx, Sg, Stk, Th, P), \floor { S1 , S2 } ( P )) [owise]'''
+    => floorTerm(Cx, S1, readStop(ev(Cx, Sg, Stk, Th, P)), \floor { S1 , S2 } ( P )) [owise]'''
   replace = '''  rule jdgFloor(false, Cx, Sg, Stk, Th, _:KoreSort, _:KoreSort, P:KorePattern)
-    => ceilOf(cxFa(Cx), ev(Cx, Sg, Stk, Th, P)) [owise]'''
+    => ceilOf(cxFa(Cx), readStop(ev(Cx, Sg, Stk, Th, P))) [owise]'''
 
 [[mutation]]
 id = "t745-iff-as-and-taken"
@@ -7568,13 +7566,15 @@ misunderstanding = "a BOOL hook's own equation axiom is judged as written, its n
 
 [[mutation]]
 id = "hook-eq-equality-rank-blind"
-misunderstanding = "a hooked function's equation axiom held also as an equality of its right side's head (kore.k section 6, equalitiesOf, eqDefines) is judged there as written, with no number, though it is one axiom, an equation axiom of f by its form, and enters the theory restricted by f's number (kk:t12-eq-priority-owise [ruling.kore], the form is the key and the priority restriction of equations). The edit is at ctxSens (kore.k, section 6): the equalities are read beside no equation axioms. native/controls/c1995-kdrankbool-hook-eq-ranked-equality kills it: f(true, Y) = Y [priority 40] and \\implies(\\top, f(X0, X1) = h(X0, X0)) unmarked, f and h BOOL.and, false of the hooks only at (true, false); the run go => c(h(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
+misunderstanding = "a hooked function's equation axiom held also as an equality of its right side's head (kore.k section 6, equalitiesOf, eqDefines) is judged there as written, with no number, though it is one axiom, an equation axiom of f by its form, and enters the theory restricted by f's number (kk:t12-eq-priority-owise [ruling.kore], the form is the key and the priority restriction of equations). At ctxSens and keqCx (kore.k, sections 6 and 18), hbKeep, hlKeep and keqKeep sift the equalities beside no equation axioms. native/controls/c1995-kdrankbool-hook-eq-ranked-equality kills it: f(true, Y) = Y [priority 40] and \\implies(\\top, f(X0, X1) = h(X0, X0)) unmarked, f and h BOOL.and, false of the hooks only at (true, false); the run go => c(h(true, true)); the end the finals c(true), taken nomodel(kk:t340-hook-eq-values) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ctxCls(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))'''
-  replace = '''rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ctxCls(Fa, keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy), Fa, .Map, At, Sy), senClass(St, At, Sy, Rd))'''
+  find = '''hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy)'''
+  replace = '''hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), .Map, At, Sy), At, Sy), .Map, At, Sy)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''keqKeep(Q, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy)'''
+  replace = '''keqKeep(Q, facts(Fu, Di, In, At, Sy), .Map, At, Sy)'''
 
 # hook-eq-coll-order-ticket-kept (HOOKEQC) and hook-eq-coll-map-unread-taken (HOOKEQC2) are retired
 #   by construction (AUDIT3; k-rust-a8's rule of 2026-12-01, superseded on owed programs by Q30, below:
@@ -10421,8 +10421,8 @@ id = "t38-eq-premise-collpat-unread"
 misunderstanding = '''N3S2 (kore.k section 7, rule [t38-eq-premise-each-split]): an equation premise's \in(X0, T) conjunct whose T is a collection pattern (collPat: a Map element or concatenation application holding variables, as kompile writes the argument pattern K |-> V M) not matched against X0's value, so T's variables are left unbound and the conjunct is judged as a predicate at a valuation that lacks them. Against kk:t38-collection-patterns [ruling] (the pattern denotes the value at each split of it into its element patterns and frames) and kk:t11-eq-applies (the axiom holds at every valuation, so the equation applies at each split where the premise holds). Killer: native/controls/c5721-feed1-map-entry-eq-arg (owed, inside the boundary), whose end is b(7) (t(X0) = 7 with X0 in concat(elem(G0, G2), G1), at elem(1, 10), one split); the mutant answers KK-WAVE0-S2-UNBOUND-VAR, a ticket where a value is owed (Q30). [premise: collections]'''
 [[mutation.edit]]
 file = "kore.k"
-find = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true) orBool collPat(cxFa(Cx), T), Cx, Sg, Stk, Th,'''
-replace = '''    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,'''
+find = '''(ctorTerm(cxSy(Cx), cxAt(Cx), T, true) orBool collPat(cxFa(Cx), T))'''
+replace = '''ctorTerm(cxSy(Cx), cxAt(Cx), T, true)'''
 
 [[mutation]]
 id = "hookeq-p3-guard-kept"
