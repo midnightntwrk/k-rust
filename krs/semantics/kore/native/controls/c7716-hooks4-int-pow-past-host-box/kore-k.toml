@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7716-hooks4-int-pow-past-host-box.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N hooked INT.Int and one symbol hooked INT.pow, declared function. The start is pow(2, 100000000).
+#   The arguments are literals inside the hook's domain, where K's text states the value (kk:t202-int-pow-negative at a non-negative exponent: the power; domains.md's ^Int), so the start
+#   denotes exactly one element, 2^100000000, an integer of 100000001 bits. No axiom rewrites anything, so the end is the start as written
+#   (kk:t06-final-configuration (1)), a pattern of the text's own symbols that denotes that element.
+#   What kore.k answers. Before HOOKS4 it handed the call to the host, which refuses a result past its bound
+#   and leaves the application unevaluated; no rule turned that into an Answer, so the run halted with none
+#   (OBLIGATIONS T2; kink excluded it as short-circuit-reading, the unevaluated term having reached the explore
+#   rule's Fs ==K .Set). Since HOOKS4 kore.k decides the host's box by integer constants before the call and
+#   answers KK-WAVE0-S2-HOST-SIZE past it, an implementation limit waived in FLOW.toml as N3 debt.
+#   What this control tells. A halt again (a host call past the box), or a value other than the start.
+
+[inputs]
+DEF = { "$file" = "c7716-hooks4-int-pow-past-host-box.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C-HOOKS4"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"pow\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"100000000\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

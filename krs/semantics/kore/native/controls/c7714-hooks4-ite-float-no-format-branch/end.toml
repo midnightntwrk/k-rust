@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c7714-hooks4-ite-float-no-format-branch (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKS4, Astra's R4-ARITH-01); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "R4-ARITH-01"
+argument = '''
+The text: B hooked BOOL.Bool, F hooked FLOAT.Float, i KEQUAL.ite. The start is i(true, 0.0p2x8, 0.0p0x8).
+The literal 0.0p0x8 names no format (a field of 0; kk:t90-float-literal-forms (1)-(2)), so no literal
+sentence is written for it: it lacks a literal sentence and is not stated empty (DECISIONS F7), a \dv
+only the text's sentences constrain. ite is strict in each argument (kk:t30-hooks-strict, kk:t32-keq-ite):
+where the \dv denotes nothing the start denotes nothing, and where it denotes an element the start is
+the positive zero of p2x8. No axiom rewrites anything, so the end is the start as written
+(kk:t06-final-configuration (1); F7: "its end is the held start").
+What kore.k answers. Before DEFDROP it answered {0.0p2x8}, which the first kind of model refutes. Since
+DEFDROP (heldDvsIn) the chosen branch does not hold the unconstrained \dv, so the silent ticket
+(KK-EQ-SILENT), waived in FLOW.toml as N3 debt.
+What this control tells. The positive zero again (a branch not chosen read as a value).
+'''
+
+[[end]]
+finals = ['Lblite{SortF{}}(\dv{SortB{}}("true"), \dv{SortF{}}("0.0p2x8"), \dv{SortF{}}("0.0p0x8"))']

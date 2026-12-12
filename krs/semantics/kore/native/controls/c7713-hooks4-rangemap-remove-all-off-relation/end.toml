@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c7713-hooks4-rangemap-remove-all-off-relation (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKS4, Astra's R4SB-3); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "REMOVE"
+argument = '''
+The text: c1412-range4-rangemap-two-maps's declarations with the last axiom's attribute list empty: the
+one-value sentence of inj{SortRange, SortKItem} stays and no subsort{SortRange, SortKItem}() is written;
+SortN < SortKItem is written. The start is the size of removeAll of [0, 1) |-> 0 by the set holding
+inj{SortRange, SortKItem}([0, 1)).
+At a pair no subsort writes, inj is an ordinary symbol (kk:t413-inj-no-subsort-pair [ruling] (4); DECISIONS
+F5): the one-value sentence states one value and nothing more, so no sentence says which range, if any,
+the set's member is. Where the injection sends [0, 1) to the KItem of [1, 2) the map keeps its pair and the
+size is 1 (kk:t359-rangemap-remove-all (1)-(2), kk:t736 (3)); with the plain embedding it is 0. No axiom
+rewrites anything, so the end is the start as written (kk:t06-final-configuration (1)).
+What kore.k answers. Before HOOKS4 rmSetRng stripped the injection unchecked and answered {0}. Since
+HOOKS4 it reads the member as a range only through an injection at a pair of the relation (injLink), so
+here the argument's ticket KK-WAVE0-S2-RANGE-ARG.
+What this control tells. A value again (a member read as a range through an injection no subsort writes).
+'''
+
+[[end]]
+finals = ['''Lblsz{}(Lblra{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{},SortKItem{}}(\dv{SortN{}}("0")),inj{SortN{},SortKItem{}}(\dv{SortN{}}("1"))),inj{SortN{},SortKItem{}}(\dv{SortN{}}("0"))),Lblsel{}(inj{SortRange{},SortKItem{}}(LblRangeMap'Coln'Range{}(inj{SortN{},SortKItem{}}(\dv{SortN{}}("0")),inj{SortN{},SortKItem{}}(\dv{SortN{}}("1")))))))''']

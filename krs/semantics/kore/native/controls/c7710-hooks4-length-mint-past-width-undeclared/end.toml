@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c7710-hooks4-length-mint-past-width-undeclared (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKS4, Astra's R4SB-1); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-HOOKS4"
+argument = '''
+The text: pad is BYTES.padRight, len BYTES.lengthMInt at MInt{8} declared function and hook only, el and
+size LIST's element and size, total, and SortM{Sort8} below SortKItem by a written subsort. The start
+counts the one-item list of len(pad(.Bytes, 256, 0)).
+pad gives 256 zero bytes (kk:t181-pad-at-least, decided fewest). At n = 256 >= 2^8 lengthBytes at MInt{8}
+has a value only by the library production's total (kk:t538-bytes-mint-signedness (9)-(10)), and that
+existence is carried by the written one-value sentence alone (kk:t296-total-silent-hook [ruling.kore]:
+the hook attribute adds a value only where K's text states one). This text writes none, so in a model
+where len has no value from 256 on, inj, el and size have none there either (kk:t30-hooks-strict) and
+the start denotes nothing; where len has a value the count is 1. No axiom rewrites anything, so the end
+is the start as written (kk:t06-final-configuration (1)), which denotes exactly that in every model.
+What kore.k answers. Before HOOKS4 it took the unnamed value unconditionally ([t296-length-mint-unnamed]
+gave hUnnamed) and counted 1, a value no model of the first kind gives (OBLIGATIONS T3). Since HOOKS4
+the rule gives hDeclSilent, decided by the written fact: here none, so the residual of t468's rest,
+and the count's value does not hold it: the silent ticket (KK-EQ-SILENT), waived in FLOW.toml as N3 debt.
+What this control tells. The value 1 again (an existence no sentence states).
+'''
+
+[[end]]
+finals = ['size{}(el{}(inj{SortM{Sort8{}},SortKItem{}}(len{}(pad{}(\dv{SortB{}}(""),\dv{SortN{}}("256"),\dv{SortN{}}("0"))))))']

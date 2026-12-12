@@ -3497,6 +3497,64 @@ cites = "kk:t409-priority-not-numeral"
 ticket = "KK-EQ-ENDS-UNDECIDED"
 reason = "Lane ENDKIND (R3-REF-01): the end is [b] (end.toml's argument); t409's refusal is withheld where a \\not\\next\\next sentence leaves the interpretations' ends equal (orderShown), and kore.k answers the undecided-ends ticket. It closes when kore.k compares the interpretations' ends."
 
+# HOOKS4 (lane of a8, 2026-12-12; Astra R4-ARITH-01, R4SB-1..5, T2HALT's open host halts): expectation waivers at the
+# tickets kore.k answers where the argued end is the start as written or {}; each is N3 debt on an owed program.
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7710-hooks4-length-mint-past-width-undeclared/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t296-total-silent-hook"
+ticket = "KK-EQ-SILENT"
+reason = "Lane HOOKS4 (R4SB-1): the end is the start as written (end.toml's argument). Before HOOKS4 kore.k answered {1}, an existence no sentence states (OBLIGATIONS T3); [t296-length-mint-unnamed] now gives hDeclSilent, the residual where no one-value fact is written, which the count does not hold: the silent ticket (measured, kink-flow run --baselines-only). It closes when a held residual inside a collection count is written as the start."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7713-hooks4-rangemap-remove-all-off-relation/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t413-inj-no-subsort-pair"
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+reason = "Lane HOOKS4 (R4SB-3, DECISIONS F5): the end is the start as written (end.toml's argument). Before HOOKS4 rmSetRng stripped an injection no subsort writes and answered {0}; it now reads the member as a range only through injLink: the argument's ticket (measured). Unjudged (injection-off-relation), compared exactly. It closes when an off-relation member holds the removal as written, as an off-relation key holds its hook (c7712)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7714-hooks4-ite-float-no-format-branch/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t90-float-literal-forms"
+ticket = "KK-EQ-SILENT"
+reason = "Lane HOOKS4 (R4-ARITH-01, DECISIONS F7): the end is the held start (end.toml's argument). Main before DEFDROP answered {0.0p2x8}; since DEFDROP the chosen branch does not hold the unconstrained \\dv of the branch not chosen, so the silent ticket (measured on trio-land a4d15750b9 and on HOOKS4). It closes when an ite whose branch not chosen is held is written as the start."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7716-hooks4-int-pow-past-host-box/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t202-int-pow-negative"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "Lane HOOKS4 (T2HALT's open route): the end is the start as written (end.toml's argument). Before HOOKS4 the host refused 2 ^Int 100000000 and the run halted with no Answer (OBLIGATIONS T2; kink: short-circuit-reading at the explore rule). kore.k now decides the host's box by integer constants and answers the host-size ticket past it (measured). It closes when a held application past the box ends as written."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7717-hooks4-int-shl-past-host-box/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t200-int-shift-log2"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "Lane HOOKS4 (T2HALT's open route): c7716's case at <<Int, 1 <<Int 100000000 (end.toml's argument). It closes as c7716's does."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7719-hooks4-bytes-pad-right-past-host-box/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t181-pad-at-least"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "Lane HOOKS4 (T2HALT's open route): c7716's case at BYTES.padRight to 10^12 bytes, which the host refuses past the process's memory allowance (end.toml's argument). It closes as c7716's does."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7720-hooks4-lookup-default-string2base-empty/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t466-string-int-conversions-off-syntax"
+ticket = "KK-EQ-SILENT"
+reason = "Lane HOOKS4 (R4SB-4): the end is {} (end.toml's argument). Main before DEFDROP answered {7}; since DEFDROP the hit does not hold the default's held application, so the silent ticket (measured on trio-land and HOOKS4). It closes when string2base's stated no value at the empty string is read at a held radix, as [t177-get-empty-any-index] reads BYTES.get's (HOOKS4, c7715)."
 # EQPRIO2 (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c6907, c7706 (an equation axiom of
 # a sort-parametric hook instance, which kore.k does not index, now reads as unread rather than giving nomodel or a
 # value) and c7703, c7704, c7707 (an \exists witness kore.k does not search). The argued ends are end.toml's; each
