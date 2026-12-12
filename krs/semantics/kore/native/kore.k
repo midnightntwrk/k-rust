@@ -28089,7 +28089,7 @@ module KORE-NATIVE
   syntax EvRes ::= rangeSorted(Ctx, KoreSort, List, IdxOf, IdxOf, EvRes) [function, total, symbol(rangeSorted)]
   syntax Bool ::= termAtSort(Map, KorePattern, KoreSort)                [function, total, symbol(termAtSort)]
   rule [collwrite4-range-resorted]: rangeSorted(Cx, S:KoreSort, Es, idx(A), idx(B), vals(ListItem(P:KorePattern)))
-    => unwrAt("kk:t356-list-off-range (1)", S, collOut(Cx, collList, S, range(Es, A, B)))
+    => unwrAt(Cx, makeNeeds(size(Es) -Int A -Int B), "kk:t356-list-off-range (1)", S, collOut(Cx, collList, S, range(Es, A, B)))   // a8's merge with ENDKIND4: the roles a list of the kept items' count needs
     requires notBool termAtSort(cxSy(Cx), P, S) andBool 0 <=Int A andBool 0 <=Int B andBool A +Int B <=Int size(Es)
   rule rangeSorted(_, _, _, _, _, E) => E [owise]
   rule termAtSort(Sy, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns), S:KoreSort) => resultAt(Sy, G) ==K S requires G in_keys(Sy)
