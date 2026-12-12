@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7131-keeps3-nojunk-extra-generator-not-coverage.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KEEPS3 (V-KEEPS2 KEEPS2-07, /artifacts/astra/vkeeps2/findings.toml):
+#   native/controls/c7126-keeps2-simplification-nojunk-not-coverage's text with Exp's no-junk \or carrying
+#   constructor{}() again, as in native/controls/c2137-t332fix-odd-rest-splits (exactly the Q and inj
+#   disjuncts and \bottom), and e declared with one argument, e(Int) : Exp carrying constructor{}() and
+#   functional{}(), applied nowhere. Write Q for dblExp. Q(inj(K0)) = inj(dblInt(K0)), dblInt(I) =
+#   2 *Int I, and the rules (1) run(Q(V)) => done(0) and (2) run(W) => done(1) with owise{}() are c2137's.
+#   The start is run(inj(3)).
+#   The question. As at c7126: the end turns on whether some v of Exp has Q(v) = inj(3)
+#   (kk:t332-ovl-fun-lhs-int (2); kk:t04-rule-priority-owise). No injected integer has (Q(inj(i)) =
+#   inj(2 *Int i)).
+#   A model with the preimage. Exp = the injected integers and elements v_n (n >= 1), e a bijection from
+#   the integers onto the v_n, Q(inj(i)) = inj(2 *Int i), Q(v_1) = inj(3), Q(v_(n+1)) = v_n. Q is total
+#   and one-to-one; every v_n is in Q's image, so the no-junk \or holds at every element; and every element
+#   is named by a finite term, e(i) (kk:t710-ctor-terms-finite (1), (4), [ruling.kore] (2)-(3);
+#   kk:t396-ctor-attribute-alone reason (14), whose [ruling.kore] (4) makes Q no constructor apart from e;
+#   kk:t401-inj-ctor-distinct [ruling.kore] (4) keeps e apart from inj). The induction of t332's terms-only
+#   default has e(i) as an extra base here. kk:t407-overload-uncovered excludes a family with a function
+#   member, so it states nothing. In this model run(inj(3)) = run(Q(v_1)) steps to done(0); with
+#   Q(v_1) = inj(5) instead, to done(1); both final (run apart from done).
+#   The end. One list conditioned on what each model decides (kk:t423-unstated-fact-conditional-end
+#   (6)(ii); Q64): c7126's. done({done(1)}), unconditioned, is false in the first model (OBLIGATIONS.md T3).
+#   What this control tells. The coverage of [t332-terms-only] needs, beside the no-junk sentence, that no
+#   declared symbol of S2 with an argument other than Q and the injection generates S2 (kore.k section 3b,
+#   ovlGensOnly). Before KEEPS3 kore.k answered {done(1)} here (measured, main 4d05c742bb and 5ac74ce822).
+
+[inputs]
+DEF = { "$file" = "c7131-keeps3-nojunk-extra-generator-not-coverage.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7131-KEEPS3-NOJUNK-EXTRA-GENERATOR-NOT-COVERAGE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LbldblExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LbldblExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7703-eqprio2-two-stops-exists-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: I hooked INT.Int; d : I, I -> I hooked INT.tdiv; g : -> I a function, unhooked. Two
+#   equation axioms d(-7, 0) = \bottom at priority 40, one under \exists Y. Y = 1, the other under
+#   Z = 1 with Z free (the two in either order: the control and its twin); d(-7, 0) = g() unmarked
+#   (50); g() = 9; the start g(). Each 40 premise holds at some valuation (Y := 1, Z := 1;
+#   kk:t750-element-variable (3)-(4)), so A_50 holds (kk:t12-eq-priority-owise [ruling.kore]) and the
+#   50 axiom states nothing. Both 40 axioms agree with the hook (kk:t31-int-division (3)). The integers
+#   with the partial quotient and g := 9 are a model; every model gives g() = 9, and no rewrite axiom
+#   applies: {9} (kk:t06-final-configuration). The order of the two 40 axioms changes no sentence.
+
+[inputs]
+DEF = { "$file" = "c7703-eqprio2-two-stops-exists-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7703-EQPRIO2-TWO-STOPS-EXISTS-FIRST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\"))))" } }]

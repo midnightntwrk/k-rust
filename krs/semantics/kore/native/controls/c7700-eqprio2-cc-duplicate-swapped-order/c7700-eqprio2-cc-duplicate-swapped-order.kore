@@ -1,0 +1,24 @@
+[]
+module C7700-EQPRIO2-CC-DUPLICATE-SWAPPED-ORDER
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // f: a unary function, unhooked
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // a and c denote different elements; no sentence speaks of a and b
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  // a bare equality: d is a
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), Lbla{}()) []
+  // f's two equation axioms at a, one written form up to the order of a conjunction: at 40 and at 50
+  axiom{R} \implies{R} (\top{R}(), \equals{SortS{}, R} (Lblf{}(Lbla{}()), \and{SortS{}} (Lbla{}(), \top{SortS{}}()))) [priority{}("40")]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortS{}, R} (Lblf{}(Lbla{}()), \and{SortS{}} (\top{SortS{}}(), Lbla{}()))) [priority{}("50")]
+  // the one rule: a => c
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblc{}()) []
+endmodule []
