@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c8013-ctlland-t397-functional-instance-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T397-FUNCTIONAL-INSTANCE-UNREAD"
+argument = '''
+The sort arguments give sx an Int to Int instance (kk:t454-sort-parametric-hook-signature (1)).
+The hook supplies no named result here (kk:t563-mint-sext (2)–(4), kk:t405-hook-attribute [ruling.kore] (2)).
+The functional-axiom reading of kk:t397-functional-attribute-alone (1), (4) applies at each instance, giving sx{N,N}(5) exactly one value.
+Without that reading the instance may be empty, so the count depends on t397.
+Under the default, the sole step gives the singleton c of that application (kk:t02-step-successors [ruling.kore] (2)–(3)).
+The written exclusion of go makes it final (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+open = "kk:t397-functional-attribute-alone"
+
+[default_end]
+finals = ['Lblc{}(Lblsx{SortN{}, SortN{}}(\dv{SortN{}}("5")))']
+defaults = { functional-attribute-meaning = "functional-axiom" }

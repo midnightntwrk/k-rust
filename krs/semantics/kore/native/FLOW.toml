@@ -2796,16 +2796,6 @@ reason = "survivor, ticket-baseline (P3CUT4, 2026-12-10). The edit only removes 
 # (kink-flow run --baselines-only), where t423-condnf-pred-canon-dropped's second final differs from
 # kore.k's (killed by c5770); both waivers are gone.
 #
-# N3S6 (2026-12-11): t451-choice-one-value-unread drops ch's one value, where kore.k then answers
-# the unstated fact's ticket, never another value.
-
-[[waiver]]
-check = "mutation"
-mutation = "t451-choice-one-value-unread"
-cites = "kk:t451-collection-member-order"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "no value killer by construction: the edit leaves ch(C)'s Why oneValueWhy's, so wherever the fact is asked the mutant answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED where kore.k reads one value, and a ticket is never a kill; at c5770, where kore.k reaches its end since N3S7 (rule t451-nojunk-member-closed), the mutant's run takes the step's missing-fact answer (the stepped rule whose answer is whyAnswer's), where kink records a short-circuit reading of dropStated's operand and leaves the program unknown (kink-flow run --full, N3S6 on a scratch probe of c5770 with KItem's no-junk sentence dropped; kink-flow run --only on c5770 itself, N3S7: undecided-on-selection, short-circuit-reading). A ticket against a value, still no kill"
-
 # RESIDFIX2 (2026-12-11): rule [t423-branch-fact-ticket] answers the silent fact's ticket where an
 # unwritable or undetermined answer is reached at a state under section 5b's conditions. Its control
 # native/controls/c6404-residfix-branch-unwritable reaches it. A ticket is never an end (a8,
@@ -3438,3 +3428,14 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-U
 cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "Lane EQWIT2 (astra EQWIT-03): at Y = c(b) the guard is empty and the premise holds, so the end is {k(v)} (end.toml's argument). The guard's \\exists is judged for its verdict alone, so Y is shut there and names the unbound variable, as on main 5ac74ce822. EQWIT bound Y = c(a) inside the guard and answered {k(w)}, a wrong value (measured, kink-flow run --baselines-only)."
+
+# CTLLAND (2026-12-12): Astra's controls whose baseline is a ticket where the argued end (re-derived by the
+# lane from the entries) is owed; each waived ticket is N3 debt, and the mutant is measured against it.
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c8019-ctlland-t801-injective-word-taken/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t801-injective-function-symbol"
+ticket = "KK-EQ-SILENT"
+reason = "N3 debt (lane CTLLAND, 2026-12-12), Astra's control for the survivor t801-injective-word-taken: the end is open on t801, its default end at injectivity-unless-equated (k a law cell); kore.k stops at the silent comparison's ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k answers the end."
