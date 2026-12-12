@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7748-naming-r4name06-ite-literal-plain.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: B hooked BOOL.Bool, I hooked INT.Int, f{S}(B, S, S) : S carrying KEQUAL.ite, and the one axiom f{I}(true, 1, 0) = 1, whose right side's literal is written "1" in this text and "\x31" in its twin (one string, kore-syntax.md:17-77; one theory, DECISIONS F2). Start f{I}(true, 1, 0).
+#   Both sides of the equation write the integer 1 (kk:t405-hook-attribute (3), (11)). All arguments are elements, so #if true takes the then branch 1 (kk:t32, kk:t454 (2)-(3)), and the equation states what the hook states, adding no restriction (kk:t336 (4)). No rewrite, so the end is {1} (kk:t06-final-configuration (1)).
+#   What this pair tells (NAMING, R4-NAME-06): kore.k read the escaped right side by its text and answered KK-WAVE0-S2-HOOK-EQ on the twin. An axiom's domain values are now read in the one spelling an end writes.
+
+[inputs]
+DEF = { "$file" = "c7748-naming-r4name06-ite-literal-plain.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\"))))" } }]

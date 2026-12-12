@@ -337,7 +337,7 @@ module KORE-NATIVE
        <answer> _ => refused(aliasSentence()) </answer>
     requires C =/=K undeclared andBool C =/=K noOperand andBool C =/=K ill
   rule <k> modulesChecked(modCheck(false, C, false), Ms:KoreModules, M:KoreId)
-        => read(visit(modulesOf(Ms), ListItem(M), scope(.Set, .Set, pass, .List)), C) </k>
+        => read(inTextOrder(visit(modulesOf(Ms), ListItem(M), scope(.Set, .Set, pass, .List)), Ms), C) </k>
     requires C =/=K undeclared andBool C =/=K noOperand andBool C =/=K ill
 
   // ---------------------------------------------------------------- verdicts
@@ -737,6 +737,24 @@ module KORE-NATIVE
   rule visitEntry(Ms, Q, mod(Ss), scope(V, X, C, L))
     => visit(Ms, Q importsOf(Ss), scope(V, X, C, L sentenceList(Ss)))
 
+  // NAMING (R4-NAME-07; DECISIONS F2, import order and duplicate imports): a module's scope is a set
+  // of modules (kore-syntax.md:320: a declaration is in scope where it appears or is in scope in a
+  // module imported), so the sentences read are those of the modules visit reaches, listed in the
+  // order the text writes the modules (inTextOrder), never in the order the imports are visited. Two
+  // texts that differ only in the order of a module's imports, or in an import written twice, reach
+  // one set of modules and so read one List. Before NAMING the List was visit's, breadth first in
+  // the written import order, so M importing U, V and M importing V, U read the two modules'
+  // equations in two orders and answered a value in one and a ticket in the other.
+  syntax Scope ::= inTextOrder(Scope, KoreModules) [function, total, symbol(inTextOrder)]
+  syntax List ::= scopeText(KoreModules, Set)      [function, total, symbol(scopeText)]   // the text's modules, those visited
+  rule inTextOrder(scope(V, X, C, _), Ms:KoreModules) => scope(V, X, C, scopeText(Ms, V))
+  rule inTextOrder(Sc, _) => Sc [owise]   // visit gives a scope(..) at every text: none reaches it
+  rule scopeText(.KoreModules, _) => .List
+  rule scopeText(`kore'Module`(N:KoreId, Ss:KoreSentences, _:KoreAttrs) Ms:KoreModules, V)
+    => sentenceList(Ss) scopeText(Ms, V) requires N in V
+  rule scopeText(`kore'Module`(N:KoreId, _:KoreSentences, _:KoreAttrs) Ms:KoreModules, V)
+    => scopeText(Ms, V) requires notBool N in V
+
   syntax List ::= importsOf(KoreSentences)    [function, total, symbol(importsOf)]
                 | sentenceList(KoreSentences) [function, total, symbol(sentenceList)]
                 | patternsOf(KoreSentences)   [function, total, symbol(patternsOf)]
@@ -826,8 +844,85 @@ module KORE-NATIVE
   // so njInjIntoA reads the arguments); worldDecl answers through undDecl's [owise] (worldSym,
   // false) and jsonCtorBy through jsonCtorSig's (jsonCtor, jcNone). The readers of the other cast
   // families still cast (no default is argued for them yet, ruling 2 of 2026-12-04).
-  rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, sig(So, Sy, Ax, C))
-    => sig(So, Sy, Ax ListItem(axiom { Vs } P As), C)
+  rule readSentence(axiom { Vs:KoreSortVars } P:KorePattern `kore'Attrs`(Al:KoreAppList), sig(So, Sy, Ax, C))
+    => sig(So, Sy, Ax ListItem(canonAxiom(svNames(Vs, 0, .Map, svPrefix("SortVarBound", Vs, svUnlisted(Vs, P, Al))), Vs, P, `kore'Attrs`(Al))), C)
+
+  // NAMING (R4-NAME-01, R4-NAME-05, R4-NAME-06; DECISIONS F2): an axiom of the theory is read up to
+  // its presentation, once, here, so that every later reader of the axioms (the rules, the stated
+  // facts, the subsort relation, the equations) reads one sentence for every presentation of it.
+  //   - Its sort variables. An axiom's sort variables are bound by its list (definition condition
+  //     1a: every one it uses is listed), so its theory is the same under any one-to-one renaming of
+  //     them (F2, alpha-renaming of axiom sort variables). Each is renamed by its place in the list,
+  //     the I-th to SortVarBound<I> (svNames), in the pattern and in the attributes alike
+  //     (subsort{P{R}, A{}}() reads the axiom's R). Every variable of the list is renamed at once and
+  //     a sort variable is never a sort application, so no renaming captures a name in the pattern,
+  //     where condition 1a leaves no unlisted name. The attributes are not bound by the list
+  //     (kk:t418-variable-binding [ruling] (3)), so one may write a bare sort name the list does not
+  //     hold, and a generated name equal to it would make two of the axiom's names one
+  //     (NAMING2, review V07: axiom{X} with subsort{P{X,SortVarBound0},A{}}() would read
+  //     P{SortVarBound0,SortVarBound0}). The generated names are therefore fresh in the axiom:
+  //     svPrefix lengthens the prefix until no generated name is one the axiom writes unlisted
+  //     (svUnlisted). No text writes infinitely many names, so a prefix is found.
+  //     Before NAMING the names were kept as written, and two axioms' variables written alike were
+  //     read as one name (R4-NAME-01: subsort{P{R},A{}}() on one axiom and subsort{P{R},B{}}() on
+  //     another gave P{R} a common lower sort that P{R} and P{S} did not). Neither the written names
+  //     nor the generated ones say whether two axioms' schemas share an instance: each axiom's sort
+  //     variables are quantified on their own (DECISIONS F4, Q71), and the subsort closure's negative
+  //     readers ask subOpen (section 18) before they read a missing pair as no pair (NAMING2, V01).
+  //   - Its domain values. A string literal denotes the string its escapes write (kore-syntax.md:17-77;
+  //     decodeLit, section 11), so \dv{S}("\x31") and \dv{S}("1") are one pattern (F2, reprints with
+  //     equivalent escapes). Each \dv is written in the one spelling an end writes (strDv, section
+  //     11), so every reader that compares a literal's text or reads it by its form reads one text.
+  //     A \dv no escape of KORE's decodes (decBad; no lexed text holds one) is kept as written.
+  // The axiom's element and set variables keep their names: a reader that would read a bound name as
+  // a free one is fixed where it reads (freeIn, NAMING, R4-NAME-03). The alias definitions, the start
+  // and every other sentence are not rewritten, and the census of written literals reads the text as
+  // written (writtenCensus). A pattern the walk cannot rebuild (rebuild's owise, no valid text) leaves
+  // the axiom as written.
+  syntax Map ::= svNames(KoreSortVars, Int, Map, String) [function, total, symbol(svNames)]   // the list, the next place, the renaming so far, the prefix
+  rule svNames(.KoreSortVars, _, Th, _) => Th
+  rule svNames(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), I, Th, Pf)
+    => svNames(Vs, I +Int 1, Th:Map [ V <- koreIdOf(Pf +String Int2String(I)) ], Pf)
+  syntax Set    ::= svUnlisted(KoreSortVars, KorePattern, KoreAppList) [function, total, symbol(svUnlisted)]   // the bare sort names written and not listed
+  syntax String ::= svPrefix(String, KoreSortVars, Set)                 [function, total, symbol(svPrefix)]
+  syntax Bool   ::= svClash(String, Int, KoreSortVars, Set)             [function, total, symbol(svClash)]     // some generated name is written unlisted
+  rule svUnlisted(Vs:KoreSortVars, P:KorePattern, Al:KoreAppList) => (patSortVars(P) |Set patsSortVars(attrList(Al))) -Set varSet(Vs)
+  rule svPrefix(Pf:String, Vs:KoreSortVars, Un:Set) => svPrefix(Pf +String "x", Vs, Un) requires svClash(Pf, 0, Vs, Un)
+  rule svPrefix(Pf:String, _:KoreSortVars, _:Set) => Pf [owise]
+  rule svClash(_:String, _:Int, .KoreSortVars, _:Set) => false
+  rule svClash(Pf:String, I:Int, `kore'SortVars`(_:KoreId, Vs:KoreSortVars), Un:Set)
+    => koreIdOf(Pf +String Int2String(I)) in Un orBool svClash(Pf, I +Int 1, Vs, Un)
+  syntax KoreSortVars ::= svRenamed(Map, KoreSortVars) [function, total, symbol(svRenamed)]
+  rule svRenamed(_, .KoreSortVars) => .KoreSortVars
+  rule svRenamed(Th, `kore'SortVars`(V:KoreId, Vs:KoreSortVars)) => `kore'SortVars`(svOne(Th, V), svRenamed(Th, Vs))
+  syntax KoreId ::= svOne(Map, KoreId) [function, total, symbol(svOne)]
+  rule svOne(Th, V:KoreId) => {Th:Map [ V ]}:>KoreId requires V in_keys(Th) andBool isKoreId(Th:Map [ V ])
+  rule svOne(_, V:KoreId) => V [owise]   // svNames lists every variable: none reaches it
+  syntax KoreSentence ::= canonAxiom(Map, KoreSortVars, KorePattern, KoreAttrs)          [function, total, symbol(canonAxiom)]
+                        | canonAxiomBy(Exp, Exps, KoreSortVars, KorePattern, KoreAttrs, Map) [function, total, symbol(canonAxiomBy)]
+  rule canonAxiom(Th, Vs:KoreSortVars, P:KorePattern, `kore'Attrs`(Al:KoreAppList))
+    => canonAxiomBy(canonPat(Th, P), canonAll(Th, attrList(Al)), Vs, P, `kore'Attrs`(Al), Th)
+  rule canonAxiomBy(expd(Q:KorePattern), expl(L), Vs:KoreSortVars, _, _, Th)
+    => axiom { svRenamed(Th, Vs) } Q `kore'Attrs`(appsOf(L))
+  rule canonAxiomBy(_, _, Vs:KoreSortVars, P:KorePattern, As:KoreAttrs, _) => axiom { Vs } P As [owise]
+  syntax KoreAppList ::= appsOf(List) [function, total, symbol(appsOf)]   // KoreApp items, each attribute rebuilt
+  rule appsOf(.List) => .KoreAppList
+  rule appsOf(ListItem(A:KoreApp) L) => `kore'AppList`(A, appsOf(L))
+  rule appsOf(ListItem(_) L) => appsOf(L) [owise]   // rebuild gives an application at an application: none reaches it
+  syntax Exp  ::= canonPat(Map, KorePattern)            [function, total, symbol(canonPat)]
+                | canonAt(Map, VarAt, KorePattern)      [function, total, symbol(canonAt)]
+  syntax Exps ::= canonAll(Map, List)                   [function, total, symbol(canonAll)]
+  syntax KorePattern ::= canonDv(KoreSort, KoreString, DecLit) [function, total, symbol(canonDv)]
+  rule canonPat(Th, P:KorePattern) => canonAt(Th, varAt(P), P)
+  rule canonAt(Th, isVar(_, _), `kore'ElemVar`(N:KoreId, S:KoreSort)) => expd(`kore'ElemVar`(N, substSort(Th, S)))
+  rule canonAt(Th, isVar(_, _), `kore'SetVar`(N:KoreSetVarId, S:KoreSort)) => expd(`kore'SetVar`(N, substSort(Th, S)))
+  rule canonAt(Th, notVar, \dv { S:KoreSort } ( L:KoreString )) => expd(canonDv(substSort(Th, S), L, decodeLit(unquote(kstring(L)))))
+  rule canonAt(Th, _, P:KorePattern) => rebuild(P, Th, canonAll(Th, subPatterns(P))) [owise]
+  rule canonAll(_, .List) => expl(.List)
+  rule canonAll(Th, ListItem(P:KorePattern) L) => expCons(canonPat(Th, P), canonAll(Th, L))
+  rule canonAll(_, _) => expsStop(ticketUnbuilt()) [owise]
+  rule canonDv(S:KoreSort, _, decOk(T)) => strDv(S, T)
+  rule canonDv(S:KoreSort, L:KoreString, _) => \dv { S } ( L ) [owise]
   // A claim sentence (kk:t692-claim-sentence, settled): its form and the validity conditions on it
   // are an axiom's ((1); read by patternsOf, axiomPatternsOf, sortVarList and sentenceBindFails), and
   // it is no axiom of its module's theory ((2): a property claimed of the theory, to be proved of it,
@@ -5820,6 +5915,7 @@ module KORE-NATIVE
     requires ovlNoLower(Fu, A, B)
   rule ovlNoLower(Fu, A:KoreSort, B:KoreSort)
     => A =/=K B andBool notBool subBelow(A, B) in Fu andBool notBool subBelow(B, A) in Fu andBool notBool commonBelow(A, B) in Fu
+       andBool notBool subOpen(Fu, A) andBool notBool subOpen(Fu, B)   // NAMING2 (V01): the missing items are no lower sort only off a schema (section 18)
        andBool sortHasAbove(A) in Fu andBool sortHasAbove(B) in Fu
   rule ovlMeet(_, _, _) => noSorts [owise]
   rule ovlMeetCons(S:KoreSort, someSorts(Ss:KoreSorts)) => someSorts(`kore'Sorts`(S, Ss))
@@ -17963,8 +18059,19 @@ module KORE-NATIVE
   rule argsMerged(_, R, _, _) => R [owise]   // the numbers agree: the patterns are valid
 
   rule judgeRest(_, _, _, .List, R) => R
+  // NAMING (R4-NAME-03; DECISIONS F2, alpha-renaming): a loose mark is a fact of the valuation of a
+  // free variable, and a conjunct reads the valuation at its free variables only: a bound occurrence
+  // ranges over every element whatever the valuation holds (kk:t745-propositional-connectives-quantifiers
+  // (2)). So the marks read are those of C's free variables (freeIn), in patVars' order. Before NAMING
+  // every variable C writes was read, a bound one included, so a closed \forall X. φ whose binder
+  // shared its name with a loose free X took that mark, while the same premise with its binder
+  // renamed Y did not: one theory, a ticket in one spelling and a value in the other.
   rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J))
-    => judgeRest(Cx, Sg, Stk, Cs, pj(Th, jAnd(J, looseJd(looseIn(Th, patVars(C, .List)), jdg(Cx, Sg, Stk, Th, C)))))
+    => judgeRest(Cx, Sg, Stk, Cs, pj(Th, jAnd(J, looseJd(looseIn(Th, freeIn(patVars(C, .List), freeVars(C, .Set))), jdg(Cx, Sg, Stk, Th, C)))))
+  syntax List ::= freeIn(List, Set) [function, total, symbol(freeIn)]   // the variables listed, those free
+  rule freeIn(.List, _) => .List
+  rule freeIn(ListItem(V) L, F) => ListItem(V) freeIn(L, F) requires V in F
+  rule freeIn(ListItem(_) L, F) => freeIn(L, F) [owise]
 
   syntax Jd ::= jdg(Ctx, Map, List, Map, KorePattern)       [function, total, symbol(jdg)]
               | jdgOr(Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(jdgOr)]
@@ -25027,8 +25134,27 @@ module KORE-NATIVE
   // t790-declared-sort-unread, the constant read at any sort again.
   rule domainSort(_, `kore'Sort'App`(_:KoreId, .KoreSorts), D) => true
     requires D ==String "BYTES.Endianness" orBool D ==String "BYTES.Signedness" [priority(40)]
-  rule [t790-declared-sort]: argIn(At, Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(constMark(kwOf(At, F), idKw(symString(F))), A)
-    requires (isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F)))) andBool enumSorted(At, resultAt(Sy, F))
+  // NAMING (R4-NAME-08; DECISIONS F2, attribute order): a symbol's attributes are a set, so the
+  // symbol'Kywd' marks are read as the set of the constants they name (kwEnumsOf), never as the
+  // first one written. Two texts whose one symbol carries the same marks in another order state one
+  // theory and are read alike. Before NAMING the first mark alone was read (kwOf), so a mark naming
+  // no constant written before one naming littleEndianBytes left the constant unread.
+  rule [t790-declared-sort]: argIn(At, Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(constMark(kwOne(kwEnumsOf(At, F)), idKw(symString(F))), A)
+    requires (kwEnumsOf(At, F) =/=K .Set orBool isEnumKw(idKw(symString(F)))) andBool enumSorted(At, resultAt(Sy, F))
+  // The constants the symbol's symbol'Kywd' marks name, each mark read; kwOne(Ks) the one they name,
+  // or "" where they name none or two (two marks that part; by-id reads the id then, t790-marks-by-id).
+  syntax Set ::= kwEnumsIn(List)            [function, total, symbol(kwEnumsIn)]   // a symbol's attributes
+               | kwEnumsOf(Map, KoreSymbolId) [function, total, symbol(kwEnumsOf)]
+  rule kwEnumsIn(.List) => .Set
+  rule kwEnumsIn(ListItem(`kore'App`(N:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L)
+    => SetItem(unquote(kstring(S))) |Set kwEnumsIn(L)
+    requires N ==K #token("symbol'Kywd'", "KoreId") andBool isEnumKw(unquote(kstring(S)))
+  rule kwEnumsIn(ListItem(_) L) => kwEnumsIn(L) [owise]
+  rule kwEnumsOf(At, F:KoreSymbolId) => kwEnumsIn(attrsAt(At, F)) requires F in_keys(At)
+  rule kwEnumsOf(At, F:KoreSymbolId) => .Set requires notBool F in_keys(At)
+  syntax String ::= kwOne(Set) [function, total, symbol(kwOne)]
+  rule kwOne(SetItem(K:String)) => K
+  rule kwOne(_) => "" [owise]
   syntax Bool ::= enumSorted(Map, KoreSort) [function, total, symbol(enumSorted)]   // attributes, the constant's declared result sort
   rule enumSorted(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => hookOf(At, N) ==String ""
   rule enumSorted(_, _) => false [owise]
@@ -27614,7 +27740,8 @@ module KORE-NATIVE
   // R, C) is a symbol G of the text whose hook has the role R in K (collRole) and whose result is S,
   // and where C, one at C1's signature (c1Sym) as well; noElem where the text declares none. Two
   // such symbols denote one value, the hook's, so either writes it; the one taken is the least by
-  // name (symString), so that the written term does not hang on the order of the text.
+  // kind, then by name (roleBefore, NAMING), so that the written term does not hang on the order of
+  // the text, and whether it is read back does not hang on the names.
   // The symbols are visited in the text's order (symIds, section 2: every key of Sy once), and the
   // answer is the same for every visit order (KEYSORDER4): whether G is a candidate reads G alone,
   // roleLeast keeps the lesser of the one kept and G, and symString is one-to-one on symbol names
@@ -27622,11 +27749,11 @@ module KORE-NATIVE
   // on the candidates and the fold ends at their least whatever the order.
   syntax ElemOf ::= roleSym(Map, Map, CollSort, KoreSort, CollRole, Bool)               [function, total, symbol(roleSym)]
                   | roleSymIn(Map, Map, CollSort, KoreSort, CollRole, Bool, List, ElemOf) [function, total, symbol(roleSymIn)]
-                  | roleLeast(ElemOf, KoreSymbolId)                                    [function, total, symbol(roleLeast)]
+                  | roleLeast(Map, ElemOf, KoreSymbolId)                               [function, total, symbol(roleLeast)]
   rule [t794-role-by-hook]: roleSym(Sy, At, K, `kore'Sort'App`(N:KoreId, Ss:KoreSorts), R, C) => roleSymIn(Sy, At, K, `kore'Sort'App`(N, Ss), R, C, symIds(At), noElem)
   rule roleSym(_, _, _, _, _, _) => noElem [owise]   // a sort variable is no collection sort of the text's: none reaches it
   rule roleSymIn(_, _, _, _, _, _, .List, E) => E
-  rule roleSymIn(Sy, At, K, S:KoreSort, R, C, ListItem(G:KoreSymbolId) L, E) => roleSymIn(Sy, At, K, S, R, C, L, roleLeast(E, G))
+  rule roleSymIn(Sy, At, K, S:KoreSort, R, C, ListItem(G:KoreSymbolId) L, E) => roleSymIn(Sy, At, K, S, R, C, L, roleLeast(At, E, G))
     requires resultAt(Sy, G) ==K S
              andBool ((collRole(K, hookOf(At, G)) ==K R andBool (notBool C orBool c1Sym(Sy, At, G)))
                       orBool (hookOf(At, G) ==String "" andBool roleHookIn(Sy, At, K, R, C, G, hookNamesIn(attrsAt(At, G)))))
@@ -27652,8 +27779,21 @@ module KORE-NATIVE
   rule hookNamesIn(ListItem(`kore'App`(N:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L) => ListItem(unquote(kstring(S))) hookNamesIn(L)
     requires N ==K #token("hook", "KoreId")
   rule hookNamesIn(ListItem(_) L) => hookNamesIn(L) [owise]
-  rule roleLeast(elemIs(G1:KoreSymbolId), G2:KoreSymbolId) => #if symString(G2) <String symString(G1) #then elemIs(G2) #else elemIs(G1) #fi
-  rule roleLeast(_, G:KoreSymbolId) => elemIs(G) [owise]   // the first found: roleSymIn starts at noElem
+  // NAMING (R4-NAME-04; DECISIONS F2, consistent renaming): the order among the candidates is by kind
+  // first, then by name. A symbol of one hook (hookOf names it) comes before one of several (KEEPS2's
+  // second disjunct, hookOf ""), since every reader of a written collection term takes its symbol's
+  // role from hookOf alone (collTermAt, dec, itemsBy and the rest), so a term written by a symbol of
+  // several hooks is read back as no collection term. Under the name order alone a renaming that put
+  // a several-hook writer first (z renamed a) left the value unread, the same theory answering a
+  // ticket in one spelling and k in the other. A renaming keeps each symbol's kind, so where a
+  // one-hook writer exists the one taken is one, whatever the names; among one kind the least name is
+  // kept, a strict total order still, so the fold ends at one candidate for every visit order.
+  syntax Bool ::= roleBefore(Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(roleBefore)]   // G2 before G1
+  rule roleBefore(At, G2:KoreSymbolId, G1:KoreSymbolId)
+    => (hookOf(At, G2) =/=String "" andBool hookOf(At, G1) ==String "")
+       orBool ((hookOf(At, G2) ==String "") ==Bool (hookOf(At, G1) ==String "") andBool symString(G2) <String symString(G1))
+  rule roleLeast(At, elemIs(G1:KoreSymbolId), G2:KoreSymbolId) => #if roleBefore(At, G2, G1) #then elemIs(G2) #else elemIs(G1) #fi
+  rule roleLeast(_, _, G:KoreSymbolId) => elemIs(G) [owise]   // the first found: roleSymIn starts at noElem
   syntax ElemOf ::= listSym(Ctx, KoreSort, CollRole) [function, total, symbol(listSym)]
   rule listSym(Cx, S:KoreSort, R) => roleSym(cxSy(Cx), cxAt(Cx), collList, S, R, true)
 
@@ -34511,7 +34651,7 @@ module KORE-NATIVE
   rule injInjBy(false) => undecided(unsupported(ticketInj()))
   rule injInjApart(facts(Fu, _, _, At, Sy), F:KoreSymbolId, A:KoreSort, D:KoreSort, S:KoreSort)
     => injSym(Sy, At, F) andBool A =/=K D andBool subBelow(A, S) in Fu andBool subBelow(D, S) in Fu
-       andBool notBool commonBelow(A, D) in Fu
+       andBool notBool commonBelow(A, D) in Fu andBool notBool subOpen(Fu, A) andBool notBool subOpen(Fu, D)   // NAMING2 (V01): no item is no meet only off a schema
   // A constructor's injection against another injection (SINGLESB3; kk:t831-inj-ctor-common-lower,
   // settled). t831 [ruling.kore] (1): at S1 < S and S2 < S of the closed written relation, S not K
   // (its [ruling] (1)), S1 not below or equal to S2, and c a symbol of result sort S1 that
@@ -34540,7 +34680,7 @@ module KORE-NATIVE
        andBool (ctorOutside(facts(Fu, Di, In, At, Sy), P, A, D) orBool ctorOutside(facts(Fu, Di, In, At, Sy), V, D, A))
   rule injCtorLower(_, _, _, _, _, _, _) => false [owise]
   rule ctorOutside(facts(Fu, _, _, At, Sy), `kore'App`(C:KoreSymbolId, .KoreSorts, _:KorePatterns), S1:KoreSort, S2:KoreSort)
-    => t401Selected(Sy, At, Fu, C, S1) andBool notBool subBelow(S1, S2) in Fu
+    => t401Selected(Sy, At, Fu, C, S1) andBool notBool subBelow(S1, S2) in Fu andBool notBool subOpen(Fu, S2)   // NAMING2 (V01): S1 not below S2 only off a schema
   rule ctorOutside(_, _, _, _) => false [owise]
 
   // The value of an injection application (section 7): the injection of each value of its
@@ -35368,7 +35508,52 @@ module KORE-NATIVE
   syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
     => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, injSyms(At, symIds(At)), Fu, Ps)
-             |Set meetItems(supersOf(Ps, .Map), Ps) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps), Di, In, At [ subPairsKey <- Ps ], Sy)
+             |Set meetItems(supersOf(Ps, .Map), Ps) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps)
+             |Set schemaItems(supersOf(Ps, .Map), Ps), Di, In, At [ subPairsKey <- Ps ], Sy)
+
+  // ---- schematic pairs: where a missing item is no answer (NAMING2, review V01)
+  //
+  // A written pair whose sorts hold a sort variable (sortVarsOf, section 1) is a schema: the axiom
+  // stands for each instance at every sort for its variables, each axiom's variables quantified on
+  // their own (DECISIONS F4, Q71). The closure above reads such a pair as written, as one pair of
+  // two sorts, so it holds an item of an instance only where the instance is the written pair itself
+  // (or two schemas are written with one name at one place, which their instances also meet), and
+  // a missing subBelow or commonBelow item there is no fact. A reader that concludes from a missing
+  // item asks subOpen first: subOpen(Fu, S) holds where a chain of the instance relation could end
+  // at S through an instance of a schematic pair. Then, and only then, may the closure miss a sort
+  // below S. Argument: take a chain X = X0 < X1 < .. < Xn = S of instances of written pairs, S a
+  // sort with no variable. If every step is an instance of a ground pair, the step is that pair, so
+  // the chain is one of written pairs, and the closure holds subBelow(X, S), and with any other such
+  // chain from X to D, commonBelow(S, D) (meetItems at X, or at S where X is S). Otherwise take its
+  // last step that is an instance of a schematic pair (L, U). Where U holds a variable, schemaOpen
+  // is an item and subOpen holds everywhere. Where U is ground, the step ends at U itself, and the
+  // steps after it are written ground pairs, so S is U or in U's cone of written pairs (coneList):
+  // schemaAbove(S) is an item. So where subOpen(Fu, S) fails, every sort below S in the instance
+  // relation is below it in the closure, and where it fails at A and at D, a sort below both is
+  // commonBelow(A, D). A sort with a variable (a rule's own schema, read at every instance) is open.
+  // The cost is conservative only: subOpen holds at a sort only above a schematic pair, and a reader
+  // that asks it keeps its ticket there. The readers: injInjApart (rule t401-inj-inj-apart),
+  // ctorOutside (rule t831-inj-ctor-common-lower) and ovlNoLower (rule t407-meet-none). Before
+  // NAMING2 the closure's missing items were read as no pair, and two schemas whose instances meet,
+  // written at different places of their axioms' lists, read as two sorts with no lower sort in
+  // common (V01: P{X} < A on axiom{X,R} and P{X} < B on axiom{R,X}, inj{A,S}(f) against
+  // inj{B,S}(g) read apart; c7754). Reading the instances themselves (R4-NAME-01-B) is queued.
+  syntax SubItem ::= schemaAbove(KoreSort) [symbol(schemaAbove)]   // S at or above a schematic pair's ground upper sort
+                   | "schemaOpen"          [symbol(schemaOpen)]    // a schematic pair's upper sort holds a variable
+  syntax Set  ::= schemaItems(Map, List)   [function, total, symbol(schemaItems)]   // each sort's written supersorts, the written pairs
+                | schemaUpAt(Map, KoreSort) [function, total, symbol(schemaUpAt)]   // .., a schematic pair's upper sort
+                | schemaAboves(List)       [function, total, symbol(schemaAboves)]
+  syntax Bool ::= subOpen(Set, KoreSort)   [function, total, symbol(subOpen)]
+  rule schemaItems(_:Map, .List) => .Set
+  rule schemaItems(M:Map, ListItem(subPair(A:KoreSort, B:KoreSort)) L:List) => schemaUpAt(M, B) |Set schemaItems(M, L)
+    requires sortVarsOf(A) =/=K .Set orBool sortVarsOf(B) =/=K .Set
+  rule schemaItems(M:Map, ListItem(_) L:List) => schemaItems(M, L) [owise]
+  rule schemaUpAt(_:Map, B:KoreSort) => SetItem(schemaOpen) requires sortVarsOf(B) =/=K .Set
+  rule schemaUpAt(M:Map, B:KoreSort) => schemaAboves(ListItem(B) coneList(M, supersAt(M, B), SetItem(B))) [owise]
+  rule schemaAboves(.List) => .Set
+  rule schemaAboves(ListItem(S:KoreSort) L:List) => SetItem(schemaAbove(S)) |Set schemaAboves(L)
+  rule schemaAboves(ListItem(_) L:List) => schemaAboves(L) [owise]
+  rule subOpen(Fu:Set, S:KoreSort) => schemaOpen in Fu orBool schemaAbove(S) in Fu orBool sortVarsOf(S) =/=K .Set
 
   // ---- a cell below its collection (T260)
   //
