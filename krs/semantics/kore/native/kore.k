@@ -30057,9 +30057,12 @@ module KORE-NATIVE
   // applied by no axiom of the theory read, and kk:t481-recursive-alias (3) gives that theory under
   // every reading: t481 does not bear there. The claim is left out of the axioms read, as no reader
   // takes a claim for a sentence.
-  rule axiomRead(Ns, Ad, axiom { _:KoreSortVars } P:KorePattern `kore'Attrs`(Al:KoreAppList), expStop(_), L, D, C, Z)
+  // The guard is claimAttrs(As), the literal complement of the next rule's notBool claimAttrs(As), so
+  // the overlap of the two is refuted as written (kink-flow check left it open while this rule spelled
+  // claimAttrs's body out); claimAttrs is that body, so no run's result changes.
+  rule axiomRead(Ns, Ad, axiom { _:KoreSortVars } P:KorePattern As:KoreAttrs, expStop(_), L, D, C, Z)
     => expandAxioms(Ns, Ad, L, D, C, Z)
-    requires recReached(Ad, P) andBool hasNamed(attrList(Al), #token("simplification", "KoreId"))
+    requires recReached(Ad, P) andBool claimAttrs(As)
   rule axiomRead(Ns, Ad, axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs, expStop(_), L, D, C, Z)
     => expandAxioms(Ns, Ad, L, D ListItem(axiom { Vs } P As), C &&C partial(recursiveAlias()), Z)
     requires recReached(Ad, P) andBool notBool claimAttrs(As)
