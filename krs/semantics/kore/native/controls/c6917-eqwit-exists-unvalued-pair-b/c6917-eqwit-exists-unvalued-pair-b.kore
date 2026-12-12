@@ -1,0 +1,12 @@
+[]
+module C6917-EQWIT-EXISTS-UNVALUED-PAIR-B
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // a and c one value each, and apart
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblc{}())) []
+  // f(X) = c where some Y and W equal each other and X (ZOOM-04, conjuncts in order b)
+  axiom{R} \implies{R} (\exists{R} (Y:SortS{}, \exists{R} (W:SortS{}, \and{R} (\equals{SortS{}, R} (W:SortS{}, X:SortS{}), \equals{SortS{}, R} (Y:SortS{}, W:SortS{})))), \equals{SortS{}, R} (Lblf{}(X:SortS{}), \and{SortS{}} (Lblc{}(), \top{SortS{}}()))) []
+endmodule []

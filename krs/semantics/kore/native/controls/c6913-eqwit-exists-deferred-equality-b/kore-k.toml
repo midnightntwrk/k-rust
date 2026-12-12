@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6913-eqwit-exists-deferred-equality-b.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: SortI hooked INT.Int, f from SortI to SortI a function. One equation: f(X) = 7 under
+#   \exists Y. \exists Z. (the conjunction of X = Y and Y = Z, written Y = Z, then X = Y), element variables of SortI.
+#   The start is f(-1). c6912 and c6913 differ only in the order of the two conjuncts.
+#   {7}. At X = -1 (kk:t750-element-variable (3)) the premise is the union over y and z of the meet of
+#   X = y and y = z (kk:t750-element-variable (4); kk:t745-propositional-connectives-quantifiers), which
+#   holds at y = z = -1 (kk:t746-definedness-equality-membership (1)). \and denotes the meet of its
+#   operands' sets, whatever their order, so both texts have one premise and one theory. The equation
+#   gives f(-1) = 7 (kk:t11-eq-applies), final (kk:t06-final-configuration).
+#   What kore.k reaches. Its binding pass is repeated while it binds a new variable (rule
+#   eqwit-bind-again): whichever conjunct comes first, X = Y binds Y to -1 and Y = Z then binds Z, and
+#   both conjuncts hold. Before EQWIT the order Y = Z first left Z unbound and answered
+#   KK-WAVE0-S2-EXISTS-WITNESS (astra REV4-07, a determinacy split).
+
+[inputs]
+DEF = { "$file" = "c6913-eqwit-exists-deferred-equality-b.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6913-EQWIT-EXISTS-DEFERRED-EQUALITY-B"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\"))))" } }]
