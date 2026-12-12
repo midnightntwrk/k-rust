@@ -13689,17 +13689,30 @@ module KORE-NATIVE
 
   // The run's end is the answer, each final written in the canonical form (section 13, D1).
   rule <k> ended(E:RunEnd) => .K </k> <symbols> Sy </symbols> <attrs> At </attrs>
-       <answer> _ => writerShown(Sy, At, symIds(At), endAnswer(endInOrder(Sy, At, E))) </answer>
+       <answer> _ => shownEnd(Sy, At, endAnswer(endInOrder(Sy, At, E))) </answer>
   // ENDKIND (Astra UNWR-03): unwritable(S, E) claims that no symbol of the text writes the value
   // (../SCHEMA.md 2.3). The writers (collSym, listSym, roleSym) are found among the symbols whose
   // signature passes the hook's test, and a symbol with sort parameters is none of them; but
   // kk:t454 [ruling.kore] (2) tests each instance of a sort-parametric hooked symbol as a symbol
   // without parameters, so nil{P}() : L with hook{}("LIST.unit") writes the empty list at every P.
-  // Where any symbol with sort parameters carries a hook and has S, or a sort variable, as its result,
-  // an instance may write the value, the claim is not shown, and the answer is the unwritten ticket.
-  syntax Answer ::= writerShown(Map, Map, List, Answer) [function, total, symbol(writerShown)]   // symbols, attributes, every symbol, the answer
+  // ENDKIND4 (VENDKIND-05, -10): a collection value's writers are asked where the value is made,
+  // with the roles it needs (unwrAt, section 12), so each candidate sort is tested by itself and
+  // not only the one the merge keeps. There an instance that may write the value leaves the stop
+  // unwritable("", E), and where two stops of different sorts meet the merge keeps that empty sort
+  // too (worseEv, section 7): which of two sorts to report is chosen by no renaming-invariant
+  // criterion (DECISIONS.md F2, the ruling on VENDKIND-10). Both are the unwritten ticket here.
+  // The one value made elsewhere, .K at SortK{} (freeDotkArgs, kk:t778-ffi-hooks-ffitype), is still
+  // tested here: where any symbol with sort parameters carries a hook and has S, or a sort variable,
+  // as its result, an instance may write the value, the claim is not shown, and the answer is the
+  // unwritten ticket.
+  syntax Answer ::= shownEnd(Map, Map, Answer)              [function, total, symbol(shownEnd)]
+                  | writerShown(Map, Map, List, Answer) [function, total, symbol(writerShown)]   // symbols, attributes, every symbol, the answer
   syntax Bool ::= paramWriter(Map, Map, KoreSymbolId, String) [function, total, symbol(paramWriter)]
                 | paramWriterDecl(KItem, String)            [function, total, symbol(paramWriterDecl)]
+  rule shownEnd(_, _, unwritable(S, _)) => unsupported(ticketCollUnwritten()) requires S ==String ""
+  rule shownEnd(Sy, At, unwritable(S, E)) => writerShown(Sy, At, symIds(At), unwritable(S, E))
+    requires S =/=String "" andBool E ==String "kk:t778-ffi-hooks-ffitype"
+  rule shownEnd(_, _, A:Answer) => A [owise]
   rule writerShown(_, _, .List, A:Answer) => A
   rule writerShown(Sy, At, ListItem(G:KoreSymbolId) L, unwritable(S, E))
     => #if paramWriter(Sy, At, G, S) #then unsupported(ticketCollUnwritten()) #else writerShown(Sy, At, L, unwritable(S, E)) #fi
@@ -15135,29 +15148,26 @@ module KORE-NATIVE
     requires notBool (evRank(evStop(unsupported(T1))) >Int evRank(evStop(unsupported(T2))))
      andBool notBool (evRank(evStop(unsupported(T1))) <Int evRank(evStop(unsupported(T2))))
      andBool notBool ticketBefore(T1, T2)
-  // The two unwritable rules below each require one rank in that form, the
+  // The unwritable rule below requires one rank in that form, the
   // rank rules' complement written in the rule itself, as the no-model union rule below does.
-  // The guard is true wherever these rules match: their left sides fix both operands to one
+  // The guard is true wherever the rule matches: its left side fixes both operands to one
   // constructor, and evRank(evStop(A)) reads only A's constructor (isUnsupported is false at
   // unwritable(_, _) by its owise rule; whyRank is 0 at why(unwritable(_, _)) by its owise rule),
   // so both operands rank 1. It changes no result; it states the disjointness from the rank rules
   // in the text.
-  // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
-  // the result is one whatever the order of the operands. The second operand is the lesser exactly
-  // where unwritableBefore holds of it; the two guards are one test and its negation, so one rule
-  // applies to each pair (<String is a strict total order: where S2 <String S1 fails and the sorts
-  // differ, S1 <String S2 holds, so the negation is the first rule's former guard).
-  rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S1, E1))
+  // Two unwritable values (rank 1, below every other stop): both are reached, and the end names one
+  // sort. Two sorts' names are no criterion between them: a renaming of one sort changes their
+  // order and nothing the text means (DECISIONS.md F2, a8's ruling on VENDKIND-10: unwritable(S, E)
+  // is compared up to the renaming, and the reported sort is never the least by name). So of one
+  // sort the merge keeps that sort, and of two it keeps the empty sort, which no text's sort is
+  // (sortText is never "") and which the answer reads as the unwritten ticket (shownEnd, section
+  // 13); the entry kept is the lesser, an entry id being the registry's, not the text's. Per
+  // component this is the meet of a flat order and a minimum, so the result is one whatever the
+  // order and the grouping of the operands (KEYSORDER).
+  rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2)))
+    => evStop(unwritable(#if S1 ==String S2 #then S1 #else "" #fi, #if E2 <String E1 #then E2 #else E1 #fi))
     requires notBool (evRank(evStop(unwritable(S1, E1))) >Int evRank(evStop(unwritable(S2, E2))))
      andBool notBool (evRank(evStop(unwritable(S1, E1))) <Int evRank(evStop(unwritable(S2, E2))))
-     andBool notBool unwritableBefore(S2, E2, S1, E1)
-  rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
-    requires notBool (evRank(evStop(unwritable(S1, E1))) >Int evRank(evStop(unwritable(S2, E2))))
-     andBool notBool (evRank(evStop(unwritable(S1, E1))) <Int evRank(evStop(unwritable(S2, E2))))
-     andBool unwritableBefore(S2, E2, S1, E1)
-  // Whether unwritable(S, E) comes strictly before unwritable(S', E'): by sort, then by entry.
-  syntax Bool ::= unwritableBefore(String, String, String, String) [function, total, symbol(unwritableBefore)]
-  rule unwritableBefore(SA:String, EA:String, SB:String, EB:String) => SA <String SB orBool (SA ==String SB andBool EA <String EB)
   // Two no models of one rank (worseev-text-nomodel-rank): of two settled ones the union of their
   // ids (NOMODELSET: an end's no model is the Set of the settled entries that rule it, and both
   // operands' entries rule a no model the run reaches), which since WORSEUNION2 is every pair of
@@ -27881,7 +27891,7 @@ module KORE-NATIVE
     requires 0 <=Int A andBool 0 <=Int B andBool A +Int B <=Int N
   rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => vals(.List) requires A <Int 0 orBool B <Int 0 orBool N <Int A +Int B
   rule rangeOut(_, _, cutR(slTerm(P:KorePattern), _)) => vals(ListItem(P))
-  rule rangeOut(Cx, S:KoreSort, cutR(slNone, _)) => unwrAt("kk:t356-list-off-range (1)", S, listUnitOut(listSym(Cx, S, roleUnit)))
+  rule rangeOut(Cx, S:KoreSort, cutR(slNone, _)) => unwrAt(Cx, needs(collList, true, false, false), "kk:t356-list-off-range (1)", S, listUnitOut(listSym(Cx, S, roleUnit)))
   rule rangeOut(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // standTerm gave a list term: none reaches it
   rule listUnitOut(elemIs(U:KoreSymbolId)) => vals(ListItem(`kore'App`(U, .KoreSorts, .KorePatterns)))
   rule listUnitOut(_) => evStop(unsupported(ticketListUnwritten())) [owise]
@@ -27933,7 +27943,7 @@ module KORE-NATIVE
   rule pushBy(Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(`kore'Patterns`(V:KorePattern, .KorePatterns)))
     => keptIn(Sg, itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, V),   // K224C: listBy's comment (V-K224C, K224C-B: the marked residuals read as at listBy)
        unwrHeld(worse(itemsWhy(cxFa(Cx), Sg [ pBlocks <- true ], Es), stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V)),
-       unwrAt("kk:t564-list-push", resultAt(cxSy(Cx), F),
+       unwrAt(Cx, needs(collList, false, true, true), "kk:t564-list-push", resultAt(cxSy(Cx), F),
          pushOutAt(Es, listSym(Cx, resultAt(cxSy(Cx), F), roleConcat), listSym(Cx, resultAt(cxSy(Cx), F), roleElem),
                  V, standTerm(collList, Cx, Sg, Stk, Th, L)))))
   rule pushBy(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
@@ -28042,7 +28052,7 @@ module KORE-NATIVE
   // points (its makeList bullet: n elements each holding v; (3) and (6) open only n < 0), as
   // range's within the list is, so where no symbol writes it the end is unwritable citing that part
   // (unwrAt; DEEPREVIEW K142).
-  rule [t356-list-make-in-range-unwritable]: makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => unwrAt("kk:t356-list-off-range (1)", R, collOut(Cx, collList, R, makeList(N, V))) requires 0 <=Int N
+  rule [t356-list-make-in-range-unwritable]: makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => unwrAt(Cx, makeNeeds(N), "kk:t356-list-off-range (1)", R, collOut(Cx, collList, R, makeList(N, V))) requires 0 <=Int N
   rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => vals(.List) requires N <Int 0
 
   // updateList and fillList: the index's and count's literals, then the point.
@@ -28249,7 +28259,7 @@ module KORE-NATIVE
     => keptIn(Sg, decsResids(cxAt(Cx), Sg, Ds), unwrHeld(dsWhy(cxFa(Cx), Sg [ pBlocks <- true ], decsJoin(Ds)), queryBy(H, Cx, F, decsJoin(Ds))))   // K224C: listBy's comment
   rule queryBy(_, _, _, dsNone) => vals(.List)
   rule queryBy(_, _, _, dsStop(E)) => E
-  rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))
+  rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(Cx, needsAny, queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))
   rule [t501-map-keys]: queryVal("MAP.keys", Cx, _, R:KoreSort, ListItem(M:List)) => collOut(Cx, collSet, R, keysOf(collMap, M))
   rule [t501-map-remove-all]: queryVal("MAP.removeAll", Cx, Fa, R:KoreSort, ListItem(M:List) ListItem(S:List))
     => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, S), .List)
@@ -28421,10 +28431,41 @@ module KORE-NATIVE
   // 2.3, unwritable). The end stands after a step (native/controls/c6287-k224c-projection-free-over-make);
   // at a start no rule applies to, the run takes zero steps and its end is the start as written
   // (begun's zeroStepHeld; c2507, SET.difference with no unit hooked at the sort, lane K238); c2508 (a unit hooked at the sort, no unit{}() key) writes the value by the hook (t794).
-  syntax EvRes ::= unwrAt(String, KoreSort, EvRes) [function, total, symbol(unwrAt)]
-  rule [a8-unwritable-terminal]: unwrAt(E, S:KoreSort, evStop(unsupported(T))) => evStop(unwritable(sortText(S), E))
+  // ENDKIND4 (VENDKIND-05, -10): the end claims that no symbol of the text writes the value, and
+  // kk:t454-sort-parametric-hook-signature [ruling.kore] (2) reads each instance of a symbol with sort
+  // parameters as a symbol without them, so an instance at S whose hook has a role the value needs may
+  // write it. unwrAt(Cx, N, E, S, R) asks that at the value's creation, with N the roles the value
+  // needs (needs(K, U, El, C): K the collection kind, U, El and C whether it needs the unit, the
+  // element and the concatenation; needsAny where the value's size is not known there). A symbol
+  // with sort parameters, a hook, and S or a sort variable as its result (paramWriter) is passed
+  // over only where its hook is one of K's three role hooks (collRole) and that role is not
+  // needed: an element instance writes lists of one item only, never the empty list
+  // (kk:t405-hook-attribute [ruling.kore] (2), kk:t34-collection-values (3)). Any other such symbol may
+  // write the value, so the claim is not shown: the stop is unwritable("", E), whose empty sort no
+  // text's sort writes (sortText is never ""), kept as unwritable is kept (rank 1, below every other
+  // stop), and answered as the unwritten ticket (shownEnd, section 13).
+  syntax RoleNeeds ::= needs(CollSort, Bool, Bool, Bool) [symbol(needs)]
+                     | "needsAny"                       [symbol(needsAny)]
+  syntax RoleNeeds ::= makeNeeds(Int) [function, total, symbol(makeNeeds)]
+  rule makeNeeds(N) => needs(collList, N ==Int 0, N >Int 0, N >Int 1)
+  syntax EvRes ::= unwrAt(Ctx, RoleNeeds, String, KoreSort, EvRes) [function, total, symbol(unwrAt)]
+  syntax Bool ::= paramWriterAt(Map, Map, RoleNeeds, KoreSort, List) [function, total, symbol(paramWriterAt)]
+                | roleNotNeeded(CollRole, RoleNeeds)                [function, total, symbol(roleNotNeeded)]
+                | paramRoleOff(Map, KoreSymbolId, RoleNeeds)        [function, total, symbol(paramRoleOff)]
+  rule [a8-unwritable-terminal]: unwrAt(Cx, N, E, S:KoreSort, evStop(unsupported(T)))
+    => evStop(unwritable(#if paramWriterAt(cxSy(Cx), cxAt(Cx), N, S, symIds(cxAt(Cx))) #then "" #else sortText(S) #fi, E))
     requires E =/=String "" andBool (T ==String ticketCollUnwritten() orBool T ==String ticketListUnwritten())
-  rule unwrAt(_, _, R) => R [owise]
+  rule unwrAt(_, _, _, _, R) => R [owise]
+  rule paramWriterAt(_, _, _, _, .List) => false
+  rule paramWriterAt(Sy, At, N, S:KoreSort, ListItem(G:KoreSymbolId) L)
+    => (paramWriter(Sy, At, G, sortText(S)) andBool notBool paramRoleOff(At, G, N)) orBool paramWriterAt(Sy, At, N, S, L)
+  rule paramWriterAt(Sy, At, N, S:KoreSort, ListItem(_) L) => paramWriterAt(Sy, At, N, S, L) [owise]
+  rule paramRoleOff(At, G:KoreSymbolId, needs(K, U, El, C)) => roleNotNeeded(collRole(K, hookOf(At, G)), needs(K, U, El, C))
+  rule paramRoleOff(_, _, _) => false [owise]
+  rule roleNotNeeded(roleUnit, needs(_, U, _, _)) => notBool U
+  rule roleNotNeeded(roleElem, needs(_, _, El, _)) => notBool El
+  rule roleNotNeeded(roleConcat, needs(_, _, _, C)) => notBool C
+  rule roleNotNeeded(_, _) => false [owise]
   // The entry that states the value of each of section 12 (c)'s hooks whose value is a collection.
   // MAP.remove and MAP.update (MAPSET7) name none: their values rest on the case ruling
   // kk:c22-map-hooks, and a case id is no settled t-entry, so E = "" keeps their unwritten answer a
