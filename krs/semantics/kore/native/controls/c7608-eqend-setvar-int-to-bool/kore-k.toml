@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7608-eqend-setvar-int-to-bool.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The Boolean carrier is the result sort, while @A ranges over sets of integers (kk:t405-hook-attribute (3)).
+#   Under kk:t400-ctor-functional's one-value, left and right are total maps.
+#   Under kk:t411-rewrite-free-set-variable's model-condition every left(i) steps to right(i) by the singleton instance.
+#   If left takes both values then neither is final.
+#   Otherwise it is constant, so all right(i) are reached from left(z), and closure permits no other successor.
+#   The finals in either case are the image of right minus the image of left (Q70).
+#   Take z zero, left constantly false, right constantly true and the sole step false to true for a model.
+#   Under outside-step that required edge has no rule to admit it.
+#   Under at-least-one, take right(i) to be both Booleans and left constantly false.
+#   The loop alone and the loop with a step to true both meet the axiom and closure, with different finals and identical symbol interpretations.
+
+[inputs]
+DEF = { "$file" = "c7608-eqend-setvar-int-to-bool.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Exists`(`kore'Sort'App`(#token(\"B\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'And`(`kore'Sort'App`(#token(\"B\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"right\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"B\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"B\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"left\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha1\",\"KoreId\"),`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

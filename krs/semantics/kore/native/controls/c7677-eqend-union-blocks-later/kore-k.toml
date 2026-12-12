@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7677-eqend-union-blocks-later.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The argument at 40 is the Boolean carrier (kk:t745-propositional-connectives-quantifiers).
+#   Its equation fixes the union of f's values to {9}.
+#   At 50 the written premise at 40 holds and true belongs to that carrier, so A_50 holds (kk:t12-eq-priority-owise).
+#   The second equation states nothing. Taking f(false) = {9} and f(true) either empty or {9} gives two models.
+#   There are no rules, so the residual f(true) denotes exactly the finals in both models and in every model (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c7677-eqend-union-blocks-later.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"f\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"B\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

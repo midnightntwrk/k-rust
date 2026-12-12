@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 2090; inside 1162, outside 563, unjudged 365.
+# Programs: 2095; inside 1165, outside 563, unjudged 367.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -9821,6 +9821,18 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c7608-eqend-setvar-int-to-bool"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7609-eqend-unstated-loop"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at MAIN#2: S{}, a, b" },
+  { kind = "unread-axiom", count = 2, first = "unread-axiom (not) at MAIN#9" },
+]
+
+[[program]]
 id = "native/controls/c761-kdfloat6-literal-at-threshold"
 verdict = "outside"
 reasons = [
@@ -9916,6 +9928,17 @@ reasons = [
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#2: SortK{}, Lblz" },
   { kind = "fact-in-unread-axiom", count = 3, first = "fact-in-unread-axiom (one-value) at C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#3: Lblc, C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#6" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#6" },
+]
+
+[[program]]
+id = "native/controls/c7677-eqend-union-blocks-later"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7678-eqend-union-withdrawn"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at MAIN#2: S{}, a, b" },
 ]
 
 [[program]]
@@ -10260,6 +10283,10 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c7788-hostsize2-float-scale"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7789-eqend-cycle-negative"
 verdict = "inside"
 
 [[program]]

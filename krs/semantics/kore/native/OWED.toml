@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 944.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 947.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -758,6 +758,7 @@ programs = [
   "native/controls/c760-kdfloat6-literal-below-threshold/kore-k.toml",
   "native/controls/c7600-endkind-und-setvar-hooked-sort/kore-k.toml",
   "native/controls/c7604-endkind-und-held-dv-bool-carrier/kore-k.toml",
+  "native/controls/c7608-eqend-setvar-int-to-bool/kore-k.toml",
   "native/controls/c762-kdfloat6-t144-infinity-ends/kore-k.toml",
   "native/controls/c7650-t2halt-zero-p2x22/kore-k.toml",
   "native/controls/c7651-t2halt-p3x66-tie/kore-k.toml",
@@ -766,6 +767,7 @@ programs = [
   "native/controls/c7654-t2halt-box-edge-n16384/kore-k.toml",
   "native/controls/c7655-t2halt-box-past-n16385/kore-k.toml",
   "native/controls/c7656-t2halt-zero-p2x17/kore-k.toml",
+  "native/controls/c7677-eqend-union-blocks-later/kore-k.toml",
   "native/controls/c770-strslice-t466-base2string-values/kore-k.toml",
   "native/controls/c7701-eqprio2-arg-and-nested/kore-k.toml",
   "native/controls/c7702-eqprio2-arg-and-flat/kore-k.toml",
@@ -800,6 +802,7 @@ programs = [
   "native/controls/c7786-hostsize2-float-overflow/kore-k.toml",
   "native/controls/c7787-hostsize2-rat2float/kore-k.toml",
   "native/controls/c7788-hostsize2-float-scale/kore-k.toml",
+  "native/controls/c7789-eqend-cycle-negative/kore-k.toml",
   "native/controls/c7791-eqprio3-restriction-recurs-larger-arg/kore-k.toml",
   "native/controls/c7792-eqprio3-arg-and-below-symbol-nested/kore-k.toml",
   "native/controls/c7793-eqprio3-arg-and-below-symbol-flat/kore-k.toml",

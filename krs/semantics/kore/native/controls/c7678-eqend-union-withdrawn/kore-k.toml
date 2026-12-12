@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7678-eqend-union-withdrawn.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The rank 40 equation has a singleton argument a by its written one-value sentence.
+#   Thus the written argument of the rank 50 equation meets a and A_50 holds (kk:t12-eq-priority-owise).
+#   The unconditional written premise of the withdrawn equation still contributes to A_60.
+#   It holds with b in the whole carrier, so rank 60 cannot give 8.
+#   The bare equality states f(b) = 7 and has no rank. No rule applies.
+#   Take S = {a,b}, I the integers and f(a) = 6, f(b) = 7 for a model.
+
+[inputs]
+DEF = { "$file" = "c7678-eqend-union-withdrawn.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\"))))" } }]

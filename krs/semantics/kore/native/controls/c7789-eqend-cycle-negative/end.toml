@@ -1,0 +1,12 @@
+module = "MAIN"
+argument = '''
+The sole equation of g makes it empty at every argument (kk:t128-eq-rhs-bottom).
+In particular g(s(X)) differs from the singleton 9, so the negative premise at 40 holds everywhere.
+The hook gives X divided by one as X (kk:t31-int-division).
+For each N the choice X = N witnesses A_50, so the equality to g(N) imposes no constraint (kk:t12-eq-priority-owise).
+The integers with s successor, d partial quotient and g everywhere empty give a model.
+The start denotes nothing in every model and reaches nothing (kk:t07-undefined-initial-term).
+'''
+
+[[end]]
+finals = []
