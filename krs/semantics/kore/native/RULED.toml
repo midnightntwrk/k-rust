@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 783 (p3 349, ticket-value 434).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 789 (p3 349, ticket-value 440).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -777,6 +777,12 @@ programs = [
   { program = "native/controls/c86-kplain-one-way-unstated/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c8666-burn-coll-membership-loop/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c8835-normread2-oneway-a/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8990-r11fix-anywhere-function/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8991-r11fix-anywhere-left/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8995-r11fix-cover-mint-a/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8996-r11fix-cover-mint-b/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8998-r11fix-ite-discard-right/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8999-r11fix-ite-discard-left/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c900-cases3-t34-list-order/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c93-alias-capture-unread/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c930-kdnank-nan-spelling-keq/kore-k.toml", why = "ticket-value" },
