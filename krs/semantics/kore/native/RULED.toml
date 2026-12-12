@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 674 (p3 338, ticket-value 336).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 677 (p3 338, ticket-value 339).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -646,6 +646,9 @@ programs = [
   { program = "native/controls/c742-resid-kept-by-step/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", why = "ticket-value" },
   { program = "native/controls/c742-resid-kept-by-step/kore-k.t843-float-root-inexact.unnamed-or-none.toml", why = "ticket-value" },
   { program = "native/controls/c742-resid-kept-by-step/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7601-endkind-und-setvar-injective-pair/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7603-endkind-und-held-dv-constant-head/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7607-endkind-unwr-source-held-dv/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c761-kdfloat6-literal-at-threshold/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c796-kd790-t790-endian-swapped/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c797-kd790-t790-sign-swapped/kore-k.toml", why = "ticket-value" },

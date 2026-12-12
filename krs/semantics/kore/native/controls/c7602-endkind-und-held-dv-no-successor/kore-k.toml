@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7602-endkind-und-held-dv-no-successor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c30-h0-int-not-literal's text with the axiom \not(\next(Y)), Y a free element variable of S. By
+#   kk:t421 (4)-(5) \next(P) is P's set of predecessors, so the axiom says no element has a successor in any
+#   {y}: there are no edges. D = \dv{N}("7.0") is no Int literal and no sentence constrains it
+#   (kk:t405-hook-attribute (11), kk:t815-dv-outside-domain), so it may denote any subset. If D were
+#   nonempty, c(plus(1, D)) would be nonempty (c one-valued, plus total) and the rewrite axiom would ask an
+#   edge from go (kk:t02-step-successors). So D is empty in every model, go has no successor, and under
+#   kk:t03-applied-rule-blocks's decided applied-blocks go is not final: the finals are [] in every model.
+#   Model: the integers, D empty, S = go and one c(n) per integer, no edges.
+#   kore.k's held-\dv pair (heldDvEnd) differs from c30's two models in transitions alone; since ENDKIND
+#   (stepsByRules) a stated sentence that speaks of the transitions withholds it, and the missing fact's
+#   ticket stands (outside the boundary: an unread axiom).
+#   What this control tells. A pair built while a sentence constrains the transitions answers undetermined
+#   where the end is [] (T3).
+
+[inputs]
+DEF = { "$file" = "c7602-endkind-und-held-dv-no-successor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7602-ENDKIND-UND-HELD-DV-NO-SUCCESSOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

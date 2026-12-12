@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c7605-endkind-ref-t409-next-sentence (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND, Astra R3-REF-01, VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C7605-ENDKIND-REF-T409-NEXT-SENTENCE"
+argument = '''
+The text is valid (kk:t409-priority-not-numeral (4): kompile writes priority(-1)). t409's decided policy
+reads the unstated number n of a => b as part of each interpretation. If n >= 50 the unmarked a => a is
+unblocked, and its positive axiom forces the self-loop a -> a, which puts a in \next(\next(\top))
+against the last axiom; so every model has n < 50, a => a is blocked by the priority guard, a steps to b
+alone, and b is final (kk:t06-final-configuration). The finals are [b] in every model. Model: n = 0,
+S = {0, 1}, a = 0, b = 1, one edge 0 -> 1.
+kore.k's classes read the rewrite axioms alone as the transitions; since ENDKIND (orderShown) a stated
+sentence that speaks of the transitions withholds the refusal, and the undecided ticket stands
+(outside the boundary).
+What this control tells. A refusal on a valid text whose interpretations agree (T3).
+'''
+
+[[end]]
+finals = ['Lblb{}()']

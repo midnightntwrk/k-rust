@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7606-endkind-ref-t481-claim-only.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is valid (kk:t481-recursive-alias (1)). The only application of the recursive alias loop is in
+#   a rewrite axiom carrying simplification{}(), a claim and no sentence of the theory (kk:t217-simp-ens
+#   [ruling] (4); DECISIONS Q65). t481 refuses only where an axiom of the theory read applies a recursive
+#   alias, and its (3) gives a theory none of whose axioms applies one the same theory under every reading.
+#   The theory is a's one-value axiom alone; with no rule, a is final (kk:t06-final-configuration). The
+#   finals are [a] in every model. Model: one element, no edges.
+#   Since ENDKIND kore.k leaves a claim whose expansion reaches a recursive alias out of the axioms read.
+#   What this control tells. A refusal that reads a claim as a theory axiom (T3; the class of ZOOM-01).
+
+[inputs]
+DEF = { "$file" = "c7606-endkind-ref-t481-claim-only.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7606-ENDKIND-REF-T481-CLAIM-ONLY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
