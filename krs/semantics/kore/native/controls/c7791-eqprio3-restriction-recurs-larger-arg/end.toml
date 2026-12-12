@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c7791-eqprio3-restriction-recurs-larger-arg
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO3, Astra VEQPRIO2-02 (T2): a sibling premise applies g at a strictly larger argument); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "MAIN"
+argument = '''
+I hooked INT.Int, d hooked INT.tdiv, s : I -> I plain with its written one-value axiom, g : I -> I a
+function. Axioms: g(s(X)) = 9 -> d(X, 0) = \bottom at 40; \top -> d(N, Z) = g(N) at 50, Z = \and(0,
+\top, \top); \top -> g(N) = 9. Start g(0). In every model g is 9 everywhere by its sole equation, so
+A_50 holds with X = N (kk:t745-propositional-connectives-quantifiers (2), (3)(a);
+kk:t12-eq-priority-owise [ruling.kore]: A_p and the existential over matching valuations) and the 50
+axiom states nothing. The 40 axiom holds by kk:t31-int-division (3). s the successor, d the partial
+quotient and g := 9 are a model. There is no step (kk:t06-final-configuration [ruling]): {9}.
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']

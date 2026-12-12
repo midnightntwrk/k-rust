@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c7800-eqprio3-kept-equality-flat-arg-nested
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO3, Astra VEQPRIO2-07 (K-DET): the kept equality evaluated at its written argument); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "MAIN"
+argument = '''
+c7701's signature; \top -> d(1, 2) = 0 at 40, \top -> d(W, 2) = g() at 50 with W = \and(-7,
+\and(\top, \top)) in c7800 and \and(-7, \top, \top) in c7801, \top -> g() = -3; start g(). W denotes
+-7 (kk:t745-propositional-connectives-quantifiers (2), (3)(a)), which has no element in common with
+1 (kk:t405-hook-attribute [ruling.kore] (3)), so A_50 fails (kk:t12-eq-priority-owise [ruling.kore],
+kk:t746-definedness-equality-membership (1)) and the 50 axiom holds as written. Both d equations
+agree with truncation toward zero (kk:t31-int-division (1)): d(-7, 2) = -3. Every model gives g() =
+-3, a final (kk:t06-final-configuration): {-3}, for both texts.
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("-3")']

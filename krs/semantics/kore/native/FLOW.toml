@@ -3620,6 +3620,16 @@ cites = "kk:t411-rewrite-free-set-variable"
 ticket = "KK-SETVAR-RHS"
 reason = "Lane ENDKIND3 (Astra UND-01, ENDKIND's c7600): the end is b(\\top) less a(\\top) under the decided model-condition (end.toml's argument); the hook attribute fixes S to the two Booleans, so svPair's witness with new elements of S is not a model and the free set variable keeps its ticket. It closes when kore.k reads a t411 rule over a hooked carrier."
 
+# ENDKIND3 phase 2 (Astra ENDKIND2-02): c7682 is unjudged (BOUNDARY.toml); its end is [c(z())] and kore.k answers
+# the missing one-value fact's ticket where it answered [b] (manyAcc). Measured with kink-flow run --baselines-only.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7682-endkind3-eq-binding-premise/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane ENDKIND3 (ENDKIND2-02): the end is [c(z())] (end.toml's argument); X = z() is judged at the binding z() whole, which may hold two elements, so kore.k answers the missing one-value fact's ticket. It closes when kore.k judges a premise at each element of a binding's value."
+
 # HOOKS4 (lane of a8, 2026-12-12; Astra R4-ARITH-01, R4SB-1..5, T2HALT's open host halts): expectation waivers at the
 # tickets kore.k answers where the argued end is the start as written or {}; each is N3 debt on an owed program.
 
@@ -3831,6 +3841,16 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-F
 cites = "kk:t827-rat2float-nonpositive-denominator"
 ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
 reason = "HOSTSIZE2 (T2HALT-02). The quotient is exactly one, but each raw operand exceeds the host rounding budget. Close when the evaluator can return binary32 one without asking the host to round the unreduced pair."
+# EQPRIO3 (lane of a8, review veqprio2 VEQPRIO2-02, T2): an expectation waiver at the ticket kore.k answers at
+# c7791, whose end is [9] (end.toml's argument). Main did not end: the priority restriction of the equality held
+# at g evaluated a sibling premise applying g at a strictly larger argument, at every depth.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7791-eqprio3-restriction-recurs-larger-arg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\"))" } }] }
+cites = "kk:t12-eq-priority-owise"
+ticket = "KK-EQ-CYCLE"
+reason = "Lane EQPRIO3 (VEQPRIO2-02): the end is [9] (end.toml's argument). A_50 is judged by evaluating the priority-40 premise g(s(X)) = 9, whose evaluation meets the restriction of the same axiom again (rankMark on the stack), so kore.k answers the cycle's ticket instead of recursing without end (measured, kink-flow run --baselines-only, EQPRIO3). It closes when kore.k reads g's own equation beside the restriction without re-entering it."
 
 # COLLWRITE3 landing (a8, 2026-12-12): c7506 was measured by COLLWRITE3 on main 0446356cd7, where it gave its
 # argued end [start]. On main c83f28e38a, which has HOOKS5, it answers the RANGE-ARG ticket: HOOKS5 requires

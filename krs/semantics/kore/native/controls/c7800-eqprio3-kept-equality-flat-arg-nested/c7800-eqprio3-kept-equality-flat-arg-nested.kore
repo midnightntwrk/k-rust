@@ -1,0 +1,9 @@
+[]
+module MAIN
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  hooked-symbol Lbld{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.tdiv")]
+  symbol Lblg{}() : SortI{} [function{}()]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(\dv{SortI{}}("1"), \dv{SortI{}}("2")), \dv{SortI{}}("0"))) [priority{}("40")]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(\and{SortI{}} (\dv{SortI{}}("-7"), \and{SortI{}} (\top{SortI{}}(), \top{SortI{}}())), \dv{SortI{}}("2")), Lblg{}())) []
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblg{}(), \dv{SortI{}}("-3"))) []
+endmodule []

@@ -1,0 +1,10 @@
+[]
+module C7682-ENDKIND3-EQ-BINDING-PREMISE
+  sort SortK{} []
+  sort SortS{} []
+  symbol Lblz{}() : SortK{} [total{}()]
+  symbol Lblc{}(SortK{}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R}(V:SortS{},\equals{SortS{},R}(V:SortS{},Lblb{}())) []
+  axiom{R} \implies{R}(\equals{SortK{},R}(X:SortK{},Lblz{}()),\equals{SortS{},R}(Lblc{}(X:SortK{}),Lblb{}())) []
+endmodule []

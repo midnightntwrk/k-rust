@@ -917,6 +917,13 @@ module KORE-NATIVE
   rule canonAt(Th, isVar(_, _), `kore'ElemVar`(N:KoreId, S:KoreSort)) => expd(`kore'ElemVar`(N, substSort(Th, S)))
   rule canonAt(Th, isVar(_, _), `kore'SetVar`(N:KoreSetVarId, S:KoreSort)) => expd(`kore'SetVar`(N, substSort(Th, S)))
   rule canonAt(Th, notVar, \dv { S:KoreSort } ( L:KoreString )) => expd(canonDv(substSort(Th, S), L, decodeLit(unquote(kstring(L)))))
+  // ENDKIND4 (ENDKIND2-03): a conjunction of three operands or more is read as the first operand's
+  // conjunction with the conjunction of the rest. Both denote the intersection of the operands'
+  // sets at every valuation (kk:t745-propositional-connectives-quantifiers (2), (3)(a)), so the two
+  // spellings are one sentence set presented two ways (DECISIONS.md F2), and every reader of a
+  // conjunction (the matcher, ctorTerm, topIn, appConj) meets the two-operand form it reads.
+  rule [endkind4-and-nested]: canonAt(Th, _, \and { S:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, `kore'Patterns`(P3:KorePattern, Ps:KorePatterns))) ))
+    => canonPat(Th, \and { S } ( `kore'Patterns`(P1, `kore'Patterns`(\and { S } ( `kore'Patterns`(P2, `kore'Patterns`(P3, Ps)) ), .KorePatterns)) ))
   rule canonAt(Th, _, P:KorePattern) => rebuild(P, Th, canonAll(Th, subPatterns(P))) [owise]
   rule canonAll(_, .List) => expl(.List)
   rule canonAll(Th, ListItem(P:KorePattern) L) => expCons(canonPat(Th, P), canonAll(Th, L))
@@ -1532,6 +1539,22 @@ module KORE-NATIVE
   rule oneConj(P:KorePattern) => oneConjOf(P, conjNoTop(P))
   rule oneConjOf(_, ListItem(Q:KorePattern)) => Q
   rule oneConjOf(P:KorePattern, _) => P [owise]
+  // elemNorm(P): P with every \and that oneConjOk reads, at P and below every symbol, replaced by
+  // its one conjunct, and every \and of \top alone by \top{S}() (EQPRIO3). It denotes what P does at
+  // every valuation: \top{S} is the meet's unit, so each replaced \and denotes its one conjunct or
+  // the carrier, and an application's value is a function of its arguments' sets. An \and of two or
+  // more conjuncts other than \top stays as written with its operands unread, so a reader that
+  // takes a term as one element still meets it and refuses it. oneConj's conjunct is no \and
+  // (conjOf flattens every nested \and), so the walk ends.
+  syntax KorePattern  ::= elemNorm(KorePattern)     [function, total, symbol(elemNorm)]
+  syntax KorePatterns ::= elemNormAll(KorePatterns) [function, total, symbol(elemNormAll)]
+  rule elemNorm(\and { S:KoreSort } ( Ps:KorePatterns ))
+    => #if oneConjOk(\and { S } ( Ps )) #then elemNorm(oneConj(\and { S } ( Ps )))
+       #else #if conjNoTop(\and { S } ( Ps )) ==K .List #then \top { S } ( ) #else \and { S } ( Ps ) #fi #fi
+  rule elemNorm(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, elemNormAll(Ps))
+  rule elemNorm(P:KorePattern) => P [owise]
+  rule elemNormAll(.KorePatterns) => .KorePatterns
+  rule elemNormAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(elemNorm(P), elemNormAll(Ps))
   syntax KorePattern ::= topless(KorePattern) [function, total, symbol(topless)]
                        | toplessOf(KoreSort, List) [function, total, symbol(toplessOf)]
   rule topless(\and { S:KoreSort } ( Ps:KorePatterns )) => toplessOf(S, dropTops(patList(Ps)))
@@ -6893,6 +6916,17 @@ module KORE-NATIVE
   // values the evaluation built, and relies on dec (section 12) as the single place that refuses
   // a concatenation whose operands share an item (key).
   rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), valuesInAll(Fa, Ps))
+  // A conjunction is the meet of its conjuncts' sets (kk:t745-propositional-connectives-quantifiers
+  // (2), (3)(a)), \top{S} the whole carrier. With one conjunct other than \top (oneConjOk, ACREAD) it
+  // denotes that conjunct, one element where that one is. With two or more, the meet may be empty
+  // (\and(1, 2): two distinct integers, kk:t405-hook-attribute [ruling.kore] (3)); with none it is
+  // the carrier; and \top alone is the carrier. No fact read here makes either one element, so
+  // neither is taken as one (EQPRIO3, Astra VEQPRIO2-06 and ENDKIND2-05, and EQPRIO2's side
+  // finding: before, each fell to the owise rule's noWhy, and a ground KEQUAL sentence, the
+  // closure's \forall X. X = C reader and the priority restriction read it as one element).
+  rule valuesIn(Fa, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => #if oneConjOk(\and { S } ( Ps )) #then valuesIn(Fa, oneConj(\and { S } ( Ps ))) #else why(unsupported(ticketConnective())) #fi
+  rule valuesIn(_, \top { _:KoreSort } ( )) => why(unsupported(ticketConnective()))
   rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
   // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): mergeSub passes
   // Th[V] on uncast. No text reaches this rule. V is a variable of keysAmong(patVars(P), Th2) and
@@ -10067,7 +10101,24 @@ module KORE-NATIVE
   rule stepsByRules(.List, ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) AR)
     => notBool (modalIn(L) orBool modalIn(R)) andThenBool stepsByRules(.List, AR)
   rule stepsByRules(_, _) => false [owise]
-  rule modalIn(\next { _:KoreSort } ( _:KorePattern )) => true
+  // ENDKIND3 (Astra VENDKIND-07, VENDKIND-08): \next(P) where P is empty in every model (emptyAll:
+  // \bottom, a conjunction with such an operand, a disjunction of such, a \next of one; an application is
+  // not read, an alias's body not being strict)
+  // denotes nothing under every transition relation: no element has a successor in the empty set
+  // (kk:t421-next-control (4)). So it speaks of no transition and is no modal occurrence.
+  rule modalIn(\next { _:KoreSort } ( P:KorePattern )) => notBool emptyAll(P)
+  syntax Bool ::= emptyAll(KorePattern)      [function, total, symbol(emptyAll)]
+                | emptyAny(KorePatterns)     [function, total, symbol(emptyAny)]
+                | emptyEvery(KorePatterns)   [function, total, symbol(emptyEvery)]
+  rule emptyAll(\bottom { _:KoreSort } ( )) => true
+  rule emptyAll(\and { _:KoreSort } ( Ps:KorePatterns )) => emptyAny(Ps)
+  rule emptyAll(\or { _:KoreSort } ( Ps:KorePatterns )) => emptyEvery(Ps)
+  rule emptyAll(\next { _:KoreSort } ( P:KorePattern )) => emptyAll(P)
+  rule emptyAll(_) => false [owise]
+  rule emptyAny(.KorePatterns) => false
+  rule emptyAny(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => emptyAll(P) orBool emptyAny(Ps)
+  rule emptyEvery(.KorePatterns) => true
+  rule emptyEvery(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => emptyAll(P) andBool emptyEvery(Ps)
   rule modalIn(\rewrites { _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
   rule modalIn(\mu { } ( _:KoreSetVar , _:KorePattern )) => true
   rule modalIn(\nu { } ( _:KoreSetVar , _:KorePattern )) => true
@@ -10248,11 +10299,24 @@ module KORE-NATIVE
     requires F in_keys(cxSy(Cx))
   rule heldSplitShown(_, _, _, _) => false [owise]
   rule heldSplitStated(.List) => true
-  rule heldSplitStated(ListItem(stated(_, \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ) ), _)) L)
-    => (appTerm(A, true) andBool appTerm(B, true)) andThenBool heldSplitStated(L)
+  // ENDKIND3 (Astra VENDKIND-03, VENDKIND-04): the argument above holds of any apart axiom
+  // \not(\and(A1, .., An)), n >= 1, its conjunction nested in any way (kk:t745 (2), (3)(a): a one-operand
+  // conjunction is its operand), and of a one-value axiom in either orientation (equality of sets is
+  // symmetric, kk:t746 (1)). Collapsing e onto x maps each term's set in M' into its set in M, so
+  // operands with no common element in M have none in M', and a singleton stays one.
+  rule heldSplitStated(ListItem(stated(_, \not { _:KoreSort } ( \and { _:KoreSort } ( Ps:KorePatterns ) ), _)) L)
+    => (Ps =/=K .KorePatterns andBool appConj(Ps)) andThenBool heldSplitStated(L)
   rule heldSplitStated(ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , T:KorePattern ) ), _)) L)
     => appTerm(T, true) andThenBool heldSplitStated(L)
+  rule heldSplitStated(ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( T:KorePattern , `kore'ElemVar`(V, S) ) ), _)) L)
+    => appTerm(T, true) andThenBool heldSplitStated(L)
+    requires T =/=K `kore'ElemVar`(V, S)
   rule heldSplitStated(_) => false [owise]
+  syntax Bool ::= appConj(KorePatterns) [function, total, symbol(appConj)]
+  rule appConj(.KorePatterns) => true
+  rule appConj(`kore'Patterns`(\and { _:KoreSort } ( Qs:KorePatterns ), Ps:KorePatterns))
+    => (Qs =/=K .KorePatterns andBool appConj(Qs)) andThenBool appConj(Ps)
+  rule appConj(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => appTerm(P, true) andThenBool appConj(Ps) [owise]
   rule heldLawFree(At, `kore'App`(G:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => appLawFree(At, G) andBool heldLawFreeAll(At, Ps)
   rule heldLawFree(_, _) => true [owise]
   rule heldLawFreeAll(_, .KorePatterns) => true
@@ -10411,7 +10475,22 @@ module KORE-NATIVE
   rule appAloneDecl(_, _, _, _, _, _, _) => false [owise]
   rule appOther(At, G:KoreSymbolId, S:KoreSort, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _))
     => notBool sortIn(S, As) andBool (R =/=K S orBool notBool symHas(At, G, #token("constructor", "KoreId")))
-  rule appOther(_, _, _, _) => false [owise]   // sort parameters, an alias
+  // ENDKIND3 (c1583, Astra VENDKIND-11): a symbol with sort parameters stands for its instances
+  // (kk:t454 [ruling.kore] (2)). S is a sort application with no argument (appSortFree), so an instance's
+  // argument or result is S only where the declaration writes S there or a bare sort variable; a sort
+  // application over a variable (SortM{W}) is never S. Where no argument can be S and the result can be S
+  // only on a symbol without constructor{}(), no instance reads S or builds it, as for G without
+  // parameters (uv{W}(SortM{W}) : SortInt).
+  rule appOther(At, G:KoreSymbolId, S:KoreSort, sym(Vs:KoreSortVars, As:KoreSorts, R:KoreSort, _))
+    => notBool sortCanIn(S, As) andBool (notBool sortCan(S, R) orBool notBool symHas(At, G, #token("constructor", "KoreId")))
+    requires Vs =/=K .KoreSortVars
+  rule appOther(_, _, _, _) => false [owise]   // an alias
+  syntax Bool ::= sortCan(KoreSort, KoreSort)    [function, total, symbol(sortCan)]   // S, a declared sort: some instance is S
+                | sortCanIn(KoreSort, KoreSorts) [function, total, symbol(sortCanIn)]
+  rule sortCan(S:KoreSort, `kore'Sort'App`(N:KoreId, Ss:KoreSorts)) => S ==K `kore'Sort'App`(N, Ss)
+  rule sortCan(_, _) => true [owise]   // a sort variable
+  rule sortCanIn(_, .KoreSorts) => false
+  rule sortCanIn(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => sortCan(S, A) orBool sortCanIn(S, As)
   rule sortIn(_, .KoreSorts) => false
   rule sortIn(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => S ==K A orBool sortIn(S, As)
   rule appStated(_, .List) => true
@@ -13688,21 +13767,36 @@ module KORE-NATIVE
        <symbols> Sy </symbols> <attrs> At </attrs>
 
   // The run's end is the answer, each final written in the canonical form (section 13, D1).
+  // a8's merge of ENDKIND4 and COLLWRITE3: ENDKIND4's shownEnd shows an unwritable answer, and
+  // COLLWRITE3's wellFormedEnd checks each final against the run's sort.
   rule <k> ended(E:RunEnd) => .K </k> <sorts> So </sorts> <symbols> Sy </symbols> <attrs> At </attrs> <start> St </start>
-       <answer> _ => writerShown(Sy, At, symIds(At), endAnswer(wellFormedEnd(names(So, Sy), runSortOf(names(So, Sy), St), endInOrder(Sy, At, E)))) </answer>
+       <answer> _ => shownEnd(Sy, At, endAnswer(wellFormedEnd(names(So, Sy), runSortOf(names(So, Sy), St), endInOrder(Sy, At, E)))) </answer>
   // The two checks of an end compose (the merge of COLLWRITE and ENDKIND): a finals end is checked
-  // well formed (wellFormedEnd, below), and an unwritable answer is shown (writerShown, ENDKIND); each
+  // well formed (wellFormedEnd, below), and an unwritable answer is shown (shownEnd, ENDKIND4); each
   // reads an end the other passes unchanged.
   // ENDKIND (Astra UNWR-03): unwritable(S, E) claims that no symbol of the text writes the value
   // (../SCHEMA.md 2.3). The writers (collSym, listSym, roleSym) are found among the symbols whose
   // signature passes the hook's test, and a symbol with sort parameters is none of them; but
   // kk:t454 [ruling.kore] (2) tests each instance of a sort-parametric hooked symbol as a symbol
   // without parameters, so nil{P}() : L with hook{}("LIST.unit") writes the empty list at every P.
-  // Where any symbol with sort parameters carries a hook and has S, or a sort variable, as its result,
-  // an instance may write the value, the claim is not shown, and the answer is the unwritten ticket.
-  syntax Answer ::= writerShown(Map, Map, List, Answer) [function, total, symbol(writerShown)]   // symbols, attributes, every symbol, the answer
+  // ENDKIND4 (VENDKIND-05, -10): a collection value's writers are asked where the value is made,
+  // with the roles it needs (unwrAt, section 12), so each candidate sort is tested by itself and
+  // not only the one the merge keeps. There an instance that may write the value leaves the stop
+  // unwritable("", E), and where two stops of different sorts meet the merge keeps that empty sort
+  // too (worseEv, section 7): which of two sorts to report is chosen by no renaming-invariant
+  // criterion (DECISIONS.md F2, the ruling on VENDKIND-10). Both are the unwritten ticket here.
+  // The one value made elsewhere, .K at SortK{} (freeDotkArgs, kk:t778-ffi-hooks-ffitype), is still
+  // tested here: where any symbol with sort parameters carries a hook and has S, or a sort variable,
+  // as its result, an instance may write the value, the claim is not shown, and the answer is the
+  // unwritten ticket.
+  syntax Answer ::= shownEnd(Map, Map, Answer)              [function, total, symbol(shownEnd)]
+                  | writerShown(Map, Map, List, Answer) [function, total, symbol(writerShown)]   // symbols, attributes, every symbol, the answer
   syntax Bool ::= paramWriter(Map, Map, KoreSymbolId, String) [function, total, symbol(paramWriter)]
                 | paramWriterDecl(KItem, String)            [function, total, symbol(paramWriterDecl)]
+  rule shownEnd(_, _, unwritable(S, _)) => unsupported(ticketCollUnwritten()) requires S ==String ""
+  rule shownEnd(Sy, At, unwritable(S, E)) => writerShown(Sy, At, symIds(At), unwritable(S, E))
+    requires S =/=String "" andBool E ==String "kk:t778-ffi-hooks-ffitype"
+  rule shownEnd(_, _, A:Answer) => A [owise]
   rule writerShown(_, _, .List, A:Answer) => A
   rule writerShown(Sy, At, ListItem(G:KoreSymbolId) L, unwritable(S, E))
     => #if paramWriter(Sy, At, G, S) #then unsupported(ticketCollUnwritten()) #else writerShown(Sy, At, L, unwritable(S, E)) #fi
@@ -13941,6 +14035,11 @@ module KORE-NATIVE
   // taken of a claim would make the function's every application unsupported.
   // The equation axioms stay in <stated>; factsOf reads none of them as a fact (factOf, [owise]).
   // eqn(I, f, T1..Tn, P, Q, As): I the axiom's place among the stated axioms, which names it.
+  // The argument patterns are kept in elemNorm's form (section 1; EQPRIO3, Astra VEQPRIO2-04,
+  // VEQPRIO2-06, ENDKIND2-05): each \and that has one conjunct other than \top is that conjunct and
+  // each \and of \top alone is \top, at every depth. They denote what the written ones do, so every
+  // reader of an equation axiom (the evaluation's match, the hook sentences' readers, the priority
+  // restriction's siblings) reads one form for texts that differ only in an \and's nesting.
 
   syntax EqAx ::= eqn(Int, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [symbol(eqn)]
   syntax Map  ::= eqsOf(List, Int, Map, Map) [function, total, symbol(eqsOf)]   // stated, the next place, attributes, f |-> its eqn List
@@ -13950,7 +14049,7 @@ module KORE-NATIVE
   rule eqsOf(.List, _, _, E) => E
   rule eqsOf(ListItem(stated(_, \implies { _:KoreSort } ( P:KorePattern ,
                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , Q:KorePattern ) ), As)) L, I, At, E)
-    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
+    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, elemNormAll(Ts), P, Q, As)) ])
     requires fnAttr(At, F)
              andBool notBool hasNamed(As, #token("simplification", "KoreId"))
   rule eqsOf(ListItem(_) L, I, At, E) => eqsOf(L, I +Int 1, At, E) [owise]
@@ -15174,29 +15273,26 @@ module KORE-NATIVE
     requires notBool (evRank(evStop(unsupported(T1))) >Int evRank(evStop(unsupported(T2))))
      andBool notBool (evRank(evStop(unsupported(T1))) <Int evRank(evStop(unsupported(T2))))
      andBool notBool ticketBefore(T1, T2)
-  // The two unwritable rules below each require one rank in that form, the
+  // The unwritable rule below requires one rank in that form, the
   // rank rules' complement written in the rule itself, as the no-model union rule below does.
-  // The guard is true wherever these rules match: their left sides fix both operands to one
+  // The guard is true wherever the rule matches: its left side fixes both operands to one
   // constructor, and evRank(evStop(A)) reads only A's constructor (isUnsupported is false at
   // unwritable(_, _) by its owise rule; whyRank is 0 at why(unwritable(_, _)) by its owise rule),
   // so both operands rank 1. It changes no result; it states the disjointness from the rank rules
   // in the text.
-  // Two unwritable values (rank 1, below every other stop): the lesser by sort, then by entry, so
-  // the result is one whatever the order of the operands. The second operand is the lesser exactly
-  // where unwritableBefore holds of it; the two guards are one test and its negation, so one rule
-  // applies to each pair (<String is a strict total order: where S2 <String S1 fails and the sorts
-  // differ, S1 <String S2 holds, so the negation is the first rule's former guard).
-  rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S1, E1))
+  // Two unwritable values (rank 1, below every other stop): both are reached, and the end names one
+  // sort. Two sorts' names are no criterion between them: a renaming of one sort changes their
+  // order and nothing the text means (DECISIONS.md F2, a8's ruling on VENDKIND-10: unwritable(S, E)
+  // is compared up to the renaming, and the reported sort is never the least by name). So of one
+  // sort the merge keeps that sort, and of two it keeps the empty sort, which no text's sort is
+  // (sortText is never "") and which the answer reads as the unwritten ticket (shownEnd, section
+  // 13); the entry kept is the lesser, an entry id being the registry's, not the text's. Per
+  // component this is the meet of a flat order and a minimum, so the result is one whatever the
+  // order and the grouping of the operands (KEYSORDER).
+  rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2)))
+    => evStop(unwritable(#if S1 ==String S2 #then S1 #else "" #fi, #if E2 <String E1 #then E2 #else E1 #fi))
     requires notBool (evRank(evStop(unwritable(S1, E1))) >Int evRank(evStop(unwritable(S2, E2))))
      andBool notBool (evRank(evStop(unwritable(S1, E1))) <Int evRank(evStop(unwritable(S2, E2))))
-     andBool notBool unwritableBefore(S2, E2, S1, E1)
-  rule worseEv(evStop(unwritable(S1, E1)), evStop(unwritable(S2, E2))) => evStop(unwritable(S2, E2))
-    requires notBool (evRank(evStop(unwritable(S1, E1))) >Int evRank(evStop(unwritable(S2, E2))))
-     andBool notBool (evRank(evStop(unwritable(S1, E1))) <Int evRank(evStop(unwritable(S2, E2))))
-     andBool unwritableBefore(S2, E2, S1, E1)
-  // Whether unwritable(S, E) comes strictly before unwritable(S', E'): by sort, then by entry.
-  syntax Bool ::= unwritableBefore(String, String, String, String) [function, total, symbol(unwritableBefore)]
-  rule unwritableBefore(SA:String, EA:String, SB:String, EB:String) => SA <String SB orBool (SA ==String SB andBool EA <String EB)
   // Two no models of one rank (worseev-text-nomodel-rank): of two settled ones the union of their
   // ids (NOMODELSET: an end's no model is the Set of the settled entries that rule it, and both
   // operands' entries rule a no model the run reaches), which since WORSEUNION2 is every pair of
@@ -17256,8 +17352,37 @@ module KORE-NATIVE
   rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _), Vs:KorePatterns)
     => topJd(topInAll(Ts) andBool notBool rhsNothing(Q),
          someJd(cxFa(Cx), droppedVars(varsOfAll(Ts, .List), freeVars(Q, .Set)),
-           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))))
+           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P,
+             manyAcc(cxFa(Cx), varsOfAll(Ts, .List), P, Q, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))))))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  // ENDKIND3 (Astra ENDKIND2-01, ENDKIND2-02): the equation states f(x) = Q at each element x, and at
+  // an argument value V, f(V) is the union over V's elements. The matcher binds X to V whole. Where V
+  // is one element (valuesIn: its heads' one-value facts) the instance is exact. Where it may hold
+  // several, Q[V] is that union only where Q reads X once, under applications alone (appTerm), each
+  // strict: d(X, X) at V = z() is d(z, z), which holds d(0, 1) beside the diagonal the equation states
+  // (ENDKIND2-01), and a premise read at V judges V against itself, not each element (X = z() holds of
+  // z() as a set where no element of z() is all of it, ENDKIND2-02). There the binding's missing fact
+  // is the answer (its Why), never Q's value or the premise's verdict. A variable Q does not read is
+  // someJd's (below).
+  syntax Acc ::= manyAcc(Facts, List, KorePattern, KorePattern, Acc) [function, total, symbol(manyAcc)]   // facts, the argument variables, P, Q, the matching
+  syntax Why ::= manyWhy(Facts, Map, List, KorePattern, KorePattern)  [function, total, symbol(manyWhy)]
+               | manyOne(Facts, KorePattern, KItem, KorePattern, KorePattern) [function, total, symbol(manyOne)]
+  syntax Int ::= occCount(KorePattern, KorePattern) [function, total, symbol(occCount)]
+               | occCountList(KorePattern, List)    [function, total, symbol(occCountList)]
+  rule manyAcc(Fa, Xs, P:KorePattern, Q:KorePattern, acc(Th, false, false, noWhy)) => acc(Th, false, false, manyWhy(Fa, Th, Xs, P, Q))
+  rule manyAcc(_, _, _, _, A) => A [owise]
+  rule manyWhy(_, _, .List, _, _) => noWhy
+  rule manyWhy(Fa, Th, ListItem(X:KorePattern) Xs, P:KorePattern, Q:KorePattern)
+    => worse(manyOne(Fa, X, Th [ X ] orDefault noValuation(), P, Q), manyWhy(Fa, Th, Xs, P, Q))
+  rule manyWhy(Fa, Th, ListItem(_) Xs, P:KorePattern, Q:KorePattern) => manyWhy(Fa, Th, Xs, P, Q) [owise]
+  rule manyOne(Fa, X:KorePattern, V:KorePattern, P:KorePattern, Q:KorePattern)
+    => #if occursIn(X, P) orBool occCount(X, Q) >=Int 2 orBool (occCount(X, Q) ==Int 1 andBool notBool appTerm(Q, true))
+       #then valuesIn(Fa, V) #else noWhy #fi
+  rule manyOne(_, _, _, _, _) => noWhy [owise]
+  rule occCount(X:KorePattern, P:KorePattern) => #if X ==K P #then 1 #else occCountList(X, subPatterns(P)) #fi
+  rule occCountList(_, .List) => 0
+  rule occCountList(X:KorePattern, ListItem(P:KorePattern) L) => occCount(X, P) +Int occCountList(X, L)
+  rule occCountList(X:KorePattern, ListItem(_) L) => occCountList(X, L) [owise]
   // An argument pattern holding \top (ENDKIND2, Astra NOMODEL-01 and NOMODEL-02). \top denotes the
   // whole carrier of its sort (kk:t124-rule-lhs-top (2)), and an application to a set is the union
   // of its applications at the set's elements (introduction-to-matching-logic.tex:704-715). So
@@ -19665,14 +19790,27 @@ module KORE-NATIVE
                 | rankedBy(Ctx, Map, List, Map, KorePattern, HbRk)       [function, total, symbol(rankedBy)]   // .., Th, f(T1..Tn), its rank
                 | rankedArgs(Ctx, Map, List, Map, KorePatterns, List)    [function, total, symbol(rankedArgs)]   // .., f's arguments at Th, the siblings
                 | rankedSibs(Ctx, Map, List, Map, KorePatterns, List, EqJd) [function, total, symbol(rankedSibs)]   // .., the arguments' values, the siblings left, a stop met
-  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqHolds(Th)) => rankedBy(Cx, Sg, Stk, Th, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)))
+  // EQPRIO3 (Astra VEQPRIO2-02): A_p is judged by evaluating the siblings' premises, which may apply
+  // the very symbol whose equality is being restricted, at another argument each time (g(s(X)) in a
+  // premise of the restriction of g(N) = ..): the stack's test of one application repeated
+  // (applyBy) never meets it, and the evaluation would not end. The axiom's place is put on the
+  // stack while its restriction is judged (rankMark), and a restriction of the same axiom met
+  // again inside that judgement is the cycle's ticket: A_p is left open there, never decided. Each
+  // nested judgement holds a place no enclosing one holds, so their depth is at most the number of
+  // equation axioms.
+  syntax RankMark ::= rankMark(Int) [symbol(rankMark)]
+  rule rankedJd(_, _, Stk, eqn(I, _, _, _, _, _), eqHolds(_)) => eqStop(evStop(unsupported(ticketCycle()))) requires rankMark(I) in Stk
+  rule rankedJd(_, _, Stk, eqn(I, _, _, _, _, _), eqAll(_)) => eqStop(evStop(unsupported(ticketCycle()))) requires rankMark(I) in Stk
+  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqHolds(Th)) => rankedBy(Cx, Sg, Stk ListItem(rankMark(I)), Th, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)))
+    requires notBool rankMark(I) in Stk
   // EQPRIO2 (Astra EQPRIO-02): a written premise that holds at several valuations (eqAll: two or
   // more splits of a collection pattern, eqJoin) is restricted at each of them, as at one: A_p reads
   // f's arguments under that valuation, and the splits may bind them differently. Each valuation is
   // judged as eqHolds is above, and the verdicts are joined as the splits' are (eqJoin): the
   // valuations where A_p fails stay, those where it holds go, and a stop at any is the join's stop.
   rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqAll(L))
-    => eqJoin(rankedEach(Cx, Sg, Stk, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)), L), .List)
+    => eqJoin(rankedEach(Cx, Sg, Stk ListItem(rankMark(I)), Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)), L), .List)
+    requires notBool rankMark(I) in Stk
   rule rankedJd(_, _, _, _, J) => J [owise]
   syntax List ::= rankedEach(Ctx, Map, List, KorePattern, HbRk, List) [function, total, symbol(rankedEach)]   // .., f(T1..Tn), its rank, the valuations
   rule rankedEach(_, _, _, _, _, .List) => .List
@@ -19693,27 +19831,24 @@ module KORE-NATIVE
   // \and(1, 2) is no element, its \in fails at every valuation, kk:t746-definedness-equality-
   // membership (1)): valuesIn, the closure's test of a ground term's one element (section 5b), holds
   // of it. An argument \and{S}(t, \top{S}(), ..), its \top conjuncts in any order or nesting
-  // (oneConj, ACREAD), denotes what t does (\top{S} is the whole carrier) and is read as t
-  // (rankedArg; EQPRIO2, Astra EQPRIO-05: before, a binary tree was read and a flat conjunction
-  // not). Any other argument (an application of a function, a variable Th does not bind, a term no
-  // one-value fact makes one element) leaves A_p open here.
+  // (oneConj, ACREAD), denotes what t does (\top{S} is the whole carrier) and is read as t, at the
+  // argument and below every symbol (elemNormAll; EQPRIO2, Astra EQPRIO-05: before, a binary tree
+  // was read and a flat conjunction not; EQPRIO3, Astra VEQPRIO2-01 and -03: before, the outermost
+  // argument alone was read so, and valuesIn and the siblings met the conjunction as written). The
+  // tests below and the siblings' match all read that one normal form. Any other argument (an
+  // application of a function, a variable Th does not bind, a term no one-value fact makes one
+  // element) leaves A_p open here.
   rule rankedArgs(Cx, Sg, Stk, Th, Ws:KorePatterns, Ss)
-    => rankedArgsBy(Cx, Sg, Stk, Th, rankedArgAll(Ws), Ss)
+    => rankedArgsBy(Cx, Sg, Stk, Th, elemNormAll(Ws), Ss)
   syntax EqJd ::= rankedArgsBy(Ctx, Map, List, Map, KorePatterns, List) [function, total, symbol(rankedArgsBy)]
   rule rankedArgsBy(Cx, Sg, Stk, Th, Ws:KorePatterns, Ss)
     => #if ctorTerms(cxSy(Cx), cxAt(Cx), Ws, true) andBool varsOfAll(Ws, .List) ==K .List andBool rankedElems(cxFa(Cx), Ws)
        #then rankedSibs(Cx, Sg, Stk, Th, Ws, Ss, eqHolds(Th))
        #else eqStop(evStop(unsupported(ticketHookEq()))) #fi
-  syntax KorePatterns ::= rankedArgAll(KorePatterns) [function, total, symbol(rankedArgAll)]
-  syntax KorePattern  ::= rankedArg(KorePattern)     [function, total, symbol(rankedArg)]
   syntax Bool ::= rankedElems(Facts, KorePatterns)   [function, total, symbol(rankedElems)]
-  rule rankedArgAll(.KorePatterns) => .KorePatterns
-  rule rankedArgAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(rankedArg(P), rankedArgAll(Ps))
-  rule rankedArg(\and { S:KoreSort } ( Ps:KorePatterns )) => oneConj(\and { S } ( Ps )) requires oneConjOk(\and { S } ( Ps ))
-  rule rankedArg(P:KorePattern) => P [owise]
   rule rankedElems(_, .KorePatterns) => true
   rule rankedElems(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rankedNoAnd(P) andBool valuesIn(Fa, P) ==K noWhy andBool rankedElems(Fa, Ps)
-  // A conjunction left after rankedArg's reading (two conjuncts neither of which is \top, at the
+  // A conjunction left after elemNormAll's reading (two conjuncts neither of which is \top, at the
   // argument or below a symbol) is the intersection of what they denote, which may be empty
   // (\and(1, 2)); no reader here decides that it is one element, so it is not taken as one.
   syntax Bool ::= rankedNoAnd(KorePattern)         [function, total, symbol(rankedNoAnd)]
@@ -19723,7 +19858,7 @@ module KORE-NATIVE
   rule rankedNoAnd(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => rankedNoAnds(Ps)
   rule rankedNoAnd(_) => true [owise]
   rule rankedNoAnds(.KorePatterns) => true
-  rule rankedNoAnds(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rankedNoAnd(rankedArg(P)) andBool rankedNoAnds(Ps)
+  rule rankedNoAnds(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rankedNoAnd(P) andBool rankedNoAnds(Ps)
   rule rankedSibs(_, _, _, _, _, .List, J) => J
   rule rankedSibs(Cx, Sg, Stk, Th, Ws:KorePatterns, ListItem(S:EqAx) L, J)
     => rankedSib(jdgEq(Cx, Sg, Stk, S, Ws), rankedSibs(Cx, Sg, Stk, Th, Ws, L, J))
@@ -19737,7 +19872,15 @@ module KORE-NATIVE
   rule rankedSib(eqAll(_), _) => eqFails
   rule rankedSib(eqFails, R) => R
   rule rankedSib(eqStop(_), eqFails) => eqFails
-  rule rankedSib(eqStop(X), eqStop(Y)) => eqStop(worseEv(X, Y))
+  // Two siblings that each ask a different fact of the readings (two evNeeds, one rank, worseEv's
+  // owise keeping its first operand) leave A_p open on both; which fork comes first is no reading of
+  // the text, and the run after one fork may differ from the run after the other (Astra VEQPRIO2-05:
+  // a residual's fork withdrew the equality, an unstated meet's fork at the start ended in its
+  // ticket). So the restriction asks neither and A_p stays open: the hook-equation ticket, the same
+  // whatever order the siblings are written in (EQPRIO3). One fact asked by both is asked once.
+  rule rankedSib(eqStop(evNeeds(P1, L1)), eqStop(evNeeds(P2, L2))) => eqStop(evStop(unsupported(ticketHookEq())))
+    requires evNeeds(P1, L1) =/=K evNeeds(P2, L2)
+  rule rankedSib(eqStop(X), eqStop(Y)) => eqStop(worseEv(X, Y)) [owise]
   rule rankedSib(eqStop(X), R) => eqStop(X) requires R =/=K eqFails andBool notBool rankedStop(R)
   syntax Bool ::= rankedStop(EqJd) [function, total, symbol(rankedStop)]
   rule rankedStop(eqStop(_)) => true
@@ -28058,7 +28201,7 @@ module KORE-NATIVE
     requires 0 <=Int A andBool 0 <=Int B andBool A +Int B <=Int N
   rule [t356-list-range-off-range]: rangeAt(idx(A), idx(B), N, _, _, _) => vals(.List) requires A <Int 0 orBool B <Int 0 orBool N <Int A +Int B
   rule rangeOut(_, _, cutR(slTerm(P:KorePattern), _)) => vals(ListItem(P))
-  rule rangeOut(Cx, S:KoreSort, cutR(slNone, _)) => unwrAt("kk:t356-list-off-range (1)", S, listUnitOut(listSym(Cx, S, roleUnit)))
+  rule rangeOut(Cx, S:KoreSort, cutR(slNone, _)) => unwrAt(Cx, needs(collList, true, false, false), "kk:t356-list-off-range (1)", S, listUnitOut(listSym(Cx, S, roleUnit)))
   rule rangeOut(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // standTerm gave a list term: none reaches it
   rule listUnitOut(elemIs(U:KoreSymbolId)) => vals(ListItem(`kore'App`(U, .KoreSorts, .KorePatterns)))
   rule listUnitOut(U) => evStop(unsupported(unwrittenBy(ticketListUnwritten(), ListItem(U)))) [owise]
@@ -28110,7 +28253,7 @@ module KORE-NATIVE
   rule pushBy(Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(`kore'Patterns`(V:KorePattern, .KorePatterns)))
     => keptIn(Sg, itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, V),   // K224C: listBy's comment (V-K224C, K224C-B: the marked residuals read as at listBy)
        unwrHeld(worse(itemsWhy(cxFa(Cx), Sg [ pBlocks <- true ], Es), stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V)),
-       unwrAt("kk:t564-list-push", resultAt(cxSy(Cx), F),
+       unwrAt(Cx, needs(collList, false, true, true), "kk:t564-list-push", resultAt(cxSy(Cx), F),
          pushOutAt(Es, listSym(Cx, resultAt(cxSy(Cx), F), roleConcat), listSym(Cx, resultAt(cxSy(Cx), F), roleElem),
                  V, standTerm(collList, Cx, Sg, Stk, Th, L)))))
   rule pushBy(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
@@ -28265,7 +28408,7 @@ module KORE-NATIVE
   // points (its makeList bullet: n elements each holding v; (3) and (6) open only n < 0), as
   // range's within the list is, so where no symbol writes it the end is unwritable citing that part
   // (unwrAt; DEEPREVIEW K142).
-  rule [t356-list-make-in-range-unwritable]: makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => unwrAt("kk:t356-list-off-range (1)", R, collOut(Cx, collList, R, makeList(N, V))) requires 0 <=Int N
+  rule [t356-list-make-in-range-unwritable]: makeOut(Cx, R:KoreSort, idx(N), V:KorePattern) => unwrAt(Cx, makeNeeds(N), "kk:t356-list-off-range (1)", R, collOut(Cx, collList, R, makeList(N, V))) requires 0 <=Int N
   rule [t356-list-make-off-range]: makeOut(_, _, idx(N), _) => vals(.List) requires N <Int 0
 
   // updateList and fillList: the index's and count's literals, then the point.
@@ -28476,7 +28619,7 @@ module KORE-NATIVE
     => keptIn(Sg, decsResids(cxAt(Cx), Sg, Ds), unwrHeld(dsWhy(cxFa(Cx), Sg [ pBlocks <- true ], decsJoin(Ds)), queryBy(H, Cx, F, decsJoin(Ds))))   // K224C: listBy's comment
   rule queryBy(_, _, _, dsNone) => vals(.List)
   rule queryBy(_, _, _, dsStop(E)) => E
-  rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))
+  rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(Cx, needsAny, queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))
   rule [t501-map-keys]: queryVal("MAP.keys", Cx, _, R:KoreSort, ListItem(M:List)) => collOut(Cx, collSet, R, keysOf(collMap, M))
   rule [t501-map-remove-all]: queryVal("MAP.removeAll", Cx, Fa, R:KoreSort, ListItem(M:List) ListItem(S:List))
     => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, S), .List)
@@ -28657,10 +28800,41 @@ module KORE-NATIVE
   // 2.3, unwritable). The end stands after a step (native/controls/c6287-k224c-projection-free-over-make);
   // at a start no rule applies to, the run takes zero steps and its end is the start as written
   // (begun's zeroStepHeld; c2507, SET.difference with no unit hooked at the sort, lane K238); c2508 (a unit hooked at the sort, no unit{}() key) writes the value by the hook (t794).
-  syntax EvRes ::= unwrAt(String, KoreSort, EvRes) [function, total, symbol(unwrAt)]
-  rule [a8-unwritable-terminal]: unwrAt(E, S:KoreSort, evStop(unsupported(T))) => evStop(unwritable(sortText(S), E))
+  // ENDKIND4 (VENDKIND-05, -10): the end claims that no symbol of the text writes the value, and
+  // kk:t454-sort-parametric-hook-signature [ruling.kore] (2) reads each instance of a symbol with sort
+  // parameters as a symbol without them, so an instance at S whose hook has a role the value needs may
+  // write it. unwrAt(Cx, N, E, S, R) asks that at the value's creation, with N the roles the value
+  // needs (needs(K, U, El, C): K the collection kind, U, El and C whether it needs the unit, the
+  // element and the concatenation; needsAny where the value's size is not known there). A symbol
+  // with sort parameters, a hook, and S or a sort variable as its result (paramWriter) is passed
+  // over only where its hook is one of K's three role hooks (collRole) and that role is not
+  // needed: an element instance writes lists of one item only, never the empty list
+  // (kk:t405-hook-attribute [ruling.kore] (2), kk:t34-collection-values (3)). Any other such symbol may
+  // write the value, so the claim is not shown: the stop is unwritable("", E), whose empty sort no
+  // text's sort writes (sortText is never ""), kept as unwritable is kept (rank 1, below every other
+  // stop), and answered as the unwritten ticket (shownEnd, section 13).
+  syntax RoleNeeds ::= needs(CollSort, Bool, Bool, Bool) [symbol(needs)]
+                     | "needsAny"                       [symbol(needsAny)]
+  syntax RoleNeeds ::= makeNeeds(Int) [function, total, symbol(makeNeeds)]
+  rule makeNeeds(N) => needs(collList, N ==Int 0, N >Int 0, N >Int 1)
+  syntax EvRes ::= unwrAt(Ctx, RoleNeeds, String, KoreSort, EvRes) [function, total, symbol(unwrAt)]
+  syntax Bool ::= paramWriterAt(Map, Map, RoleNeeds, KoreSort, List) [function, total, symbol(paramWriterAt)]
+                | roleNotNeeded(CollRole, RoleNeeds)                [function, total, symbol(roleNotNeeded)]
+                | paramRoleOff(Map, KoreSymbolId, RoleNeeds)        [function, total, symbol(paramRoleOff)]
+  rule [a8-unwritable-terminal]: unwrAt(Cx, N, E, S:KoreSort, evStop(unsupported(T)))
+    => evStop(unwritable(#if paramWriterAt(cxSy(Cx), cxAt(Cx), N, S, symIds(cxAt(Cx))) #then "" #else sortText(S) #fi, E))
     requires E =/=String "" andBool (T ==String ticketCollUnwritten() orBool T ==String ticketListUnwritten())
-  rule unwrAt(_, _, R) => R [owise]
+  rule unwrAt(_, _, _, _, R) => R [owise]
+  rule paramWriterAt(_, _, _, _, .List) => false
+  rule paramWriterAt(Sy, At, N, S:KoreSort, ListItem(G:KoreSymbolId) L)
+    => (paramWriter(Sy, At, G, sortText(S)) andBool notBool paramRoleOff(At, G, N)) orBool paramWriterAt(Sy, At, N, S, L)
+  rule paramWriterAt(Sy, At, N, S:KoreSort, ListItem(_) L) => paramWriterAt(Sy, At, N, S, L) [owise]
+  rule paramRoleOff(At, G:KoreSymbolId, needs(K, U, El, C)) => roleNotNeeded(collRole(K, hookOf(At, G)), needs(K, U, El, C))
+  rule paramRoleOff(_, _, _) => false [owise]
+  rule roleNotNeeded(roleUnit, needs(_, U, _, _)) => notBool U
+  rule roleNotNeeded(roleElem, needs(_, _, El, _)) => notBool El
+  rule roleNotNeeded(roleConcat, needs(_, _, _, C)) => notBool C
+  rule roleNotNeeded(_, _) => false [owise]
   // The entry that states the value of each of section 12 (c)'s hooks whose value is a collection.
   // MAP.remove and MAP.update (MAPSET7) name none: their values rest on the case ruling
   // kk:c22-map-hooks, and a case id is no settled t-entry, so E = "" keeps their unwritten answer a
