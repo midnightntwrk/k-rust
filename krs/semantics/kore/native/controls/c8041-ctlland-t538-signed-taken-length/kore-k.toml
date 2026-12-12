@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8041-ctlland-t538-signed-taken-length.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The endian constructor denotes big-endian order. By kk:t180-int2bytes-length reasons (1)-(2), i2b(200,0,BE) has exactly 200 bytes, all zero.
+#   The name Sort8 and nat attribute both give width eight (kk:t800-mint-kore-width (4)). The length hook has this result instance by kk:t454-sort-parametric-hook-signature [ruling.kore] (2),(4).
+#   Since 128 <= 200 < 256, the unsigned reading of kk:t538-bytes-mint-signedness reasons (7),(9) gives the word 200p8.
+#   The signed reading cannot represent 200. The written functional sentence still gives one value but leaves the word unnamed, so the strict end is open.
+#   The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+#   By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+#   No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+
+[inputs]
+DEF = { "$file" = "c8041-ctlland-t538-signed-taken-length.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T538-SIGNED-TAKEN-LENGTH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"200p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

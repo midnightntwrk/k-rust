@@ -1,0 +1,12 @@
+[]
+module C7601-ENDKIND-UND-SETVAR-INJECTIVE-PAIR
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  // pack reads S twice: one-valued (t400) and injective (t493), so |S x S| <= 2 and S is one element
+  symbol Lblpack{}(SortS{}, SortS{}) : SortB{} [injective{}()]
+  symbol Lblz{}() : SortS{} []
+  symbol Lbla{}(SortS{}) : SortS{} []
+  symbol Lblb{}(SortS{}) : SortS{} []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblz{}())) []
+  axiom{} \rewrites{SortS{}}(Lbla{}(@X:SortS{}), Lblb{}(@X:SortS{})) []
+endmodule []

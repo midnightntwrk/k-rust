@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c8044-ctlland-t837-pow-declaration-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T837-POW-DECLARATION-TAKEN"
+argument = '''
+NaN and 2.0 both have binary64 format (kk:t90-float-literal-forms (2)-(3)).
+The exponent is nonzero and the base differs from one. By kk:t837-float-arith-nan-operand reasons (2)-(4), this pair gives one NaN under nan-propagates and unit-power-one.
+The particular NaN is immaterial. The written singleton and apartness sentences give the only path go to c of that datum to d, since X accepts every Float (kk:t02-step-successors reason (1)).
+Neither rule applies at d, so d alone is final by kk:t06-final-configuration reason (1).
+Under nan-no-value the power and hence the first right side are empty (kk:t10-fn-innermost (2)). By kk:t03-applied-rule-blocks reasons (1)-(4), applied-blocks then gives no finals and undefined-rhs-does-not-block gives go. Both strict points therefore bear.
+'''
+
+[[end]]
+open = ["kk:t837-float-arith-nan-operand", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { float-arith-nan-operand = "nan-propagates" }

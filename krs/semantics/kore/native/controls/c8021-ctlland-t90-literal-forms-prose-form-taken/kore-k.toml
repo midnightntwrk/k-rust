@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8021-ctlland-t90-literal-forms-prose-form-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The token production admits digits followed by an exponent without a decimal point. The prose form requires the point.
+#   For "1e3" the either-form-value policy picks productions (kk:t90-float-literal-forms (1)–(2), literal-forms default).
+#   The conversion reads the exact binary64 value 1000.0p53x11 since the string has no suffix (kk:t470-string2float-off-syntax (2), (5)).
+#   Both rules have number 50, so go reaches both d and the c-term (kk:t02-step-successors [ruling.kore] (1)–(3)).
+#   Written one-value and apartness sentences make these distinct and final (kk:t06-final-configuration (1)).
+#   Under the excluding syntax only d remains. Its rule always applies, so blocking on an empty result changes no final.
+
+[inputs]
+DEF = { "$file" = "c8021-ctlland-t90-literal-forms-prose-form-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T90-LITERAL-FORMS-PROSE-FORM-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1000.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c8030-ctlland-t244-step-bound-dropped
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T244-STEP-BOUND-DROPPED"
+argument = '''
+The membership premise binds VarX to X0 with no further constraint. The equation states equality of f(n) and g(n) for each integer n by kk:t11-eq-applies (1) and kk:t244-eq-many-valued-no-functional reasons (2)-(3).
+The function attribute bounds f(0) by one element (t244 (5)), so g(0) has at most one element too.
+The total attribute on g without function supplies at least one under kk:t464-total-attribute-alone reason (5), reading at-least-one. The macro mark excludes g from the constructor test of kk:t400-ctor-functional [ruling.kore] (3). There is no macro rule or independent functional sentence for g.
+Thus the rule gives exactly done(g(0)) by kk:t02-step-successors [ruling.kore] (2)-(3). The written one-value and apartness facts make this a singleton disjoint from go and final by kk:t06-final-configuration reason (1).
+Under states-nothing, g may be everywhere empty and the successor need not exist. Then kk:t03-applied-rule-blocks reasons (1)-(4) distinguish no final under applied-blocks from go itself under undefined-rhs-does-not-block.
+'''
+
+[[end]]
+open = ["kk:t464-total-attribute-alone", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lbldone{}(Lblg{}(\dv{SortN{}}("0")))']
+defaults = { total-attribute-meaning = "at-least-one" }

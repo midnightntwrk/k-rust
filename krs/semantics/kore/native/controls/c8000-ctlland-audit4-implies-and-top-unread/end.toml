@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c8000-ctlland-audit4-implies-and-top-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "AUDIT4-IMPLIES-AND-TOP-UNREAD"
+argument = '''
+The premise denotes the whole carrier of R, and meeting the conclusion's equality with that carrier preserves it.
+The sentence therefore states f(a) = b.
+The written form lies outside the priority restriction (kk:t12-eq-priority-owise [ruling.kore], key bullets 2–3), so the sentence holds without competition.
+Both b and c(b) are singletons by the written functional axioms.
+Substitution in c(f(a)) gives c(b) (kk:t10-fn-innermost [ruling.kore]).
+The sole rule takes go there (kk:t02-step-successors [ruling.kore] (2)–(3)), and go is apart from every c-term.
+Thus c(b) alone is final (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblb{}())']

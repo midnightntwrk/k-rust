@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c7603-endkind-und-held-dv-constant-head (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND, Astra UND-04a, /artifacts/astra/VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7603-ENDKIND-UND-HELD-DV-CONSTANT-HEAD"
+argument = '''
+c44's text with fixed : S, function{}(), and the bare \equals(fixed(), c(X)). That sentence is no equation
+axiom under kk:t12-eq-priority-owise's form key, so it is a sentence as written: c(x) = fixed() for every
+x, and c is one-valued (written), so c is one constant element e, apart from go (written). D =
+\dv{B}("True") is no Bool literal and may denote any subset (kk:t405-hook-attribute (11)). Where D is
+nonempty go's only successor is e, final (no rule's left side meets it). Where D is empty the result is
+empty and go is blocked (kk:t03-applied-rule-blocks, applied-blocks): no final, which the same pattern
+denotes. So the finals are [c(\dv{B}("True"))] in every model. Model: go and e distinct, c constant e,
+fixed = e.
+kore.k's test (5) took the split gate's undecided meet of c(true) and c(false) for a model where they are
+apart; since ENDKIND (heldSplitShown) it does so only where such a model is built, and here a stated
+sentence beyond the one-value and apart forms withholds it (outside the boundary: unstated one-way at c).
+What this control tells. Undetermined from an absence of proof of equality (T3).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortB{}}("True"))']

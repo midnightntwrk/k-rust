@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c8056-ctlland-forcedeq-written-dropped
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "CTRL-FORCEDEQ-WRITTEN-DROPPED"
+argument = '''
+Both bare equalities are sentences, outside the implication restriction of kk:t12-eq-priority-owise [ruling.kore].
+They identify the entire denotation of p() with both written singletons x and y.
+All three can denote 0.
+Therefore w(y,a) matches w(x,X) with X = a, uniquely by the written injectivity.
+By kk:t02-step-successors (1) its sole successor is r(a).
+The written separation of r from w makes it final by kk:t06-final-configuration (1).
+'''
+
+[[end]]
+finals = ['Lblr{}(Lbla{}())']

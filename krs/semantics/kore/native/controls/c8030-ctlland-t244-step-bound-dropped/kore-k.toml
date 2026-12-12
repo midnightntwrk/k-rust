@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8030-ctlland-t244-step-bound-dropped.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The membership premise binds VarX to X0 with no further constraint. The equation states equality of f(n) and g(n) for each integer n by kk:t11-eq-applies (1) and kk:t244-eq-many-valued-no-functional reasons (2)-(3).
+#   The function attribute bounds f(0) by one element (t244 (5)), so g(0) has at most one element too.
+#   The total attribute on g without function supplies at least one under kk:t464-total-attribute-alone reason (5), reading at-least-one. The macro mark excludes g from the constructor test of kk:t400-ctor-functional [ruling.kore] (3). There is no macro rule or independent functional sentence for g.
+#   Thus the rule gives exactly done(g(0)) by kk:t02-step-successors [ruling.kore] (2)-(3). The written one-value and apartness facts make this a singleton disjoint from go and final by kk:t06-final-configuration reason (1).
+#   Under states-nothing, g may be everywhere empty and the successor need not exist. Then kk:t03-applied-rule-blocks reasons (1)-(4) distinguish no final under applied-blocks from go itself under undefined-rhs-does-not-block.
+
+[inputs]
+DEF = { "$file" = "c8030-ctlland-t244-step-bound-dropped.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T244-STEP-BOUND-DROPPED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

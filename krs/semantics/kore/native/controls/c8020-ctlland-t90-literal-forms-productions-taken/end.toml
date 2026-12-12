@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c8020-ctlland-t90-literal-forms-productions-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T90-LITERAL-FORMS-PRODUCTIONS-TAKEN"
+argument = '''
+The prose admits a signed fraction with no integer part. The point-led token alternative omits the sign.
+For "-.5" the either-form-value policy picks prose-form (kk:t90-float-literal-forms (1)–(2), literal-forms default).
+The conversion reads the exact binary64 value -0.5p53x11 since the string has no suffix (kk:t470-string2float-off-syntax (2), (5)).
+Both rules have number 50, so go reaches both d and the c-term (kk:t02-step-successors [ruling.kore] (1)–(3)).
+Written one-value and apartness sentences make these distinct and final (kk:t06-final-configuration (1)).
+Under the excluding syntax only d remains. Its rule always applies, so blocking on an empty result changes no final.
+'''
+
+[[end]]
+open = ["kk:t90-float-literal-forms"]
+
+[default_end]
+finals = ['Lbld{}()', 'Lblc{}(\dv{SortF{}}("-0.5p53x11"))']
+defaults = { float-literal-forms = "prose-form" }

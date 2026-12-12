@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6964-defdrop2-ite-dv-reprint-one-ceil.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c794-resid-dropped-by-ite's go, r and a (constructors), B hooked
+#   BOOL.Bool and ite hooked KEQUAL.ite at {Sort} (Bool, Sort, Sort) : Sort; with N hooked INT.Int and
+#   pair(N, N) : KItem a constructor (box and tdiv are declared and unused); the written one-value
+#   sentences of go, every r-term, a and every pair-term, and the apart sentence of go and r. The one
+#   rewrite axiom is go => r(ite(true, a, pair(\dv{N}("7.0"), \dv{N}("\x37.0")))). The start is go.
+#   The two \dvs are one: a \dv is its sort and its decoded string (kore-syntax.md:31-77,
+#   kk:t405-hook-attribute (11)), and "\x37.0" decodes to "7.0". Call it D. It is no literal of Int and
+#   no sentence constrains it, so per interpretation it denotes no element, one, or several (t405 (11)).
+#   ite(true, X, Y) is X where Y has an element and nothing where Y has none (KEQUAL.ite's
+#   interpretation, extended to sets by the union over argument elements, kk:t30-hooks-strict (1)); pair
+#   is one-valued, so pair(D, D) is empty exactly where D is.
+#   The end, per interpretation: where D is nonempty, go steps to r(a), final: {r(a)}; where D is empty
+#   the right side denotes nothing: {} under kk:t03-applied-rule-blocks's applied-blocks, {go} under
+#   undefined-rhs-does-not-block. So the strict end is open on kk:t03-applied-rule-blocks.
+#   The end under the decided default applied-blocks: r(a) conjoined with the one predicate \ceil(D)
+#   (kk:t423-unstated-fact-conditional-end (5); introduction-to-matching-logic.tex:836-845), written once:
+#   the two spellings are one pattern, so a second \ceil of the other spelling is the same predicate and
+#   the normal form states it once (../SCHEMA.md 2.3, CONDNF). The operand is written in the spelling met
+#   first. The [default_end] below.
+#   kore.k writes it (lane DEFDROP2): the marked value's dropped parts are kept once per \dv by its decoded
+#   identity (dvUniq over sameDv, rule t423-drop-mark). Before DEFDROP2 the branch defdrop answered r(a)
+#   conjoined with both \ceil(\dv{N}("\x37.0")) and \ceil(\dv{N}("7.0")) here and with one \ceil where the
+#   text spells D alike twice: two answers for one meaning (finding DEFDROP-10).
+
+[inputs]
+DEF = { "$file" = "c6964-defdrop2-ite-dv-reprint-one-ceil.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6964-DEFDROP2-ITE-DV-REPRINT-ONE-CEIL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7.0\\\"\",\"KoreString\"))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

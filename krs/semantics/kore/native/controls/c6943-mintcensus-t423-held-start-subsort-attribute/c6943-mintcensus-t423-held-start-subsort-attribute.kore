@@ -1,0 +1,19 @@
+[]
+module C6943-MINTCENSUS-T423-HELD-START-SUBSORT-ATTRIBUTE
+  sort A{} []
+  sort B{} []
+  sort C{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol a{}() : A{} []
+  symbol b{}() : A{} []
+  // m is a total function, idempotent: m(y, y) = y
+  symbol m{}(B{}, B{}) : B{} [function{}(), total{}(), idem{}()]
+  // a and b each one element; the subsort pairs A < B and B < C are written only as these ground
+  // one-value sentences' attributes
+  axiom{R} \exists{R} (V:A{}, \equals{A{}, R} (V:A{}, a{}())) [subsort{A{}, B{}}()]
+  axiom{R} \exists{R} (V:A{}, \equals{A{}, R} (V:A{}, b{}())) [subsort{B{}, C{}}()]
+  axiom{} \not{A{}} (\and{A{}} (a{}(), b{}())) []
+  // no injection of A into B shares an element with any value of m
+  axiom{} \not{B{}} (\and{B{}} (inj{A{}, B{}} (X:A{}), m{}(Y:B{}, Z:B{}))) []
+  axiom{} \rewrites{C{}} (inj{A{}, C{}} (a{}()), inj{A{}, C{}} (b{}())) []
+endmodule []
