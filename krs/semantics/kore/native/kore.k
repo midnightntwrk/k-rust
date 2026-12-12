@@ -2038,7 +2038,9 @@ module KORE-NATIVE
   // The closed subsort relation of the scope's axioms, as convWith reads it (section 18), written
   // into the attribute map at theoryHeld so that every reader of unitOf, those that run before
   // convCtx (equatedOf, attrMentionedOf) among them, reads one relation.
-  rule unitSubOf(Hs) => subClosure(supersOf(subPairs(Hs), .Map), subPairs(Hs))
+  rule unitSubOf(Hs) => closePairs(subPairs(Hs))
+  syntax Set ::= closePairs(List) [function, total, symbol(closePairs)]
+  rule closePairs(Ps) => subClosure(supersOf(Ps, .Map), Ps)
   rule unitAttrs(.List) => .List
   rule unitAttrs(ListItem(A:KoreApp) L) => ListItem(A) unitAttrs(L) requires attrNamed(A, #token("unit", "KoreId"))
   rule unitAttrs(ListItem(_) L) => unitAttrs(L) [owise]
@@ -2151,8 +2153,23 @@ module KORE-NATIVE
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
        <symbols> Sy </symbols>
-       <attrs> At => At:Map [ dvNamedKey <- dvNamedOf(statedOf(Ax), At, Sy) ] [ gr2Key <- gr2Cands(statedOf(Ax), rulesOf(Ax), At, Sy) ]
-                            [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ] [ convLowsKey <- pairLows(subPairs(statedOf(Ax) rulesOf(Ax)), .Set) ] </attrs>   // the sorts with a written supersort, which t406 (5)'s split reads (convFormed, section 3); GATEREAD's constants named by one \dv equation (dvNamedOf), GATEREAD2's sentences read by form (gr2Cands), section 6; the closed subsort relation t100 (2)'s split reads (unitSubOf, "the unit law")
+       <attrs> At => theoryAttrs(statedOf(Ax), rulesOf(Ax), At, Sy) </attrs>
+  // KEEPS5 (R7B-01, c7860). t399 (4) reads a subsort attribute on any axiom of the
+  // theory. Collect the pairs once after theoryIn has removed claims (Q72), before
+  // section 3b reads either inverse. A rewrite contributes its attributes even though
+  // its body is no stated sentence. Keep subPairsKey for convWith alone, since its
+  // presence tells injPairWritten and ovlNjComplete that the facts hold the conventions.
+  syntax KItem ::= "theoryPairsKey" [symbol(theoryPairsKey)]
+  syntax Map ::= theoryAttrs(List, List, Map, Map) [function, total, symbol(theoryAttrs)]
+               | theorySubs(Map, List) [function, total, symbol(theorySubs)]
+               | theoryCands(List, List, Map, Map) [function, total, symbol(theoryCands)]
+  syntax List ::= theoryPairs(Map) [function, total, symbol(theoryPairs)]
+  syntax Set ::= theoryClosure(Map) [function, total, symbol(theoryClosure)]
+  rule theoryAttrs(St, Hs, At, Sy) => theoryCands(St, Hs, theorySubs(At, subPairs(St Hs)), Sy)
+  rule theorySubs(At, Ps) => At:Map [ theoryPairsKey <- Ps ] [ unitSubKey <- closePairs(Ps) ] [ convLowsKey <- pairLows(Ps, .Set) ]
+  rule theoryPairs(At) => listOr(At:Map [ theoryPairsKey ] orDefault .List, .List)
+  rule theoryClosure(At) => setOr(At:Map [ unitSubKey ] orDefault .Set, .Set)
+  rule theoryCands(St, Hs, At, Sy) => At:Map [ dvNamedKey <- dvNamedOf(St, At, Sy) ] [ gr2Key <- gr2Cands(St, Hs, At, Sy) ]
 
   // The attributes of each symbol in scope, by name, a List of KoreApp: the step reads function,
   // hook, constructor and functional there. Each sort's are beside them (sortAttrs, section 9).
@@ -5120,11 +5137,10 @@ module KORE-NATIVE
   rule linvEqOf(\implies { _:KoreSort } ( _:KorePattern , E:KorePattern )) => E
   rule linvEqOf(E:KorePattern) => E [owise]
   // After factsOf: each sentence whose variable sides hold a linvAt(S) is read as a left inverse or not.
-  // ovlLinvRecordAll builds the List linvOk reads (linvClosure's item, then linvSens) from the facts'
+  // ovlLinvRecordAll builds the List linvOk reads (linvIdx, then linvSens) from the facts'
   // value, so it is built once factsOf has returned, not held beside factsOf's work (SYMSONCE).
-  // Q34: linvClosure's item, then linvIdx (each symbol's linvSen items, linvIdxOf), then linvSens.
   rule ovlLinvRecordAll(St, Fa) => ovlLinvRecordIdx(St, linvSens(St), Fa)
-  rule ovlLinvRecordIdx(St, Ls, Fa) => ovlLinvRecord(St, linvClosure(St) ListItem(linvIdx(linvIdxOf(Ls, .Map))) Ls, Fa)
+  rule ovlLinvRecordIdx(St, Ls, Fa) => ovlLinvRecord(St, ListItem(linvIdx(linvIdxOf(Ls, .Map))) Ls, Fa)
   rule ovlLinvRecord(.List, _, Fa) => Fa
   rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvRead(Fa, P, linvOk(Fa, St, P)))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
@@ -5174,35 +5190,25 @@ module KORE-NATIVE
   rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu |Set SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
   rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, false) => linvPut(facts(Fu |Set SetItem(ovlLinvBad(S)), Di, In, At, Sy), L, false)
   rule linvPut(Fa, ListItem(_) L, B) => linvPut(Fa, L, B) [owise]
-  rule linvOk(Fa, St, P:KorePattern) => linvOkEq(linvAug(Fa, St), St, P, linvPremL(P), linvEqOf(P))
-  // The closed subsort relation the injection test reads (subBelow, linvInjSym). ovlLinvRecord runs in
-  // ctxWith, before convFacts adds the written pairs' closure to the facts, so ctxWith hands it the
-  // closure of the stated sentences' subsort{A, B}() attributes once, as an item ahead of the stated
-  // sentences (linvClosure; every walk over that List passes over an item that is no linvSen(..) by
-  // its [owise] rule), and linvOk reads it into the facts it asks, recording nothing of it. Before
-  // OVLFIX8's fix-up the test asked an empty relation: no injection was injective there, and no
-  // projection through inj{S,KItem} was read as a left inverse
-  // (native/controls/c5090-ovlfix8-projection-left-inverse-clean answered KK-OVL-UNCOVERED).
+  rule linvOk(Fa, St, P:KorePattern) => linvOkEq(Fa, St, P, linvPremL(P), linvEqOf(P))
+  // ovlLinvRecord runs before convFacts. linvInjSym reads the closure already in the
+  // attributes, since a rewrite axiom can supply either the forward or the reverse edge.
   // SYMSONCE: the stated sentences follow as linvSen(Q, As, symsList(Q)) (linvSens), in St's order,
   // each with the symbols it applies listed once, so the scans over them (linvOthers, linvAnyUseIn)
   // read linvApplies(Q, F), which is linvListHas(symsList(Q), F), off that list instead of walking Q
   // again at every candidate sentence. The list is symsList(Q) itself, so each test has its value.
-  // Q34: a second item, linvIdx, maps each symbol F to the linvSen items whose symbol list holds F,
+  // Q34: the first item, linvIdx, maps each symbol F to the linvSen items whose symbol list holds F,
   // in St's order, each once however often its sentence applies F (Seen). linvOthers and
   // linvAnyUseIn take F's items (linvFor) where they took every item: their rules take an item only
   // where it is a linvSen whose list holds F (linvListHas(Ss, F)) and pass over every other by
   // [owise], so the items linvFor leaves out are exactly ones they passed over, and the conjunction
   // (disjunction) over what is left, in the same order, has the same value.
-  syntax KItem ::= linvBelow(Set) [symbol(linvBelow)]
-                 | linvSen(KorePattern, List, List) [symbol(linvSen)]   // a stated sentence, its attributes, symsList of it
+  syntax KItem ::= linvSen(KorePattern, List, List) [symbol(linvSen)]   // a stated sentence, its attributes, symsList of it
                  | linvIdx(Map)     [symbol(linvIdx)]
-  syntax List ::= linvClosure(List) [function, total, symbol(linvClosure)]
-                | linvSens(List)    [function, total, symbol(linvSens)]
+  syntax List ::= linvSens(List)    [function, total, symbol(linvSens)]
                 | linvFor(List, KoreSymbolId) [function, total, symbol(linvFor)]
   syntax Map ::= linvIdxOf(List, Map)            [function, total, symbol(linvIdxOf)]
                | linvIdxPut(Map, List, KItem, Set) [function, total, symbol(linvIdxPut)]   // the index, the item's symbols, the item, the symbols put
-  syntax Facts ::= linvAug(Facts, List) [function, total, symbol(linvAug)]
-  rule linvClosure(St) => ListItem(linvBelow(subClosure(supersOf(subPairs(St), .Map), subPairs(St))))
   rule linvSens(.List) => .List
   rule linvSens(ListItem(stated(_, Q:KorePattern, As:List)) L) => ListItem(linvSen(Q, As, symsList(Q))) linvSens(L)
   rule linvSens(ListItem(X) L) => ListItem(X) linvSens(L) [owise]
@@ -5215,10 +5221,8 @@ module KORE-NATIVE
   rule linvIdxPut(M, ListItem(_) L, H, Seen) => linvIdxPut(M, L, H, Seen) [owise]
   // F's items: the index's entry where the List carries it (ovlLinvRecordIdx), else the whole List,
   // which the scans' own tests filter.
-  rule linvFor(ListItem(_) ListItem(linvIdx(M)) _, F:KoreSymbolId) => listOr(M [ F ] orDefault .List, .List)
+  rule linvFor(ListItem(linvIdx(M)) _, F:KoreSymbolId) => listOr(M [ F ] orDefault .List, .List)
   rule linvFor(St, _) => St [owise]
-  rule linvAug(facts(Fu, Di, In, At, Sy), ListItem(linvBelow(B:Set)) _) => facts(Fu |Set B, Di, In, At, Sy)
-  rule linvAug(Fa, _) => Fa [owise]
   // LINVLEFT: f carrying constructor{}() is no left inverse. The argument above builds a model in
   // which f is the inverse defined on the image, its values the elements K the image is made of. A
   // constructor's terms are what the constructor conventions read (kk:t401-inj-ctor-distinct's
@@ -5267,8 +5271,8 @@ module KORE-NATIVE
   rule linvInjAll(Fa, ListItem(P:KorePattern) L, K:KoreId) => linvInj(Fa, P, K) andBool linvInjAll(Fa, L, K)
   rule linvInjAll(Fa, ListItem(_) L, K:KoreId) => linvInjAll(Fa, L, K) [owise]
   rule linvInjSym(facts(_, _, In, _, _), G:KoreSymbolId, .KoreSorts) => G in In
-  rule linvInjSym(facts(Fu, _, _, At, Sy), G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)))
-    => injSym(Sy, At, G) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+  rule linvInjSym(facts(_, _, _, At, Sy), G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)))
+    => injSym(Sy, At, G) andBool subBelow(A, S) in theoryClosure(At) andBool notBool (S ==K A orBool subBelow(S, A) in theoryClosure(At))
   rule linvInjSym(_, _, _) => false [owise]
   rule linvListHas(.List, _) => false
   rule linvListHas(ListItem(X) L, F:KoreSymbolId) => X ==K F orBool linvListHas(L, F)
@@ -5602,7 +5606,7 @@ module KORE-NATIVE
   rule ovlInvOf(St, At, Sy, `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)),
                  `kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)), E, Eq)
     => ovlInvItem(Q, I, S1, S2, invFactor(At, eqsAt(E, P), eqsAt(Eq, P)),
-                  ovlGenIn(St, Q, I, S1, S2) andBool finPlainSort(At, S2) andBool ovlLowsOnly(S1, S2, subPairs(St)) andBool ovlGensOnly(Sy, Q, I, S2, symIds(At)))
+                  ovlGenIn(St, Q, I, S1, S2) andBool finPlainSort(At, S2) andBool ovlLowsOnly(S1, S2, theoryPairs(At)) andBool ovlGensOnly(Sy, Q, I, S2, symIds(At)))
     requires I ==K I2 andBool S1 ==K T1 andBool S2 ==K T2 andBool K ==K K2
   rule ovlInvOf(_, _, _, _, _, _, _) => noInvHit [owise]
   // KEEPS3 (V-KEEPS2 KEEPS2-07), KEEPS4 (V-KEEPS3 KEEPS3-01, -03 to -06): the no-junk sentence
@@ -5627,9 +5631,8 @@ module KORE-NATIVE
   //     no domain values and no symbol whose declared result is a sort application with arguments
   //     reaches it at an instance;
   //   - every written subsort pair into S2, or into a sort variable (an axiom's sort parameters
-  //     range, Q71), is (S1, S2) (ovlLowsOnly): no injection from a third sort, the written pairs
-  //     read from the stated sentences, since the relation's own record (subPairsKey) is made later
-  //     (convWith);
+  //     range, Q71), is (S1, S2) (ovlLowsOnly). The pairs are convWith's, including
+  //     those written only on rewrite axioms (kk:t399-inj-coherence-convention (4), c7860).
   //   - no declared symbol other than Q and the injection has the result S2 or a sort variable,
   //     whatever its arity and whatever its attributes (ovlGensOnly): a nullary one too, since
   //     finitely many bases leave the induction resting on Q's and each base's one value, which
@@ -5639,7 +5642,7 @@ module KORE-NATIVE
   // the declaration inj{From, To} has) is an ordinary symbol (kk:t413-inj-no-subsort-pair (4)), no
   // generator under reason (14): its values are elements of S2, which generated makes values of
   // finite terms of the generators, so it adds no base (rule [keeps4-off-relation-inj-no-generator];
-  // KEEPS4's Q74 (proposed), which narrows Q73's off-relation clause). Every kompiled text declares
+  // Q74, which narrows Q73's off-relation clause). Every kompiled text declares
   // inj{From, To}, so read the other way no text would keep the induction, c1940 included. The
   // alternative, every injection instance a generator, is that rule's right side false.
   // G is computed from the stated sentences, the attributes and the declarations only, so that
@@ -10529,22 +10532,22 @@ module KORE-NATIVE
        andBool notBool ctorSelected(cxSy(Cx), cxAt(Cx), F)
        andBool appStartDecl(cxAt(Cx), So, F, cxSy(Cx)::Map [ F ] orDefault F, Ss)
        andBool appSortAlone(cxAt(Cx), cxSy(Cx), F, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), symIds(cxAt(Cx)))
-       andBool appStated(F, St) andBool heldSubFree(Ss, subPairs(St AR))   // no subsort pair the conventions read at F{Ss} (MINTCENSUS2, MINTCENSUS3, above)
+       andBool appStated(F, St) andBool heldSubFree(Ss, writtenPairs(cxAt(Cx)), theoryClosure(cxAt(Cx)))   // no subsort pair the conventions read at F{Ss} (MINTCENSUS2, MINTCENSUS3, above)
        andBool appStartRules(F, Ss, AR)
        andBool appStepRules(Cx, F, Ss, T, `kore'App`(F, Ss, Ps), Rs)
     requires F in_keys(cxSy(Cx))
   rule heldAppStartEnd(_, _, _, _, _, _, _, _) => false [owise]
   // MINTCENSUS3 (VMINT-09, above): the written pairs leave F{Ss} out of every convention sentence.
-  syntax Bool ::= heldSubFree(KoreSorts, List)  [function, total, symbol(heldSubFree)]   // Ss, the written pairs
+  syntax Bool ::= heldSubFree(KoreSorts, List, Set) [function, total, symbol(heldSubFree)]   // Ss, the written pairs, their closure
                 | pairsGround(List)             [function, total, symbol(pairsGround)]
                 | sortGround(KoreSort)          [function, total, symbol(sortGround)]
                 | sortsGround(KoreSorts)        [function, total, symbol(sortsGround)]
-  rule heldSubFree(_, .List) => true
-  rule heldSubFree(`kore'Sorts`(S:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)), Ps:List)
+  rule heldSubFree(_, .List, _) => true
+  rule heldSubFree(`kore'Sorts`(S:KoreSort, `kore'Sorts`(T:KoreSort, .KoreSorts)), Ps:List, Rel:Set)
     => sortGround(S) andBool sortGround(T) andBool pairsGround(Ps)
-       andBool notBool subBelow(S, T) in subClosure(supersOf(Ps, .Map), Ps)
+       andBool notBool subBelow(S, T) in Rel
     requires Ps =/=K .List
-  rule heldSubFree(_, _) => false [owise]
+  rule heldSubFree(_, _, _) => false [owise]
   rule pairsGround(.List) => true
   rule pairsGround(ListItem(subPair(A:KoreSort, B:KoreSort)) L) => sortGround(A) andBool sortGround(B) andBool pairsGround(L)
   rule pairsGround(_) => false [owise]
@@ -14389,7 +14392,7 @@ module KORE-NATIVE
              andBool notBool gr2InstIn(U, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
              andBool gr2StatedMention(St, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) ==Int 1
              andBool notBool gr2RulesMention(Hs, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
-             andBool notBool subBelow(A, B) in subClosure(supersOf(subPairs(St Hs), .Map), subPairs(St Hs))
+             andBool notBool subBelow(A, B) in theoryClosure(At)
   rule gr2InjEq(_, _, _, _, _, _, _) => .List [owise]
   rule gr2InjItem(true, P:KorePattern, _) => ListItem(injEqSame(P))
   rule gr2InjItem(false, P:KorePattern, T:KorePattern) => ListItem(injEqAt(P, T))
@@ -35798,7 +35801,7 @@ module KORE-NATIVE
             keqKeep(Q, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy), U, Us, L)
   rule keqCx(Cx) => Cx [owise]
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
-    => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs), injSymsIn(At, symIds(At)))
+    => convWith(facts(Fu, Di, In, At, Sy), theoryPairs(At), overloadsOf(Hs), injSymsIn(At, symIds(At)))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
   // text's one injection, and the pairs where it gives each element one element. injItems reads
   // whether the injection symbols are exactly one, which no order changes, so they are listed in
@@ -35814,7 +35817,7 @@ module KORE-NATIVE
   syntax KItem ::= "injCountKey" [symbol(injCountKey)]
   syntax Facts ::= convWith(Facts, List, Set, List) [function, total, symbol(convWith)]
   rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov, Is)
-    => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, Is, Fu, Ps)
+    => facts(Fu |Set theoryClosure(At) |Set Ov |Set injItems(Sy, At, Is, Fu, Ps)
              |Set meetItems(supersOf(Ps, .Map), Ps) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps)
              |Set schemaItems(supersOf(Ps, .Map), Ps), Di, In, At [ subPairsKey <- Ps ] [ injCountKey <- injSymOne(Is) ], Sy)
 

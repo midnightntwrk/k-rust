@@ -3398,6 +3398,14 @@ reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-01): c1940's text with a third sort Aux b
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c7860-keeps5-nojunk-rewrite-subsort-generator/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "KEEPS5 (R7B-01). The first rewrite axiom gives Aux below Exp under kk:t399-inj-coherence-convention (4). As in c7140, the Aux injection is a third generator, so the cover leaves the preimage of inj(3) undecided. Main bc4001fbb6 answered unconditional done(1). The corrected census leaves the match at the unstated fact's ticket. This closes when kore.k splits on the match and returns the two conditioned finals in end.toml."
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c7142-keeps4-nojunk-parametric-nullary-instances/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t332-ovl-fun-lhs-int"
