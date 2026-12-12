@@ -16807,8 +16807,8 @@ module KORE-NATIVE
   // ticket (topBelowBy). Without a smaller sibling A_N is \bottom and the member is read as jdgEq reads
   // it. As a smaller sibling itself, a \top argument restricts at V exactly as \in(T, \top) does
   // wherever T has an element, so nothing changes there.
-  // The alternative (mutation endkind2-eq-top-below-unread): topBelowBy's first argument false;
-  // native/controls/c7671 kills it.
+  // The alternative, topBelowBy's first argument false, is kore.k before ENDKIND2; no mutation is
+  // written. Measured: nomodel at native/controls/c7671 and {c} at c7675, against the ticket.
   syntax EvRes ::= topBelowBy(Bool, EvRes)  [function, total, symbol(topBelowBy)]
   syntax Bool  ::= topLevel(List)           [function, total, symbol(topLevel)]
                  | someBelow(List, Map, Int) [function, total, symbol(someBelow)]
@@ -17065,8 +17065,9 @@ module KORE-NATIVE
   // kk:t12-eq-priority-owise's restriction reads A_p at the written arguments, \in(T, T'), so an
   // equation with a \top argument beside a smaller sibling is restricted by the sibling's premise at
   // the whole carrier, not at V: that is read at the walk (topBelowBy, below).
-  // The alternative (mutation endkind2-eq-top-union-unread): topJd's first argument false, the
-  // equation applied at each element, kore.k before ENDKIND2; native/controls/c7670 kills it.
+  // The alternative, topJd's first argument false (the equation applied at each element), is kore.k
+  // before ENDKIND2; no mutation is written. Measured: nomodel at native/controls/c7670 and {b} at c7674,
+  // against the ticket.
   // An argument variable the right side does not read (ENDKIND2, Astra NOMODEL-03). The equation
   // states f(x) = Q at each element x of X's sort. At a value V of the argument, f(V) is the union of
   // f(x) over V's elements, so Q's set where V has an element and the empty set where it has none.
@@ -17074,8 +17075,8 @@ module KORE-NATIVE
   // does not read X, they agree only where V has an element. So that existence is asked of V
   // (someIn, section 3: the head's one value, or total{}()'s at least one, and the arguments'), and
   // where no sentence states it the answer is its Why (someJd), the missing fact's, never Q's value.
-  // The alternative (mutation endkind2-dropped-var-existence-unread): someJd's list empty, kore.k
-  // before ENDKIND2; native/controls/c7672 kills it.
+  // The alternative, someJd's list empty, is kore.k before ENDKIND2; no mutation is written.
+  // Measured: nomodel at native/controls/c7672 and {b} at c7676, against the ticket.
   syntax EqJd ::= topJd(Bool, EqJd)                    [function, total, symbol(topJd)]
                 | someJd(Facts, List, EqJd)            [function, total, symbol(someJd)]   // facts, the variables Q does not read, ..
                 | someJdBy(Why, EqJd)                  [function, total, symbol(someJdBy)]
@@ -35258,8 +35259,8 @@ module KORE-NATIVE
   rule convCtx(ectx(Fa, E, Q, U, Us, L), Hs) => keqCx(ectx(convFacts(Fa, Hs), E, Q, U, Us, L))
   // The KEQUAL sift (keqKeep, section 9) over the completed facts (ctxSens's note, section 7), at the
   // equation axioms and the equalities alike; Ex is the context's written equation axioms (cxEx).
-  // The alternative (mutation endkind2-keq-sift-before-conventions): keqCx the identity and the sift
-  // back in ctxSens, kore.k before ENDKIND2; native/controls/c7673 kills it.
+  // The alternative, keqCx the identity and the sift back in ctxSens, is kore.k before ENDKIND2; no
+  // mutation is written. Measured: nomodel(kk:t340-hook-eq-values) at native/controls/c7673, against [true].
   syntax Ctx ::= keqCx(Ctx) [function, total, symbol(keqCx)]
   rule keqCx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L))
     => ectx(facts(Fu, Di, In, At, Sy), keqKeep(E, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy),

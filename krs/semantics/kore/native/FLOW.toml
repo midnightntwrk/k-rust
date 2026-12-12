@@ -3497,12 +3497,14 @@ cites = "kk:t409-priority-not-numeral"
 ticket = "KK-EQ-ENDS-UNDECIDED"
 reason = "Lane ENDKIND (R3-REF-01): the end is [b] (end.toml's argument); t409's refusal is withheld where a \\not\\next\\next sentence leaves the interpretations' ends equal (orderShown), and kore.k answers the undecided-ends ticket. It closes when kore.k compares the interpretations' ends."
 
-# ENDKIND2 (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c7670, c7671 and c7674 (c7672, c7675
-# and c7676 are ticket-value documents, RULED.toml, which accept the ticket). ENDKIND2's guards stop where an equation is read beyond what it states: an argument \top read at one
-# element (rules [endkind2-eq-top-union] and [endkind2-eq-top-below]) and an argument variable the right side drops,
+# ENDKIND2 (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c7670, c7671 and c7674 (c7672,
+# c7675 and c7676 are ticket-value documents, RULED.toml, which accept the ticket). ENDKIND2's guards stop where an
+# equation is read beyond what it states: an argument \top read at one element (rules [endkind2-eq-top-union] and
+# [endkind2-eq-top-below]) and an argument variable the right side drops,
 # bound to a value whose existence no sentence states (rule [endkind2-dropped-var-existence]). Before ENDKIND2 the
 # first three answered nomodel and the last three a wrong value (VERIFIED-6 NOMODEL-01..03 and their value twins).
-# c7672 and c7676 are outside the boundary; the others are unjudged. Measured with kink-flow run --baselines-only.
+# c7670, c7671 and c7674 are unjudged (BOUNDARY.toml); c7672, c7673, c7675 and c7676 are outside. Measured with
+# kink-flow run --baselines-only.
 
 [[waiver]]
 check = "expectation"
