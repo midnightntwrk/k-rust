@@ -3490,6 +3490,17 @@ cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
 reason = "Lane READORD2 (READORD-01): c7324's text with each \\ceil's conjunction nested, one theory, so the end is c7324's, {} (end.toml's argument). Main before EQWIT and READORD answered {a}; kore.k now answers the missing witness's ticket, as at c7324 (measured, kink-flow run --baselines-only, READORD2). It closes as c7324's does."
 
+# READORD3 (lane of a8, review vkeeps2 KEEPS2-08; ruling Q72): a subsort key carried by a claim alone adds
+# no link, so inj{S, T} is an ordinary symbol and the end is inj(b) less inj(a) (end.toml's argument).
+# Main answered {inj(b)}, false where the two images are one (OBLIGATIONS.md T3).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7135-readord3-claim-subsort-no-link/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane READORD3 (KEEPS2-08): the end is \\and(inj(b), \\not(inj(a))), the images of a and b under inj being one element each and unrelated (end.toml's argument). The claim filter at theoryHeld leaves no subsort link, so kore.k no longer lifts a apart from b to their images and answers the missing fact's ticket (measured, kink-flow run --baselines-only, READORD3; main answered {inj(b)}). It closes when kore.k builds the conditioned end of an unstated apartness between two held applications."
+
 # CTLLAND (2026-12-12): Astra's controls whose baseline is a ticket where the argued end (re-derived by the
 # lane from the entries) is owed; each waived ticket is N3 debt, and the mutant is measured against it.
 

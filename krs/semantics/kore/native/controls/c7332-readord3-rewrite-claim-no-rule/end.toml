@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c7332-readord3-rewrite-claim-no-rule (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7332-READORD3-REWRITE-CLAIM-NO-RULE"
+argument = '''
+Lane READORD3 (review vreadord READORD-10): a sort S, a constant a with its one-value sentence, and one
+more axiom, the rewrite a => a marked simplification{}(). Start a.
+A claim is no sentence of the theory whatever its shape, a rewrite-shaped one included (ruling Q65,
+extending kk:t217-simp-ens reason (4) to every axiom), so the theory has no rewrite axiom. The closure
+of kk:t02-step-successors [ruling.kore] (2) is the disjunction over no axiom: a has no successor and is
+final (kk:t06-final-configuration). The end is {a}.
+What this control tells. The claim was held as a rule (rulesOf), whose priority marksOf read as
+unreadNum, and preparation stopped at KK-WAVE0-S2-ATTR before the start was explored. The claim filter
+at theoryHeld (theoryIn, READORD3) keeps it out of <rules>.
+'''
+
+[[end]]
+finals = ['Lbla{}()']
