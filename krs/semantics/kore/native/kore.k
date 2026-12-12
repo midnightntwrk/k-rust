@@ -28201,10 +28201,15 @@ module KORE-NATIVE
   // at the literal no sentence ties to the literal's own value or orders against another key, and a
   // self pair inj{A, A} that no subsort{A, A}() writes is such a pair (t413 (2)-(3): its instance is
   // any function, not the identity). So the key is not known to be the Int n, nor no Int: the
-  // argument's ticket (HOOKS4, Astra's R4SB-2, control c7712: a bijection swapping 1 and 2 at
-  // inj{SortKItem, SortKItem} turns a hit at key 1 into the default).
+  // hook that reads it is held as under several injections (evRangeRest, below: the application itself,
+  // a residual of unknown definedness), the point it rests on being t413 (4) (HOOKS4, Astra's R4SB-2,
+  // control c7712: a bijection swapping 1 and 2 at inj{SortKItem, SortKItem} turns a hit at key 1 into
+  // the default). Where the text declares two or more injections, injLink holds of none, and the key
+  // keeps rmKeyIntAt's t841 route (INJAPART4; controls c4139, c4390, c4391).
   rule rmKey(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rmKeyIn(Cx, `kore'App`(I, Ss, Ps), injArg(`kore'App`(I, Ss, Ps)))
-    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool injLink(cxFa(Cx), I, Ss)
+    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool (injLink(cxFa(Cx), I, Ss) orBool rmInjSym(Cx) ==K severalSyms)
+  rule [hooks4-range-key-off-relation]: rmKey(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rkStop(evRangeRest)
+    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool notBool injLink(cxFa(Cx), I, Ss) andBool rmInjSym(Cx) =/=K severalSyms
   rule rmKey(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmKeyIn(Cx, P:KorePattern, \dv { S:KoreSort } ( L:KoreString ))
     => #if domainSort(cxAt(Cx), S, "INT.Int") #then rmKeyIntAt(rmInjSym(Cx), litOf(cxAt(Cx), S, L)) #else rmKeyOther(Cx, P, S) #fi
@@ -28774,7 +28779,7 @@ module KORE-NATIVE
   // argument's ticket stands (HOOKS4, Astra's R4SB-3, DECISIONS F5; control c7713).
   syntax RRng ::= rmSetRng(Ctx, KorePattern) [function, total, symbol(rmSetRng)]
   rule rmSetRng(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rmRng(Cx, injArg(`kore'App`(I, Ss, Ps)))
-    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool injLink(cxFa(Cx), I, Ss)
+    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool (injLink(cxFa(Cx), I, Ss) orBool rmInjSym(Cx) ==K severalSyms)
   rule rmSetRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   syntax List ::= rmCutAll(List, List) [function, total, symbol(rmCutAll)]
   rule rmCutAll(L1, .List) => L1
