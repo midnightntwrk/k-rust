@@ -1,0 +1,12 @@
+module = "OTHER"
+argument = '''
+The equation of the total g fixes the count of the domain value at I alone.
+At N the same string 7.0 names no integer and has no sentence (kk:t405-hook-attribute (11)).
+Give it the two integers 0 and 2, give the I value and g the integer 0, and interpret S freely.
+The right side then denotes c(1) and c(3).
+Two models with identical symbol interpretations can take the only step from go to c(1) alone or to c(3) alone, both final.
+Every admissible finals list denotes the same set in both, so none gives both ends (kk:t423-unstated-fact-conditional-end (7)).
+'''
+
+[[end]]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }

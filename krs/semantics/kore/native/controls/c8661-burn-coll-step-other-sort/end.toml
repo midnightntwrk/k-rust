@@ -1,0 +1,14 @@
+module = "STEP"
+argument = '''
+The value of make at zero copies of k(1) exists by k's functional sentence and is the empty list (kk:t356-list-off-range (1)).
+At S the only rule that applies to the start is r(X) => a with X that list.
+The extra rule at the integer sort cannot step an S state (kk:t02-step-successors).
+The written one-value and apartness sentences give one successor a and rule out a further step (kk:t06-final-configuration).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['Lbla{}()']

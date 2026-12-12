@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 912.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 916.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -891,6 +891,10 @@ programs = [
   "native/controls/c851-cases1-t715-int-min-max-abs/kore-k.toml",
   "native/controls/c852-cases1-t30-orelse-undefined/kore-k.toml",
   "native/controls/c853-cases1-t30-implies-undefined/kore-k.toml",
+  "native/controls/c8660-burn-coll-empty-argument/kore-k.toml",
+  "native/controls/c8661-burn-coll-step-other-sort/kore-k.toml",
+  "native/controls/c8662-burn-coll-cut-back/kore-k.toml",
+  "native/controls/c8665-burn-coll-name-other-sort/kore-k.toml",
   "native/controls/c870-cases2-t730-string-concat/kore-k.toml",
   "native/controls/c871-cases2-t731-string-ne-le-gt-ge/kore-k.toml",
   "native/controls/c872-cases2-t732-string-count-replace/kore-k.toml",

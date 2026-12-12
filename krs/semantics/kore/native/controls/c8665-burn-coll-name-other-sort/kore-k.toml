@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8665-burn-coll-name-other-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   In both L and M the range of a singleton cut once is empty at every valuation of Y (kk:t356-list-off-range (1)).
+#   The two equations thus name empty lists, each at its own sort.
+#   Only nil at L is a well-sorted replacement in r (kk:t412-ill-sorted-application).
+#   The functional axiom of k makes k(0) one item, so zero copies give the same empty L.
+#   There is no rewrite and r(nil()) denotes exactly the finals (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8665-burn-coll-name-other-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "NAMES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

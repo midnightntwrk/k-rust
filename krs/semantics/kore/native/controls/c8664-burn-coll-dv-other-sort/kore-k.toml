@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8664-burn-coll-dv-other-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The equation of the total g fixes the count of the domain value at I alone.
+#   At N the same string 7.0 names no integer and has no sentence (kk:t405-hook-attribute (11)).
+#   Give it the two integers 0 and 2, give the I value and g the integer 0, and interpret S freely.
+#   The right side then denotes c(1) and c(3).
+#   Two models with identical symbol interpretations can take the only step from go to c(1) alone or to c(3) alone, both final.
+#   Every admissible finals list denotes the same set in both, so none gives both ends (kk:t423-unstated-fact-conditional-end (7)).
+
+[inputs]
+DEF = { "$file" = "c8664-burn-coll-dv-other-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "OTHER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }]

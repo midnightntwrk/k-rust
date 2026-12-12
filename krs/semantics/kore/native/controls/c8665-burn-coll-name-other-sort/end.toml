@@ -1,0 +1,11 @@
+module = "NAMES"
+argument = '''
+In both L and M the range of a singleton cut once is empty at every valuation of Y (kk:t356-list-off-range (1)).
+The two equations thus name empty lists, each at its own sort.
+Only nil at L is a well-sorted replacement in r (kk:t412-ill-sorted-application).
+The functional axiom of k makes k(0) one item, so zero copies give the same empty L.
+There is no rewrite and r(nil()) denotes exactly the finals (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblr{}(Lblnil{}())']
