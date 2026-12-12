@@ -3643,3 +3643,14 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-E
 cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
 reason = "Lane EQPRIO2 (EQPRIO-03): the end is [9] (end.toml's argument); the priority-40 premise needs a witness Y apart from X under a negation, which kore.k does not search, and EQWIT's closed marks give the missing witness's ticket. It closes when kore.k finds a witness under a negated conjunction."
+
+# EQPRIO3 (lane of a8, review veqprio2 VEQPRIO2-02, T2): an expectation waiver at the ticket kore.k answers at
+# c7791, whose end is [9] (end.toml's argument). Main did not end: the priority restriction of the equality held
+# at g evaluated a sibling premise applying g at a strictly larger argument, at every depth.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7791-eqprio3-restriction-recurs-larger-arg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\"))" } }] }
+cites = "kk:t12-eq-priority-owise"
+ticket = "KK-EQ-CYCLE"
+reason = "Lane EQPRIO3 (VEQPRIO2-02): the end is [9] (end.toml's argument). A_50 is judged by evaluating the priority-40 premise g(s(X)) = 9, whose evaluation meets the restriction of the same axiom again (rankMark on the stack), so kore.k answers the cycle's ticket instead of recursing without end (measured, kink-flow run --baselines-only, EQPRIO3). It closes when kore.k reads g's own equation beside the restriction without re-entering it."

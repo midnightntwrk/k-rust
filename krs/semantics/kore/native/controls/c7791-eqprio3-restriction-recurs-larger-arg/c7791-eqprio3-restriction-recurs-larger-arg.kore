@@ -1,0 +1,14 @@
+[]
+module MAIN
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  hooked-symbol Lbld{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.tdiv")]
+  symbol Lbls{}(SortI{}) : SortI{} []
+  symbol Lblg{}(SortI{}) : SortI{} [function{}()]
+  axiom{R} \exists{R}(V:SortI{}, \equals{SortI{},R}(V:SortI{}, Lbls{}(U:SortI{}))) []
+  axiom{R} \implies{R}(
+    \equals{SortI{},R}(Lblg{}(Lbls{}(X:SortI{})), \dv{SortI{}}("9")),
+    \equals{SortI{},R}(Lbld{}(X:SortI{}, \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("40")]
+  axiom{R} \implies{R}(\top{R}(),
+    \equals{SortI{},R}(Lbld{}(N:SortI{}, \and{SortI{}}(\dv{SortI{}}("0"), \top{SortI{}}(), \top{SortI{}}())), Lblg{}(N:SortI{}))) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortI{},R}(Lblg{}(N:SortI{}), \dv{SortI{}}("9"))) []
+endmodule []

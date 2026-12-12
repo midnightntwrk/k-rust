@@ -1437,6 +1437,21 @@ module KORE-NATIVE
   rule oneConj(P:KorePattern) => oneConjOf(P, conjNoTop(P))
   rule oneConjOf(_, ListItem(Q:KorePattern)) => Q
   rule oneConjOf(P:KorePattern, _) => P [owise]
+  // elemNorm(P): P with every \and that oneConjOk reads, at P and below every symbol, replaced by
+  // its one conjunct, and every \and of \top alone by \top{S}() (EQPRIO3). It denotes what P does at
+  // every valuation: \top{S} is the meet's unit, so each replaced \and denotes its one conjunct or
+  // the carrier, and an application's value is a function of its arguments' sets. An \and of two or
+  // more conjuncts other than \top stays as written with its operands unread, so a reader that
+  // takes a term as one element still meets it and refuses it. oneConj's conjunct is no \and
+  // (conjOf flattens every nested \and), so the walk ends.
+  syntax KorePattern  ::= elemNorm(KorePattern)     [function, total, symbol(elemNorm)]
+  syntax KorePatterns ::= elemNormAll(KorePatterns) [function, total, symbol(elemNormAll)]
+  rule elemNorm(\and { S:KoreSort } ( Ps:KorePatterns )) => elemNorm(oneConj(\and { S } ( Ps ))) requires oneConjOk(\and { S } ( Ps ))
+  rule elemNorm(\and { S:KoreSort } ( Ps:KorePatterns )) => \top { S } ( ) requires conjNoTop(\and { S } ( Ps )) ==K .List
+  rule elemNorm(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, elemNormAll(Ps))
+  rule elemNorm(P:KorePattern) => P [owise]
+  rule elemNormAll(.KorePatterns) => .KorePatterns
+  rule elemNormAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(elemNorm(P), elemNormAll(Ps))
   syntax KorePattern ::= topless(KorePattern) [function, total, symbol(topless)]
                        | toplessOf(KoreSort, List) [function, total, symbol(toplessOf)]
   rule topless(\and { S:KoreSort } ( Ps:KorePatterns )) => toplessOf(S, dropTops(patList(Ps)))
@@ -6752,6 +6767,17 @@ module KORE-NATIVE
   // values the evaluation built, and relies on dec (section 12) as the single place that refuses
   // a concatenation whose operands share an item (key).
   rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), valuesInAll(Fa, Ps))
+  // A conjunction is the meet of its conjuncts' sets (kk:t745-propositional-connectives-quantifiers
+  // (2), (3)(a)), \top{S} the whole carrier. With one conjunct other than \top (oneConjOk, ACREAD) it
+  // denotes that conjunct, one element where that one is. With two or more, the meet may be empty
+  // (\and(1, 2): two distinct integers, kk:t405-hook-attribute [ruling.kore] (3)); with none it is
+  // the carrier; and \top alone is the carrier. No fact read here makes either one element, so
+  // neither is taken as one (EQPRIO3, Astra VEQPRIO2-06 and ENDKIND2-05, and EQPRIO2's side
+  // finding: before, each fell to the owise rule's noWhy, and a ground KEQUAL sentence, the
+  // closure's \forall X. X = C reader and the priority restriction read it as one element).
+  rule valuesIn(Fa, \and { S:KoreSort } ( Ps:KorePatterns ))
+    => #if oneConjOk(\and { S } ( Ps )) #then valuesIn(Fa, oneConj(\and { S } ( Ps ))) #else why(unsupported(ticketConnective())) #fi
+  rule valuesIn(_, \top { _:KoreSort } ( )) => why(unsupported(ticketConnective()))
   rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
   // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): mergeSub passes
   // Th[V] on uncast. No text reaches this rule. V is a variable of keysAmong(patVars(P), Th2) and
@@ -13747,6 +13773,11 @@ module KORE-NATIVE
   // taken of a claim would make the function's every application unsupported.
   // The equation axioms stay in <stated>; factsOf reads none of them as a fact (factOf, [owise]).
   // eqn(I, f, T1..Tn, P, Q, As): I the axiom's place among the stated axioms, which names it.
+  // The argument patterns are kept in elemNorm's form (section 1; EQPRIO3, Astra VEQPRIO2-04,
+  // VEQPRIO2-06, ENDKIND2-05): each \and that has one conjunct other than \top is that conjunct and
+  // each \and of \top alone is \top, at every depth. They denote what the written ones do, so every
+  // reader of an equation axiom (the evaluation's match, the hook sentences' readers, the priority
+  // restriction's siblings) reads one form for texts that differ only in an \and's nesting.
 
   syntax EqAx ::= eqn(Int, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [symbol(eqn)]
   syntax Map  ::= eqsOf(List, Int, Map, Map) [function, total, symbol(eqsOf)]   // stated, the next place, attributes, f |-> its eqn List
@@ -13756,7 +13787,7 @@ module KORE-NATIVE
   rule eqsOf(.List, _, _, E) => E
   rule eqsOf(ListItem(stated(_, \implies { _:KoreSort } ( P:KorePattern ,
                  \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , Q:KorePattern ) ), As)) L, I, At, E)
-    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ])
+    => eqsOf(L, I +Int 1, At, E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, elemNormAll(Ts), P, Q, As)) ])
     requires fnAttr(At, F)
              andBool notBool hasNamed(As, #token("simplification", "KoreId"))
   rule eqsOf(ListItem(_) L, I, At, E) => eqsOf(L, I +Int 1, At, E) [owise]
@@ -19441,14 +19472,27 @@ module KORE-NATIVE
                 | rankedBy(Ctx, Map, List, Map, KorePattern, HbRk)       [function, total, symbol(rankedBy)]   // .., Th, f(T1..Tn), its rank
                 | rankedArgs(Ctx, Map, List, Map, KorePatterns, List)    [function, total, symbol(rankedArgs)]   // .., f's arguments at Th, the siblings
                 | rankedSibs(Ctx, Map, List, Map, KorePatterns, List, EqJd) [function, total, symbol(rankedSibs)]   // .., the arguments' values, the siblings left, a stop met
-  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqHolds(Th)) => rankedBy(Cx, Sg, Stk, Th, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)))
+  // EQPRIO3 (Astra VEQPRIO2-02): A_p is judged by evaluating the siblings' premises, which may apply
+  // the very symbol whose equality is being restricted, at another argument each time (g(s(X)) in a
+  // premise of the restriction of g(N) = ..): the stack's test of one application repeated
+  // (applyBy) never meets it, and the evaluation would not end. The axiom's place is put on the
+  // stack while its restriction is judged (rankMark), and a restriction of the same axiom met
+  // again inside that judgement is the cycle's ticket: A_p is left open there, never decided. Each
+  // nested judgement holds a place no enclosing one holds, so their depth is at most the number of
+  // equation axioms.
+  syntax RankMark ::= rankMark(Int) [symbol(rankMark)]
+  rule rankedJd(_, _, Stk, eqn(I, _, _, _, _, _), eqHolds(_)) => eqStop(evStop(unsupported(ticketCycle()))) requires rankMark(I) in Stk
+  rule rankedJd(_, _, Stk, eqn(I, _, _, _, _, _), eqAll(_)) => eqStop(evStop(unsupported(ticketCycle()))) requires rankMark(I) in Stk
+  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqHolds(Th)) => rankedBy(Cx, Sg, Stk ListItem(rankMark(I)), Th, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)))
+    requires notBool rankMark(I) in Stk
   // EQPRIO2 (Astra EQPRIO-02): a written premise that holds at several valuations (eqAll: two or
   // more splits of a collection pattern, eqJoin) is restricted at each of them, as at one: A_p reads
   // f's arguments under that valuation, and the splits may bind them differently. Each valuation is
   // judged as eqHolds is above, and the verdicts are joined as the splits' are (eqJoin): the
   // valuations where A_p fails stay, those where it holds go, and a stop at any is the join's stop.
   rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqAll(L))
-    => eqJoin(rankedEach(Cx, Sg, Stk, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)), L), .List)
+    => eqJoin(rankedEach(Cx, Sg, Stk ListItem(rankMark(I)), Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)), L), .List)
+    requires notBool rankMark(I) in Stk
   rule rankedJd(_, _, _, _, J) => J [owise]
   syntax List ::= rankedEach(Ctx, Map, List, KorePattern, HbRk, List) [function, total, symbol(rankedEach)]   // .., f(T1..Tn), its rank, the valuations
   rule rankedEach(_, _, _, _, _, .List) => .List
@@ -19469,27 +19513,24 @@ module KORE-NATIVE
   // \and(1, 2) is no element, its \in fails at every valuation, kk:t746-definedness-equality-
   // membership (1)): valuesIn, the closure's test of a ground term's one element (section 5b), holds
   // of it. An argument \and{S}(t, \top{S}(), ..), its \top conjuncts in any order or nesting
-  // (oneConj, ACREAD), denotes what t does (\top{S} is the whole carrier) and is read as t
-  // (rankedArg; EQPRIO2, Astra EQPRIO-05: before, a binary tree was read and a flat conjunction
-  // not). Any other argument (an application of a function, a variable Th does not bind, a term no
-  // one-value fact makes one element) leaves A_p open here.
+  // (oneConj, ACREAD), denotes what t does (\top{S} is the whole carrier) and is read as t, at the
+  // argument and below every symbol (elemNormAll; EQPRIO2, Astra EQPRIO-05: before, a binary tree
+  // was read and a flat conjunction not; EQPRIO3, Astra VEQPRIO2-01 and -03: before, the outermost
+  // argument alone was read so, and valuesIn and the siblings met the conjunction as written). The
+  // tests below and the siblings' match all read that one normal form. Any other argument (an
+  // application of a function, a variable Th does not bind, a term no one-value fact makes one
+  // element) leaves A_p open here.
   rule rankedArgs(Cx, Sg, Stk, Th, Ws:KorePatterns, Ss)
-    => rankedArgsBy(Cx, Sg, Stk, Th, rankedArgAll(Ws), Ss)
+    => rankedArgsBy(Cx, Sg, Stk, Th, elemNormAll(Ws), Ss)
   syntax EqJd ::= rankedArgsBy(Ctx, Map, List, Map, KorePatterns, List) [function, total, symbol(rankedArgsBy)]
   rule rankedArgsBy(Cx, Sg, Stk, Th, Ws:KorePatterns, Ss)
     => #if ctorTerms(cxSy(Cx), cxAt(Cx), Ws, true) andBool varsOfAll(Ws, .List) ==K .List andBool rankedElems(cxFa(Cx), Ws)
        #then rankedSibs(Cx, Sg, Stk, Th, Ws, Ss, eqHolds(Th))
        #else eqStop(evStop(unsupported(ticketHookEq()))) #fi
-  syntax KorePatterns ::= rankedArgAll(KorePatterns) [function, total, symbol(rankedArgAll)]
-  syntax KorePattern  ::= rankedArg(KorePattern)     [function, total, symbol(rankedArg)]
   syntax Bool ::= rankedElems(Facts, KorePatterns)   [function, total, symbol(rankedElems)]
-  rule rankedArgAll(.KorePatterns) => .KorePatterns
-  rule rankedArgAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(rankedArg(P), rankedArgAll(Ps))
-  rule rankedArg(\and { S:KoreSort } ( Ps:KorePatterns )) => oneConj(\and { S } ( Ps )) requires oneConjOk(\and { S } ( Ps ))
-  rule rankedArg(P:KorePattern) => P [owise]
   rule rankedElems(_, .KorePatterns) => true
   rule rankedElems(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rankedNoAnd(P) andBool valuesIn(Fa, P) ==K noWhy andBool rankedElems(Fa, Ps)
-  // A conjunction left after rankedArg's reading (two conjuncts neither of which is \top, at the
+  // A conjunction left after elemNormAll's reading (two conjuncts neither of which is \top, at the
   // argument or below a symbol) is the intersection of what they denote, which may be empty
   // (\and(1, 2)); no reader here decides that it is one element, so it is not taken as one.
   syntax Bool ::= rankedNoAnd(KorePattern)         [function, total, symbol(rankedNoAnd)]
@@ -19499,7 +19540,7 @@ module KORE-NATIVE
   rule rankedNoAnd(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => rankedNoAnds(Ps)
   rule rankedNoAnd(_) => true [owise]
   rule rankedNoAnds(.KorePatterns) => true
-  rule rankedNoAnds(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rankedNoAnd(rankedArg(P)) andBool rankedNoAnds(Ps)
+  rule rankedNoAnds(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rankedNoAnd(P) andBool rankedNoAnds(Ps)
   rule rankedSibs(_, _, _, _, _, .List, J) => J
   rule rankedSibs(Cx, Sg, Stk, Th, Ws:KorePatterns, ListItem(S:EqAx) L, J)
     => rankedSib(jdgEq(Cx, Sg, Stk, S, Ws), rankedSibs(Cx, Sg, Stk, Th, Ws, L, J))
