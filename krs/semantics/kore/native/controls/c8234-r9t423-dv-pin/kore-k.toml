@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8234-r9t423-dv-pin.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 9, T423-04 A (c8234 and c8235). The equality holds at each instance of Z (Q71,
+#   kk:t454-sort-parametric-hook-signature (3)). Intersecting an operand with the whole carrier
+#   preserves its denotation at each instance (kk:t745-propositional-connectives-quantifiers (2)).
+#   At N the equation therefore fixes the otherwise unconstrained "7.0" to the integer 2
+#   (kk:t405-hook-attribute (D), (11)). At S both domain values may denote the same set under
+#   kk:t815-dv-outside-domain's no-sentence, for instance the empty set. Under not-valid that
+#   instance is refused, so t815 bears on the strict end.
+#   Under the defaults go has one successor c(2), final by the written disjointness from go
+#   (kk:t02-step-successors, kk:t06-final-configuration). Take S to be go and distinct c(n) and
+#   the sole edge go to c(2). No one-value sentence for c is written. Without the upper bounds
+#   of t397 and t400, c(2) may have two elements with either one or both reached, leaving every
+#   symbol fixed. Either bound restores one element (countopen rule 1). Both spellings give the
+#   same answer under the same readings (K-DET F1 and F6).
+
+[inputs]
+DEF = { "$file" = "c8234-r9t423-dv-pin.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "PIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

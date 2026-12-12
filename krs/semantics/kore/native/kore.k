@@ -5790,29 +5790,33 @@ module KORE-NATIVE
   //     variable. Q74 and t396 (14) count generators. An ordinary function
   //     into S2 selects an element already covered, even at arity zero.
   // An instance of the injection that no written pair gives (inj{S2, S2}, inj{SortPgm, S2}, every one
-  // the declaration inj{From, To} has) is an ordinary symbol (kk:t413-inj-no-subsort-pair (4)), no
-  // generator under reason (14): its values are elements of S2, which generated makes values of
+  // the declaration inj{From, To} has) is an ordinary symbol (kk:t413-inj-no-subsort-pair (4)).
+  // Where it has no independent generator role its values are elements of S2, which generated makes values of
   // finite terms of the generators, so it adds no base (rule [keeps4-off-relation-inj-no-generator];
   // Q74, which narrows Q73's off-relation clause). Every kompiled text declares
   // inj{From, To}, so read the other way no text would keep the induction, c1940 included. The
   // alternative, every injection instance a generator, is that rule's right side false.
+  // A constructor declaration contributes every instance into S2, even if
+  // the same declaration names the injection (Q74, t396 (14), c8231).
   // G is computed from the stated sentences, the attributes and the declarations only, so that
   // ovlInvRead's recomputation of ovlInvOf meets the stored record.
   syntax Bool ::= ovlGensOnly(Map, Set, Map, KoreSymbolId, KoreSymbolId, KoreSort, List) [function, total, symbol(ovlGensOnly)]
-                | ovlGenOk(KoreSymbolId, KoreSymbolId, KoreSort, KItem, KItem)  [function, total, symbol(ovlGenOk)]   // Q, I, S2, G, G's entry
+                | ovlGenOk(Set, Map, KoreSymbolId, KoreSymbolId, KoreSort, KItem, KItem) [function, total, symbol(ovlGenOk)]
                 | ovlLowsOnly(KoreSort, KoreSort, List)                          [function, total, symbol(ovlLowsOnly)]   // S1, S2, the written pairs
                 | ovlOffRelNoGen()                                               [function, total, symbol(ovlOffRelNoGen)]
   rule [keeps4-off-relation-inj-no-generator]: ovlOffRelNoGen() => true
   rule ovlGensOnly(_, _, _, _, _, _, .List) => true
   rule ovlGensOnly(Sy, Fu, At, Q:KoreSymbolId, I:KoreSymbolId, S2:KoreSort, ListItem(G:KoreSymbolId) L)
-    => (ovlGenOk(Q, I, S2, G, Sy:Map [ G ] orDefault G)
+    => (ovlGenOk(Fu, At, Q, I, S2, G, Sy:Map [ G ] orDefault G)
         orElseBool (fnAttr(At, G) andBool notBool symHas(At, G, #token("constructor", "KoreId"))
                     andBool notBool symHasNamed(At, G, #token("sortInjection", "KoreId")) andBool notBool overloadNamed(G) in Fu))
        andBool ovlGensOnly(Sy, Fu, At, Q, I, S2, L)
   rule ovlGensOnly(_, _, _, _, _, _, ListItem(_) _) => false [owise]
-  rule ovlGenOk(Q:KoreSymbolId, I:KoreSymbolId, S2:KoreSort, G, sym(_, _, Res:KoreSort, _))
-    => G ==K Q orBool (G ==K I andBool ovlOffRelNoGen()) orBool (Res =/=K S2 andBool notBool isKoreId(Res))
-  rule ovlGenOk(_, _, _, _, _) => true [owise]
+  rule ovlGenOk(Fu, At, Q:KoreSymbolId, I:KoreSymbolId, S2:KoreSort, G, sym(_, _, Res:KoreSort, _))
+    => G ==K Q orElseBool (Res =/=K S2 andBool notBool isKoreId(Res))
+       orElseBool (G ==K I andThenBool (ovlOffRelNoGen() andBool notBool symHas(At, I, #token("constructor", "KoreId"))
+                                       andBool notBool overloadNamed(I) in Fu))
+  rule ovlGenOk(_, _, _, _, _, _, _) => true [owise]
   rule ovlLowsOnly(_, _, .List) => true
   rule ovlLowsOnly(S1:KoreSort, S2:KoreSort, ListItem(subPair(A:KoreSort, B:KoreSort)) L)
     => ((B =/=K S2 andBool notBool isKoreId(B)) orBool (A ==K S1 andBool B ==K S2)) andBool ovlLowsOnly(S1, S2, L)
@@ -10081,17 +10085,19 @@ module KORE-NATIVE
         => rhsUndefAt(rhsSplitOf(Cx, Sg, T, Us), Cx, Rs, Sg, T, Res, I, Q, Seen, Fs, FL) ... </k>
     requires rhsSplitOf(Cx, Sg, T, Us) =/=K noRhsSplit
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepStop(E), Q, Seen, Fs, FL)
-        => stoppedStep(Cx, Rs, Sg, rhsAt(Res, I), stateStop(Cx, Rs, rhsAt(Res, I), srcStop(srcShown(Cx, Sg, T), E)), Q, Seen, Fs, FL) ... </k>
+        => stoppedStep(Cx, Rs, Sg, T, rhsAt(Res, I), stateStop(Cx, Rs, rhsAt(Res, I), srcStop(srcShown(Cx, Sg, T), E)), Q, Seen, Fs, FL) ... </k>
     requires notBool isNeeds(E) andBool E =/=K evStop(silentAnswer()) andBool notBool condNoModel(Sg, E)
   // K227. stateStop proves the value final and srcStop proves the
   // source inhabited. With a single closed result the written term names
   // precisely that value on this branch (t503, c6404). Preserve the branch
   // predicate and finish the other branches before reporting any finals.
-  syntax KItem ::= stoppedStep(Ctx, List, Map, List, EvRes, List, Set, Set, List) [function, total, symbol(stoppedStep)]
-  rule stoppedStep(Cx, Rs, Sg, ListItem(R:KorePattern), evStop(unwritable(S, E)), Q, Seen, Fs, FL)
-    => explore(Cx, Rs, Sg, ListItem(cst(R, condsOf(Sg))) Q, Seen, Fs, FL)
+  // As on an ordinary step, carry a cut on T as a predicate about T
+  // before changing the state (SCHEMA 2.3 W1, c8230).
+  syntax KItem ::= stoppedStep(Ctx, List, Map, KorePattern, List, EvRes, List, Set, Set, List) [function, total, symbol(stoppedStep)]
+  rule stoppedStep(Cx, Rs, Sg, T:KorePattern, ListItem(R:KorePattern), evStop(unwritable(S, E)), Q, Seen, Fs, FL)
+    => explore(Cx, Rs, Sg, ListItem(cst(R, condCarry(condsOf(Sg), T))) Q, Seen, Fs, FL)
     requires branchEv(Sg, evStop(unwritable(S, E))) ==K evStop(silentAnswer()) andBool appTerm(R, false)
-  rule stoppedStep(_, _, Sg, _, E, _, _, _, _) => ended(endOfEv(branchEv(Sg, E))) [owise]
+  rule stoppedStep(_, _, Sg, _, _, E, _, _, _, _) => ended(endOfEv(branchEv(Sg, E))) [owise]
   // K224: an unwritable end at the start or a right side (stateStop). unwritable(S, E) claims a value
   // of S in the run's end (../SCHEMA.md 2.3; OBLIGATIONS.md T3), so it stands only where the state
   // that holds the value is final: where a rule may still apply to it, the end is that rule's and need
@@ -10446,11 +10452,13 @@ module KORE-NATIVE
   syntax RunEnd ::= heldResult(Ctx, List, Map, KorePattern, List, List, Set, Answer) [function, total, symbol(heldResult)]
                   | heldCarrier(Ctx, CondSort, KorePattern, KorePattern, Answer) [function, total, symbol(heldCarrier)]
   syntax Bool ::= noEdges(List, KoreSort) [function, total, symbol(noEdges)]
-  rule heldResult(Cx, ListItem(rl(_, T:KorePattern, U:KorePattern)), Sg, T, ListItem(U), .List, .Set, unsupported(A:String))
+  // stepped supplies the evaluated successor of the only rule. Its
+  // spelling can differ from R even at a literal (t405, c8232-3).
+  rule heldResult(Cx, ListItem(rl(_, T:KorePattern, R:KorePattern)), Sg, T, ListItem(U:KorePattern), .List, .Set, unsupported(A:String))
     => heldCarrier(Cx, stateSort(cxSy(Cx), T), T, U, unsupported(A))
     requires notBool pCond in_keys(Sg) andBool (Sg[pBlocks] orDefault blocksDefault()) ==K true
        andBool srcShown(Cx, Sg, T) andBool appTerm(T, false) andBool appTerm(U, false)
-       andBool heldSome(cxAt(Cx), U)
+       andBool heldSome(cxAt(Cx), U) andBool appTerm(R, false)
   rule heldResult(Cx, Rs, Sg, T:KorePattern, Us, Q, Fs, A:Answer)
     => #if Q ==K .List andBool Fs ==K .Set andBool notBool pCond in_keys(Sg)
        #then injectionEnd(Cx, Rs, T, Us, A) #else stopEnd(A) #fi [owise]
@@ -11352,6 +11360,16 @@ module KORE-NATIVE
                    `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(\dv { A } ( N:KoreString ), .KorePatterns)))
     => ovlResidualAt(ovlInvAt(At, Q), I, A, S, litOf(At, A, N))
     requires ovlFnHead(Q) in Di
+  // Q74, c8231. The constructor instances of I supply bases outside
+  // this image. A total constant can select one of them. Test membership
+  // in this instance by W2 at the full left side, retaining W1 on failure.
+  rule ovlResidual(facts(Fu, _, _, At, _),
+                   `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)),
+                              `kore'Patterns`(`kore'ElemVar`(_:KoreId, A), .KorePatterns)),
+                   `kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => oneInj(I) in Fu andBool symHas(At, I, #token("constructor", "KoreId"))
+       andBool instHeld(Fu, At, I, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+       andBool fnAttr(At, E) andBool symHas(At, E, #token("total", "KoreId"))
   rule ovlResidual(_, _, _) => false [owise]
   rule ovlResidualAt(invHit(_, I:KoreSymbolId, A:KoreSort, S:KoreSort, C:Int, false), I, A, S, dvLitInt(N:Int))
     => N %Int C =/=Int 0
@@ -21991,11 +22009,16 @@ module KORE-NATIVE
     => dvValueIn(cxAt(Cx), dvPin(cxAt(Cx), theoryBodies(cxSens(Cx)), S, L), S, L)
     requires domainSort(cxAt(Cx), S, "INT.Int")
   rule dvStated(Cx, D, S:KoreSort, L:KoreString) => dvValueIn(cxAt(Cx), D, S, L) [owise]
-  rule dvPin(At, ListItem(\equals { Z:KoreSort , _:KoreSort } ( \dv { Z } ( A:KoreString ) , \dv { Z } ( B:KoreString ) )) Ps, S:KoreSort, L:KoreString)
-    => dvPinSide(At, S, L, A, B, dvPinSide(At, S, L, B, A, dvPin(At, Ps, S, L)))
+  // Read each side modulo the unit of intersection (t745 (2), c8234-5).
+  syntax DvLit ::= dvPinPair(Map, KoreSort, KoreString, KoreSort, KorePattern, KorePattern, DvLit) [function, total, symbol(dvPinPair)]
+  rule dvPin(At, ListItem(\equals { Z:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern )) Ps, S:KoreSort, L:KoreString)
+    => dvPinPair(At, S, L, Z, oneConj(P), oneConj(Q), dvPin(At, Ps, S, L))
     requires S ==K Z orBool isKoreId(Z)
   rule dvPin(At, ListItem(_) Ps, S:KoreSort, L:KoreString) => dvPin(At, Ps, S, L) [owise]
   rule dvPin(_, .List, _, _) => dvLitNone
+  rule dvPinPair(At, S:KoreSort, L:KoreString, Z:KoreSort, \dv { Z } ( A:KoreString ), \dv { Z } ( B:KoreString ), D)
+    => dvPinSide(At, S, L, A, B, dvPinSide(At, S, L, B, A, D))
+  rule dvPinPair(_, _, _, _, _, _, D) => D [owise]
   rule dvPinSide(At, S:KoreSort, L:KoreString, A:KoreString, B:KoreString, _)
     => litOf(At, S, B)
     requires sameDv(\dv { S } ( L ), \dv { S } ( A )) andBool litOf(At, S, B) =/=K dvLitNone

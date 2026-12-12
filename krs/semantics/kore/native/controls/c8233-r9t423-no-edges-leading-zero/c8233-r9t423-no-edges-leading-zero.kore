@@ -1,0 +1,10 @@
+[]
+module HELD
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [functional{}()]
+  symbol Lblc{}(SortN{}, SortN{}) : SortS{} [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(X:SortN{}, Y:SortN{}))) []
+  axiom{} \rewrites{SortS{}}(Lblgo{}(), Lblc{}(\dv{SortN{}}("01"), \dv{SortN{}}("7.0"))) []
+  axiom{} \not{SortS{}}(\next{SortS{}}(Y:SortS{})) []
+endmodule []

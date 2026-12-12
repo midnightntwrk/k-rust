@@ -1,0 +1,21 @@
+module = "CUT"
+argument = '''
+Round 9, T423-01. Start b. Written one-value sentences fix a, b, d and r at every list
+(T400-END reversed). Write H for ceil(a ∧ b) and R for r(mk(0,0)). By kk:t356-list-off-range (1)
+zero is in range and mk returns the empty list. There is no LIST.unit to write it. As at c6404
+(K229) the closed right side R itself denotes that unique result.
+At b the priority-50 rule a => d applies exactly under H. Where H fails the priority-60 rule
+b => R applies. The written disjointness from a and b makes both results final
+(kk:t02-step-successors (1)-(2), kk:t04-rule-priority-owise (1), kk:t06-final-configuration (1)).
+Thus kk:t423-unstated-fact-conditional-end (5) gives d under H and R under not H. SCHEMA 2.3 W1
+carries the cut as a predicate on b when b steps, even when the successor has no collection writing.
+For example, use the standard integer and list domains, S = {0,1,2}, a = b = 0, d = 1 and r
+constant 2. The only edge is 0 to 1. Subtracting a from R would retain 2, which is unreachable.
+For the other branch add 3, set b = 3 and add the edge 3 to 2. The start then reaches only 2.
+'''
+
+[[end]]
+finals = [
+  '\and{SortS{}}(Lbld{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))',
+  '\and{SortS{}}(Lblr{}(Lblmk{}(\dv{SortN{}}("0"), \dv{SortKItem{}}("0"))), \not{SortS{}}(\ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}()))))',
+]
