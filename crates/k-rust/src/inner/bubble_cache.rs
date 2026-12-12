@@ -1,4 +1,4 @@
-//! An in-memory cache of rule-bubble parses that lives across loads of one process, so that a
+//! A cache of rule-bubble parses that lives across loads, so that a
 //! load of an edited definition parses only the bubbles whose parse can differ.
 //!
 //! The cache is opt-in: a caller creates a [`BubbleParseCache`] and runs its loads inside
@@ -30,7 +30,7 @@
 //!   once per process) and the linked Z3 build. `KRUST_TYPE_INFERENCE_MODE=checked`, read per
 //!   parse, bypasses the cache for the whole load, so a checked load always checks.
 //!
-//! **What the grammar key leaves out, and why that is sound.** Grammar construction reads no
+//! **What the in-memory grammar key leaves out, and why that is sound.** Grammar construction reads no
 //! field of a rule, claim, context, context alias, configuration or bubble sentence: every
 //! construction step (`from_collected_sentences`, `SortUniverse::new`, `unbound_sorts`,
 //! `helpers_over`, the catalog, which keeps productions) gives those kinds nothing. Their only
@@ -59,9 +59,11 @@
 //!
 //! **Self-check.** The first hit of every load, and every `check_interval`-th hit of the handle,
 //! is parsed again; the fresh term must be [`Term::identical`] (metadata included) to the
-//! re-stamped one and the readings equal, or the process panics naming the bubble.
+//! re-stamped one and the readings equal. A mismatch in memory panics naming the bubble.
+//! A mismatch on disk uses the fresh answer and bypasses the store for the rest of the load.
 //!
-//! **Bounds.** At most `capacity` entries, evicting the least recently used.
+//! **Bounds.** The in-memory cache holds at most `capacity` entries, evicting the least recently used.
+//! The opt-in kcompile disk store uses stricter keys and keeps no in-memory copies (see `disk`).
 //!
 //! **Cost.** The grammar key of a module combines one digest per syntax sentence of its inputs,
 //! each distinct sentence encoded once per load; a hit costs one copy of the term.
@@ -82,6 +84,8 @@ use crate::definition::{AttributeKey, Attributes, ModuleId, ResolvedDefinition, 
 use crate::kast::{Term, TermMetadata, TermSpan};
 use crate::provenance::SourceId;
 
+mod disk;
+
 /// The parse of one bubble: the term or the error, with the readings the parse rests on.
 pub(super) type BubbleParse = (Result<Term, ParseError>, Vec<ParameterReading>);
 
@@ -100,9 +104,10 @@ const POSITION_KEYS: [AttributeKey; 10] = [
     AttributeKey::InputAddresses,
 ];
 
-/// A process-local cache of rule-bubble parses, shared by the loads run inside
+/// A cache of rule-bubble parses, shared by the loads run inside
 /// [`with_bubble_parse_cache`] (module documentation).
 pub struct BubbleParseCache {
+    disk: Option<disk::Store>,
     capacity: usize,
     check_interval: u64,
     entries: Mutex<Entries>,
@@ -129,7 +134,7 @@ pub struct BubbleParseCacheStats {
     pub self_checks: u64,
     /// Entries dropped to stay within the capacity.
     pub evictions: u64,
-    /// Entries held now.
+    /// Entries held in memory now.
     pub entries: usize,
 }
 
@@ -148,6 +153,7 @@ impl BubbleParseCache {
     /// (and the first hit of every load); `check_interval` 1 checks every hit.
     pub fn with_limits(capacity: usize, check_interval: u64) -> Self {
         Self {
+            disk: None,
             capacity: capacity.max(1),
             check_interval: check_interval.max(1),
             entries: Mutex::new(Entries::default()),
@@ -172,7 +178,7 @@ impl BubbleParseCache {
         }
     }
 
-    /// Drop every entry; the counters are kept.
+    /// Drop every in-memory entry. The counters and any on-disk entries are kept.
     pub fn clear(&self) {
         let mut entries = self.lock();
         entries.map.clear();
@@ -198,9 +204,20 @@ impl BubbleParseCache {
         load: &mut LoadState,
         key: BubbleKey,
         (source, base): (SourceId, usize),
+        attributes: &Attributes,
         parse: impl Fn() -> BubbleParse,
     ) -> BubbleParse {
-        let cached = {
+        if load.distrust_disk {
+            return parse();
+        }
+        let file = self
+            .disk
+            .as_ref()
+            .map(|store| store.file(&key, source, base, attributes));
+        let cached = if let Some(file) = &file {
+            file.read(key.contents.len())
+                .map(|(term, readings)| (restamped_term(&term, source, base), readings))
+        } else {
             let mut entries = self.lock();
             entries.touch(&key).map(|entry| {
                 (
@@ -219,6 +236,13 @@ impl BubbleParseCache {
                     Ok(fresh) => fresh.identical(&term),
                     Err(_) => false,
                 };
+                if self.disk.is_some() && (!agrees || fresh_readings != readings) {
+                    // A suspect disk entry must never turn a valid compile into a failure.
+                    load.distrust_disk = true;
+                    self.hits.fetch_sub(1, Ordering::Relaxed);
+                    self.misses.fetch_add(1, Ordering::Relaxed);
+                    return (fresh, fresh_readings);
+                }
                 assert!(
                     agrees && fresh_readings == readings,
                     "bubble parse cache self-check failed for a {} bubble of module {:?} at \
@@ -244,6 +268,10 @@ impl BubbleParseCache {
         };
         match relative {
             Some(term) => {
+                if let Some(file) = file {
+                    file.write(&term, &parsed.1, key.contents.len());
+                    return parsed;
+                }
                 let evicted = self.lock().insert(
                     key,
                     Entry {
@@ -310,14 +338,15 @@ pub(super) fn current_cache() -> Option<std::sync::Arc<BubbleParseCache>> {
     CURRENT.with(|current| current.borrow().clone())
 }
 
-/// What one load's use of the cache has done: whether it has self-checked a hit yet.
+/// The self-check state of one load.
 #[derive(Debug, Default)]
 pub(super) struct LoadState {
     checked: bool,
+    distrust_disk: bool,
 }
 
 /// Everything a cached bubble parse is a function of besides its source and base offset.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, serde::Serialize)]
 pub(super) struct BubbleKey {
     pub(super) grammar: GrammarDigest,
     pub(super) module: String,
@@ -329,16 +358,24 @@ pub(super) struct BubbleKey {
 }
 
 /// The digest of a module's rule-grammar inputs ([`GrammarKeys::of_module`]).
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, serde::Serialize)]
 pub(super) struct GrammarDigest([u8; 32]);
 
 /// The grammar digests of one load, sharing the digest of each sentence across its modules.
 #[derive(Default)]
 pub(super) struct GrammarKeys {
+    keep_positions: bool,
     sentences: HashMap<*const Sentence, Option<[u8; 32]>>,
 }
 
 impl GrammarKeys {
+    pub(super) fn for_cache(cache: Option<&BubbleParseCache>) -> Self {
+        Self {
+            keep_positions: cache.is_some_and(|cache| cache.disk.is_some()),
+            ..Self::default()
+        }
+    }
+
     /// The digest of every input `rule_grammar` reads for `module` (module documentation).
     pub(super) fn of_module(
         &mut self,
@@ -353,7 +390,7 @@ impl GrammarKeys {
             None => hasher.update([0]),
             Some(attributes) => {
                 hasher.update([1]);
-                hasher.update(attributes_digest(attributes));
+                hasher.update(attributes_digest(attributes, self.keep_positions));
             }
         }
         let (visible, signature) = rule_grammar_view_and_signature(resolved, module);
@@ -398,7 +435,7 @@ impl GrammarKeys {
             let Some(digest) = *self
                 .sentences
                 .entry(std::ptr::from_ref(sentence))
-                .or_insert_with(|| syntax_sentence_digest(sentence))
+                .or_insert_with(|| syntax_sentence_digest(sentence, self.keep_positions))
             else {
                 continue;
             };
@@ -410,9 +447,9 @@ impl GrammarKeys {
     }
 }
 
-/// The digest of a syntax sentence without its position attributes, or `None` for a sentence
+/// The digest of a syntax sentence, retaining positions for disk, or `None` for a sentence
 /// kind grammar construction does not read.
-fn syntax_sentence_digest(sentence: &Sentence) -> Option<[u8; 32]> {
+fn syntax_sentence_digest(sentence: &Sentence, keep_positions: bool) -> Option<[u8; 32]> {
     match sentence {
         Sentence::SyntaxSort { .. }
         | Sentence::SortSynonym { .. }
@@ -428,7 +465,9 @@ fn syntax_sentence_digest(sentence: &Sentence) -> Option<[u8; 32]> {
         | Sentence::Bubble { .. } => return None,
     }
     let mut stripped = sentence.clone();
-    strip_positions(stripped.attributes_mut());
+    if !keep_positions {
+        strip_positions(stripped.attributes_mut());
+    }
     // The derived `Debug` of a syntax sentence spells every field (strings escaped) and every
     // remaining attribute in key order, so equal texts are equal sentences.
     let mut hasher = Sha256::new();
@@ -437,9 +476,11 @@ fn syntax_sentence_digest(sentence: &Sentence) -> Option<[u8; 32]> {
     Some(hasher.finalize().into())
 }
 
-fn attributes_digest(attributes: &Attributes) -> [u8; 32] {
+fn attributes_digest(attributes: &Attributes, keep_positions: bool) -> [u8; 32] {
     let mut stripped = attributes.clone();
-    strip_positions(&mut stripped);
+    if !keep_positions {
+        strip_positions(&mut stripped);
+    }
     let mut hasher = Sha256::new();
     hasher.update(b"k-rust/rule-grammar-attributes/v1\0");
     hasher.update(format!("{stripped:?}").as_bytes());
