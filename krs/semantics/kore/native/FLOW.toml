@@ -3831,3 +3831,17 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-F
 cites = "kk:t827-rat2float-nonpositive-denominator"
 ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
 reason = "HOSTSIZE2 (T2HALT-02). The quotient is exactly one, but each raw operand exceeds the host rounding budget. Close when the evaluator can return binary32 one without asking the host to round the unreduced pair."
+
+# COLLWRITE3 landing (a8, 2026-12-12): c7506 was measured by COLLWRITE3 on main 0446356cd7, where it gave its
+# argued end [start]. On main c83f28e38a, which has HOOKS5, it answers the RANGE-ARG ticket: HOOKS5 requires
+# that each injected collection element is shown to have a value before it is consumed (inj{SortT, SortKItem} of
+# the \dv "Ā" here). Main before COLLWRITE gave the wrong final {cat(le(V), le(V))}, so this is a wrong
+# answer turned into a sound ticket. Whether HOOKS5's premise is needlessly strict at a domain value is queued to
+# COLLWRITE4 (completeness, N3).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7506-collwrite2-t806-lookup-default-copies/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+reason = "COLLWRITE3 (COLLWRITE-01) beside HOOKS5: the end is [start] (end.toml). HOOKS5's valued-injection premise is not shown for inj{SortT, SortKItem} at a domain value, so the lookup's default copy is not consumed and the ticket stands. It closes when a domain value's injection counts as valued (t413), queued to COLLWRITE4."
