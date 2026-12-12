@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7740-naming-r4name01-axiom-sortvar-same.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a parametric sort P{Z}, sorts A, B, T, the injection symbol inj{U,V}(U) : V (sortInjection), the constant p : P{T} (functional), four subsort axioms, A < T, B < T, P{R} < A and P{R} < B, the last two each on an axiom{R} of its own (in the twin the last axiom's variable is S, in its binder, body and key), and the rewrite inj{A,T}(X:A) => inj{A,T}(X:A). Start inj{B,T}(inj{P{T},B}(p)).
+#   One theory: the last axiom's sort variable is bound by its list, and renaming a bound variable changes no sentence's meaning (DECISIONS F2, alpha-renaming of axiom sort variables).
+#   A sort-parametric axiom is a schema: axiom{R} phi stands for each instance phi[S/R], so subsort{P{R},A{}}() on it enters the subsort relation at each instance (DECISIONS F4, Q71). At the instance T the two lower axioms give one value each and put P{T} below A and below B (kk:t418, kk:t399 (2)-(5)). Coherence of the injections along the relation makes the start inj{B,T}(inj{P{T},B}(p)) also inj{A,T}(inj{P{T},A}(p)), and kk:t401 (6) cannot set the A and B images apart. So the rewrite inj{A,T}(X) => itself applies to the start, and the start's only step is that loop (kk:t02-rewrite-step): no final configuration is reachable (kk:t06-final-configuration). The end is {}. A model: a singleton tag per P{Z}, the inclusions, the loop.
+#   What this pair tells (NAMING, R4-NAME-01 and R4-NAME-01-B): kore.k read an axiom's sort variable as a global name, so P{R} written on two axioms was one sort and P{R}, P{S} two; it answered KK-WAVE0-S2-INJ here and a final (the start, as if the images were apart) on the twin. The reader now renames each axiom's sort variables by place (NAMING), so both texts read alike.
+
+[inputs]
+DEF = { "$file" = "c7740-naming-r4name01-axiom-sortvar-same.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

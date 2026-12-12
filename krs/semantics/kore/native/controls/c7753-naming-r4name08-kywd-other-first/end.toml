@@ -1,0 +1,14 @@
+# The end the native kore.k must give the control c7753-naming-r4name08-kywd-other-first (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# NAMING, from ASTRAVERIFY7's VERIFIED-7 probes); it has no catalogue entry, and it is the twin of
+# native/controls/c7752-naming-r4name08-kywd-enum-first, which states the same theory in another presentation (DECISIONS F2).
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "M"
+argument = '''
+The text: B hooked BYTES.Bytes, I hooked INT.Int, an Endianness sort with the constant le carrying two symbol'Kywd' marks, "littleEndianBytes" and "other" (in this order here, the other order in its twin), and f : Int, Int, Endianness -> Bytes carrying BYTES.int2bytes. Start f(1, 65, le).
+Attribute order is never significant (kk:t107 (3); DECISIONS F2), so both texts state one theory. Under kk:t790's decided default by-id, the id le names neither byte order; under kk:t495's decided default described, each byte order the prose describes gives f(1, 65, _) the same one byte 65 (kk:t180 (1)). No rewrite, so the end is {"A"} (kk:t06-final-configuration (1)).
+What this pair tells (NAMING, R4-NAME-08): kore.k read the first symbol'Kywd' mark alone, so with "other" first the constant was not read and the twin answered KK-WAVE0-S2-BYTES-ENUM. The marks are now read as a set.
+'''
+
+[[end]]
+finals = ['\dv{B{}}("A")']

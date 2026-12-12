@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7746-naming-r4name05-next-literal-plain.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: S with constants a and b(I), I hooked INT.Int, b's one-value sentence written (so its count is fixed, kk:t400-ctor-functional, as countopen reads it), a apart from every b(X) (the written \not\and), the rewrite a => b(1), and the axiom a -> next b(1), whose literal is written "1" in this text and "\x31" in its twin. Start a.
+#   A KORE string literal denotes the string its escapes write (kore-syntax.md:17-77), so both texts write the integer 1 and state one theory (DECISIONS F2, reprints with equivalent escapes). a steps only to b(1) (kk:t02-rewrite-step); the \next implication follows from that rewrite and adds no edge (kk:t421 (2)-(3)). b(1) is apart from a, so no rule applies to it and it is final (kk:t06-final-configuration (1)): the end is {b(1)}.
+#   What this pair tells (NAMING, R4-NAME-05): kore.k read the escaped literal by its text, so the \next axiom whose literal was escaped was no form a reader took, and the twin answered KK-EQ-OFF-FORM. An axiom's domain values are now read in the one spelling an end writes.
+
+[inputs]
+DEF = { "$file" = "c7746-naming-r4name05-next-literal-plain.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

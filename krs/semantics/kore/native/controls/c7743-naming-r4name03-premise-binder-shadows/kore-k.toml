@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7743-naming-r4name03-premise-binder-shadows.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N hooked INT.Int, c : N -> S functional, g : S -> N a function with two equations: g(c(X)) = 1 under the premise forall Y:N. not ceil(Y) (in the twin the binder is X, which there scopes over the premise's body alone, so the conclusion's X is free in both), and the owise equation g(W) = 0. No rewrite axiom. Start g(c(0)).
+#   The premise is bottom: an element variable's ceil is top (kk:t750-element-variable (2), kk:t746-definedness-equality-membership (1)), so not ceil(Y) is empty at every y, and forall over a nonempty carrier of an empty set is empty (kk:t745-propositional-connectives-quantifiers (2)). Renaming the binder changes nothing of it (DECISIONS F2, alpha-renaming). So the first equation applies at no valuation, the owise one gives g(c(0)) = 0 (kk:t11-eq-applies, kk:t12-eq-owise), and with no rewrite the start's value is final (kk:t06-final-configuration (1)).
+#   What this pair tells (NAMING, R4-NAME-03): kore.k read the loose marks of every variable the premise writes, a bound one included, so the twin whose binder shares its name with the loose free X answered KK-WAVE0-L3-UNSTATED where this one answered 0.
+
+[inputs]
+DEF = { "$file" = "c7743-naming-r4name03-premise-binder-shadows.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"N\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\"))))" } }, { cells = { answer = "unsupported(_)" } }]
