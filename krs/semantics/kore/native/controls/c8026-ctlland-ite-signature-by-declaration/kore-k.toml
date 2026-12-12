@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8026-ctlland-ite-signature-by-declaration.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   By kk:t454-sort-parametric-hook-signature reasons (1),(2),(4) and [ruling.kore] (2)-(3), substitute N for both X and Y. The resulting (Bool, Int, Int) to Int signature passes.
+#   The declaration makes no totality claim at unequal instances. In particular the text requires no value of sort S for an Int alternative at pick{S,N}.
+#   All three operands are singletons. By kk:t336-ite-own-hook reasons (2)-(3) and kk:t32-keq-ite (4)-(5), the false test selects the third operand, 2.
+#   The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+#   By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+#   No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+
+[inputs]
+DEF = { "$file" = "c8026-ctlland-ite-signature-by-declaration.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "ITE-SIGNATURE-BY-DECLARATION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

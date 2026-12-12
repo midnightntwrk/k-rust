@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8029-ctlland-t143-unnamed-zero-class-unread.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The literals 0.5 and 1.0 are exact in binary64 by kk:t90-float-literal-forms (2).
+#   By kk:t247-float-round-integral reasons (2),(4), floor(0.5) has numerical value zero. Its functional sentence gives one datum and the sign is unspecified.
+#   Both signed zeros differ from 1.0, so the argument holds under every choice of sign.
+#   The constructor marks supply the cover of S under kk:t396-ctor-attribute-alone reason (14). The steps need only the written facts about these constructors.
+#   The written constructor sentences make go, d, e and the c image pairwise disjoint and c injective, each application one-valued.
+#   The sole step from go gives c(floor(0.5)). The priority 10 pattern misses by injectivity, so the priority 50 variable rule gives d alone (kk:t02-step-successors reasons (1)-(2)).
+#   No left side holds d. It is final by kk:t06-final-configuration reason (1).
+
+[inputs]
+DEF = { "$file" = "c8029-ctlland-t143-unnamed-zero-class-unread.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T143-UNNAMED-ZERO-CLASS-UNREAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

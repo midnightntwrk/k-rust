@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8036-ctlland-t407-overload-equal-covered-only-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The single injection i takes V into E by its subsort sentence.
+#   By kk:t401-inj-ctor-distinct reason (3) and [ruling.kore] (4),(6), a is outside i(V). It is an ordinary constant of E, E is not below V and no overload names a.
+#   The family has Q at (E,E) and L at (E,V). Their meet is L's signature, so the decided policy selects overload-equal (kk:t407-overload-uncovered reasons (1),(6),(7) and [ruling.kore] (2)).
+#   The equation identifies Q(x,i(y)) with L(x,y) at every valuation (kk:t197-overload-ctor reasons (1),(4)).
+#   There is no written apartness between these two heads. The covers list both heads and the injection at E.
+#   Q(a,a) is uncovered. It shares no element with L under the default, also directly by the written injectivity of Q since a cannot equal i(y).
+#   Thus the sole rule L(X,Y) => X never applies at the start, a singleton by the written functional sentences. It is final by kk:t06-final-configuration reason (1).
+#   A model uses free Q trees over the constants and i(v), with L interpreted by the equation.
+#   For the strict end the distinct reading of either overload point adds disjointness even at covered arguments. This contradicts the written equation and L's one value at (a,v), so those readings give no model (t197 (4), t407 (7)).
+
+[inputs]
+DEF = { "$file" = "c8036-ctlland-t407-overload-equal-covered-only-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T407-OVERLOAD-EQUAL-COVERED-ONLY-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"LblQ\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
