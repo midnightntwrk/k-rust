@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8008-ctlland-t145-rest-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The operands are exactly one in binary32 and binary64 respectively (kk:t90-float-literal-forms (2)).
+#   Under some-value, kk:t145-float-arith-two-formats gives this sum one result, leaving its format unspecified.
+#   The written count for c makes the first successor a single c-term. The second rule binds X to the sum and returns d independently of its format (kk:t02-step-successors [ruling.kore] (2)–(3)).
+#   The exclusions separate d from both left sides, so d alone is final (kk:t06-final-configuration (1)).
+#   The no-value reading of t145 would prevent any c successor. With applied-blocks fixed that would give empty finals, so t145 bears.
+
+[inputs]
+DEF = { "$file" = "c8008-ctlland-t145-rest-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T145-REST-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

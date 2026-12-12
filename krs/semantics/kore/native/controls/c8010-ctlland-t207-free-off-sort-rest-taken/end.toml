@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c8010-ctlland-t207-free-off-sort-rest-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T207-FREE-OFF-SORT-REST-TAKEN"
+argument = '''
+The literal 5 is an integer by kk:t405-hook-attribute [ruling.kore] (3).
+The library result of free is .K (kk:t778-ffi-hooks-ffitype statement (2), reason (3)).
+Here fr returns Int. Under hook-carries the graph restricted to the declared sorts has no integer output at 5 (kk:t207-hook-result-sort (1), (7)).
+The empty argument makes c(fr(5)) empty (kk:t07-undefined-initial-term (2)).
+Under applied-blocks the matching rule still applies, so go is not final and no successor exists (kk:t03-applied-rule-blocks (1)–(4), kk:t02-step-successors [ruling.kore] (3)).
+Under rest an integer output could yield a final c-term, while a nonblocking empty result would leave go final.
+The two points therefore bear and the default finals list is empty.
+'''
+
+[[end]]
+open = ["kk:t207-hook-result-sort", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = []
+defaults = { hook-at-declared-sort = "hook-carries", rule-blocks-with-undefined-result = "applied-blocks" }

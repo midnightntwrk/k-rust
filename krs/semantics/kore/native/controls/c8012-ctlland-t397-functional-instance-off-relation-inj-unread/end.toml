@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c8012-ctlland-t397-functional-instance-off-relation-inj-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T397-FUNCTIONAL-INSTANCE-OFF-RELATION-INJ-UNREAD"
+argument = '''
+The ground start uses the instance at S,T even though no subsort pair is stated (kk:t413-inj-no-subsort-pair (1)–(5)).
+The functional mark applies to this instance under functional-axiom (kk:t454-sort-parametric-hook-signature (1), kk:t397-functional-attribute-alone (1), (4)).
+It supplies existence as well as uniqueness at a. Without it the image may be empty even though T is covered by b, leaving no initial state.
+The default step needs no coherence or injectivity of inj.
+The singleton start matches c(X) with X the image of a and steps to done (kk:t02-step-successors [ruling.kore] (2)–(3)).
+Written apartness excludes done from every c image, so done alone is final (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+open = "kk:t397-functional-attribute-alone"
+
+[default_end]
+finals = ['Lbldone{}()']
+defaults = { functional-attribute-meaning = "functional-axiom" }

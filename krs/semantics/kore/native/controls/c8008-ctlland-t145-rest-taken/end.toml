@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c8008-ctlland-t145-rest-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T145-REST-TAKEN"
+argument = '''
+The operands are exactly one in binary32 and binary64 respectively (kk:t90-float-literal-forms (2)).
+Under some-value, kk:t145-float-arith-two-formats gives this sum one result, leaving its format unspecified.
+The written count for c makes the first successor a single c-term. The second rule binds X to the sum and returns d independently of its format (kk:t02-step-successors [ruling.kore] (2)–(3)).
+The exclusions separate d from both left sides, so d alone is final (kk:t06-final-configuration (1)).
+The no-value reading of t145 would prevent any c successor. With applied-blocks fixed that would give empty finals, so t145 bears.
+'''
+
+[[end]]
+open = ["kk:t145-float-arith-two-formats"]
+
+[default_end]
+finals = ["Lbld{}()"]
+defaults = { float-arith-mixed-formats = "some-value" }
