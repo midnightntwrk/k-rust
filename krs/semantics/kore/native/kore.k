@@ -36300,9 +36300,9 @@ module KORE-NATIVE
   // off-range's rules and decided policy unchanged). The index's width and unsigned reading are its
   // literal's (t454 reason (6), kk:t427-mint-literal-width (4)); nothing is read from the instance's
   // sort beyond the test, as at a declaration without sort parameters, save that an instance at an X
-  // with MInt literals of two suffixes answers ticketMIntWidth (a8's ruling on DEEPREVIEW Q35, (c);
-  // rule t454-instance-width-unruled). Neither hook's value writes the
-  // symbol: getMInt's is an item of the list, updateMInt's the list's own term. Not read here, each
+  // with MInt literals of two suffixes keeps the width question open (Q35 (c), with the residual
+  // case below). At a determined width getMInt gives an item of the list and updateMInt the list's
+  // own term. Not read here, each
   // keeping the gate's ticketParam: an instance that fails the test (kk:t207-hook-result-sort's point),
   // another number of sort arguments (paramCount), and the symbol in a left side.
   syntax Bool ::= listMIntParamApp(Map, Map, KorePattern)                       [function, total, symbol(listMIntParamApp)]
@@ -36342,7 +36342,16 @@ module KORE-NATIVE
   rule listMIntParamAt("LIST.sizeMInt", Cx, Sg, Stk, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, holdColl(sizeMIntAt(plainHook(Cx, F), Cx, Sg, Stk, Th, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), Ps), Th, F, Ss, Ps))
     requires F in_keys(cxSy(Cx))
-  rule listMIntParamAt(H, Cx, _, _, _, F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) => evStop(unsupported(ticketMIntWidth()))
+  // Q35 (c), Q23, Q64. At a disputed width a plain partial getMInt still denotes at most one
+  // item per argument tuple by function{}(). Where the hook applies, the application denotes
+  // its result. Where it is silent, t405 (14) and t468 at rest allow one item or none.
+  // Keep that same application in both readings. PARAM6 checks the arguments (valuesInAll)
+  // and tracks unknown definedness (hRest). Do not select an item by the index's suffix.
+  rule listMIntParamAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
+    => #if H ==String "LIST.getMInt" andThenBool fnAttr(cxAt(Cx), F) andThenBool plainHook(Cx, F)
+           andThenBool oneValueAt(cxFa(Cx), F, Ss) =/=K noWhy
+       #then noWidthAt(Cx, Sg, `kore'App`(F, Ss, Ps), evArgs(Cx, Sg, Stk, Th, Ps))
+       #else evStop(unsupported(ticketMIntWidth())) #fi
     requires (H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt") andBool declUnruled(cxAt(Cx), cxSy(Cx)::Map [ F ] orDefault F, Ss) [priority(45)]   // Q35 (c), at mintParamAt's rule t454-instance-width-unruled
   rule listMIntParamAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns) => holdColl(collAt(H, Cx, Sg, Stk, Th, F, Ps), Th, F, Ss, Ps) [owise]
 

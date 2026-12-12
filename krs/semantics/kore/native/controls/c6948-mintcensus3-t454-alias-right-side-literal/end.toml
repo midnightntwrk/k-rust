@@ -4,20 +4,18 @@
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C6948-MINTCENSUS3-T454-ALIAS-RIGHT-SIDE-LITERAL"
 argument = '''
-The text: c6309's list and constructors, the go rewrite with the index 1p8 at SortM{SortW}, an alias
-boot{}(SortM{SortW}) : S := go that drops its argument, and an alias mark{}() : SortM{SortW} :=
-0p16. The start is boot{}(mark{}()). kk:t419-alias-sentence (3): mark's right side is a pattern of the
-signature, and 0p16 is written there at SortM{SortW}; kk:t454-sort-parametric-hook-signature
-[ruling.kore] (4), reason (6) count a literal wherever it is written, so SortW carries 8 and 16 though
-no expansion of the start or of an axiom holds 0p16. The start denotes go (kk:t480-alias-sort-instance
-(2)).
-The end. As at native/controls/c6309-survkill-t454-getmint-two-suffix-instance, gm at that instance
-is unruled (kk:t454-sort-parametric-hook-signature [ruling.kore] (4), kk:t427-mint-literal-width (4),
-a8's Q35 (c)): under reading (a) the instance passes kk:t405-hook-attribute [ruling.kore] (2) at width 8
-and the end is {c(k(2))}; under reading (b) the hook states nothing there, gm is a function no sentence
-covers at this argument, whose value rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
-No reading makes {c(k(2))} the end in every model: the end is open.
+The right side of mark writes 0p16 at SortM{SortW}. In the start boot(mark()) the alias boot drops its argument and expands to go (kk:t419-alias-sentence (3), kk:t480-alias-sort-instance (2)).
+The written alias body still counts beside the index 1p8 in go's rule. SortW names no width and the two suffixes leave the instance unruled (kk:t454-sort-parametric-hook-signature (4), reason (6)).
+At width 8 LIST.getMInt gives k(2) at index 1 of [k(1), k(2)]. If the hook is silent, gm is declared function with no equation or one-value sentence (kk:t405-hook-attribute (2), (14)).
+Neither alias constrains gm. Under kk:t468-rand-uuid-results at rest the silent application can give one item or none.
+The only step from the expanded start has precisely the residual below as its result. Its elements are final because c and go are written apart and only go has a rule.
+Applied-blocks leaves just those finals. The other reading adds go exactly when the residual is empty, uniformly across t454 and t468 (Q23, Q64).
+Taking the silent application empty at rest shows that kk:t03-applied-rule-blocks alone parts the end.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results"]
+open = ["kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lblgm{SortW{}}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), \dv{SortM{SortW{}}}("1p8")))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

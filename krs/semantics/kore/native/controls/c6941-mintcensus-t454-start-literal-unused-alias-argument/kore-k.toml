@@ -1,30 +1,17 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c6941-mintcensus-t454-start-literal-unused-alias-argument.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: native/controls/c6309-survkill-t454-getmint-two-suffix-instance's, without the rewrite
-#   d(0p16) => go, and with an alias boot{}(SortM{SortW}) : S := go whose argument its right side does
-#   not use. The start is boot{}(0p16). So the one literal of suffix 16 at SortM{SortW} is the start's,
-#   in the argument boot drops; 1p8 in go's rewrite is the other literal at that sort.
-#   Which literals mark the width. kk:t454-sort-parametric-hook-signature [ruling.kore] (4) and reason
-#   (6): X writes a width wherever an MInt literal sits at SortMInt{X}, "wherever the literal is written,
-#   a start included, since a start is a pattern over the same signature". The mark is the literal's
-#   notation, its suffix (the sort of 0p8 is MInt{8}), not a fact of what the pattern denotes. The start as
-#   written holds 0p16 at SortM{SortW}, so SortW is marked 16 there, and 8 by 1p8 in the rewrite. That
-#   boot's right side drops its argument (kk:t419-alias-sentence (3) permits an unused formal) changes
-#   what the start denotes, go, and not what was written. So literals of two suffixes sit at SortM{SortW},
-#   and SortW's name writes no width.
-#   The end. The start denotes go, and the run is c6309's from go: go => c(gm{SortW}(cat(el(k(1)),
-#   el(k(2))), 1p8)). As at c6309, t454 (4) and kk:t427-mint-literal-width (4) leave an X with literals of
-#   two suffixes unruled (a8's Q35 (c)). Under reading (a) gm{SortW} passes kk:t405-hook-attribute
-#   [ruling.kore] (2)'s test at width 8 and the end is {c(k(2))}; under reading (b) the hook states nothing
-#   at gm{SortW}, a function no equation and no one-value sentence covers at this argument, whose value
-#   rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks. No reading makes {c(k(2))} the end
-#   in every model: the end is open.
-#   What this control tells. A census that reads the start after alias expansion loses 0p16, sees one
-#   suffix at SortM{SortW}, and gives gm{SortW} the reading-(a) value {c(k(2))}, a T3 defect against this
-#   open end (kore.k section 2, the verdict rule's census over <written>).
+#   The start boot(0p16) expands to go because boot's right side omits its formal (kk:t419-alias-sentence (3)).
+#   The written start still marks SortM{SortW} with 16, and the index in go's rewrite marks it with 8 (kk:t454-sort-parametric-hook-signature reason (6)).
+#   SortW names no width. The two suffixes leave gm{SortW}'s signature test unsettled (t454 (4), kk:t427-mint-literal-width (4)).
+#   If the hook applies at width 8, index 1 selects k(2) from the two elements. If the hook states nothing there, gm has function alone and no equation or one-value axiom (kk:t405-hook-attribute (2), (14)).
+#   Under kk:t468-rand-uuid-results at rest the latter instance can be empty, or return one item.
+#   The sole rewrite takes go to exactly the denotation of the residual below. Each such c-term is apart from go by axiom and therefore final. There is no rule for d.
+#   Applied-blocks excludes go even when there is no successor. The other reading adds go exactly then, a condition on the same residual under all readings of t454 and t468 (Q23, Q64).
+#   Taking the silent instance empty witnesses the difference, so the strict end depends only on kk:t03-applied-rule-blocks.
 
 [inputs]
 DEF = { "$file" = "c6941-mintcensus-t454-start-literal-unused-alias-argument.kore" }
@@ -33,4 +20,4 @@ MODULE = "C6941-MINTCENSUS-T454-START-LITERAL-UNUSED-ALIAS-ARGUMENT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`_Set_`(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t454-sort-parametric-hook-signature\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t468-rand-uuid-results\\\"\",\"String\")))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblgm\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"1p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
