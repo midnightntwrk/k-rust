@@ -3340,6 +3340,30 @@ reason = "Lane ACREAD2, c6901's twin under kk:t493 as amended (k-rust-a8, 2026-1
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c7123-keeps2-push-empty-tail-unit-key-inside/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t564-list-push"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS2 (ASTRAVERIFY3 REV5-05): push(1, nil()) is ListItem(1), so the end is {q(el(1))} (end.toml's argument). kore.k answered unwritable(SortL{}, kk:t564-list-push) before KEEPS2 (a wrong answer inside the boundary); it now writes the one-item list by the element (rule [keeps2-push-empty-tail]) and the run answers the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS2; el and nil carry function{}() alone). The program is inside and owed: the ticket counts in N3 (+1). It closes when kore.k answers {q(el(1))}."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7125-keeps2-held-dv-sort-instance-stated/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS2 (ASTRAVERIFY3 REV2-03): axiom{Z} \\equals(\\dv{Z}(\"7.0\"), \\dv{Z}(\"1\")) pins the held \\dv at Z = N, so t423 (7)'s two models do not exist and the default end is {c(2)} (end.toml's argument). kore.k answered undetermined before KEEPS2; heldFree now reads the sentence at its sort instance (sameDv, sortInstOf) and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS2). kompileBoundary leaves the text unjudged (unread-axiom), so the program is not owed; the waiver stays because expect.ts compares an unjudged program's document exactly. It closes when kore.k reads the pinned \\dv's value and answers {c(2)}."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7126-keeps2-simplification-nojunk-not-coverage/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS2 (ASTRAVERIFY3 REV2-06; Q65): Exp's no-junk \\or carries simplification{}(), a claim, so the end is the conditioned list on whether some v has dblExp(v) = inj(3) (end.toml's argument). kore.k answered {done(1)} before KEEPS2; ovlGenIn now excludes claims and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS2). kompileBoundary leaves the text unjudged (overload-member-fact, no-junk-unstated), so the program is not owed; the waiver stays because expect.ts compares an unjudged program's document exactly. It closes when kore.k splits on the match and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c6303-survkill-t493-anywhere-top-first/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t818-kore-anywhere-apart"
