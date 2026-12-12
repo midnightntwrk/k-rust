@@ -14627,7 +14627,27 @@ module KORE-NATIVE
                  | exShut(KorePattern) [symbol(exShut)]   // EQWIT: the mark closed (wFreeze, below)
   syntax Map ::= exBind(Map, KorePattern)  [function, total, symbol(exBind)]
                | exMark(Map, KorePattern)  [function, total, symbol(exMark)]
-  rule exBind(Th:Map, V:KorePattern) => exMark(removeAll(Th, SetItem(V) SetItem(exShut(V))), V)
+  // EQWIT2 (astra EQWIT-05): the binder is a variable of its own, so an outer binding's looseness
+  // mark (loose(V), EQONEWAY) goes with the outer value: kept, it read the binder loose where nothing
+  // bound it loosely.
+  rule exBind(Th:Map, V:KorePattern) => exMark(removeAll(Th, SetItem(V) SetItem(exShut(V)) SetItem(loose(V))), V)
+  // EQWIT2 (astra EQWIT-01, -02, -03): a premise's free element variables are bound once, for the
+  // whole premise, by its own conjunction (argsPrem's conj). A conjunction or an \exists judged as a
+  // subpattern (jdg's \and and \exists rules: under \or, \not, \implies, \iff, \floor, \forall, an
+  // \exists, or a predicate guarding a term) answers a verdict only; jdOf drops its valuation. A value
+  // it gave such a variable would be judged apart from every other conjunct, and in the guard of
+  // \equals(\and(T, G), \bottom) its truth turns without passing through jNotAt. So each variable
+  // free in the subpattern and unvalued where it stands is shut (exShut, as wFreeze closes a scope's
+  // binders): no match binds it (wClosedIn), and its reading names it (KK-WAVE0-S2-UNBOUND-VAR, or
+  // [exists-witness] for an \exists-bound one), a ticket. A binder of the subpattern itself (exBind)
+  // is open in its own scope.
+  syntax Map ::= wShut(Map, KorePattern) [function, total, symbol(wShut)]
+  syntax List ::= unvaluedOf(Map, List)  [function, total, symbol(unvaluedOf)]
+  rule wShut(Th, P:KorePattern) => wFreeze(Th, unvaluedOf(Th, freeVarList(P, .Set)))
+  rule unvaluedOf(_, .List) => .List
+  rule unvaluedOf(Th, ListItem(`kore'ElemVar`(X:KoreId, S:KoreSort)) L)
+    => #if `kore'ElemVar`(X, S) in_keys(Th) #then .List #else ListItem(`kore'ElemVar`(X, S)) #fi unvaluedOf(Th, L)
+  rule unvaluedOf(Th, ListItem(_) L) => unvaluedOf(Th, L) [owise]
   rule exMark(Th:Map, V:KorePattern) => Th:Map [ exWit(V) <- true ]
   // EQWIT (REV4-03, REV4-04, ZOOM-02, ZOOM-03): the mark is open (exWit alone) while the
   // conjunction that is the binder's whole scope is bound (jdg's \exists rule, section 7), and
@@ -17052,15 +17072,20 @@ module KORE-NATIVE
   // were closed before it is judged) and the conjuncts judged.
   syntax PJ ::= bound(Map, List, Jd)                      [symbol(bound)]   // a pass's end: Th, the conjuncts left, the verdict
               | conjIn(Ctx, Map, List, Map, List, List)   [function, total, symbol(conjIn)]   // .., Th, the conjuncts, Bs
-              | passes(Ctx, Map, List, List, Int, PJ)     [function, total, symbol(passes)]   // .., Bs, Th's size when the pass began, its result
-  syntax List ::= passesEach(Ctx, Map, List, List, Int, List)   [function, total, symbol(passesEach)]
+              | passes(Ctx, Map, List, List, Map, PJ)     [function, total, symbol(passes)]   // .., Bs, Th when the pass began, its result
+  syntax List ::= passesEach(Ctx, Map, List, List, Map, List)   [function, total, symbol(passesEach)]
+  // EQWIT2 (astra EQWIT-05): the repeat reads the pass's progress itself, Th changed, not Th's size: a
+  // pass changes Th only by binding a variable it lacks (with at most that variable's loose mark) or
+  // by taking a loose mark off (eqwit2-exact-fixes-loose, below), so the repeat still ends (each
+  // pass binds one of the conjunction's finitely many variables or takes off one of its finitely
+  // many marks).
   rule conj(Cx, Sg, Stk, Th, Cs) => conjIn(Cx, Sg, Stk, Th, Cs, .List)
-  rule conjIn(Cx, Sg, Stk, Th, Cs, Bs) => passes(Cx, Sg, Stk, Bs, size(Th:Map), bindIns(Cx, Sg, Stk, Th, Cs, .List, jHolds))
+  rule conjIn(Cx, Sg, Stk, Th, Cs, Bs) => passes(Cx, Sg, Stk, Bs, Th, bindIns(Cx, Sg, Stk, Th, Cs, .List, jHolds))
   rule bindIns(_, _, _, Th, .List, Rest, J) => bound(Th, Rest, J)
-  rule [eqwit-bind-again]: passes(Cx, Sg, Stk, Bs, N, bound(Th, Rest, J)) => passes(Cx, Sg, Stk, Bs, size(Th:Map), bindIns(Cx, Sg, Stk, Th, Rest, .List, J))
-    requires size(Th:Map) >Int N andBool Rest =/=K .List
-  rule passes(Cx, Sg, Stk, Bs, N, bound(Th, Rest, J)) => judgeRest(Cx, Sg, Stk, Rest, pj(wFreeze(Th, Bs), J))
-    requires notBool (size(Th:Map) >Int N andBool Rest =/=K .List)
+  rule [eqwit-bind-again]: passes(Cx, Sg, Stk, Bs, Th0, bound(Th, Rest, J)) => passes(Cx, Sg, Stk, Bs, Th, bindIns(Cx, Sg, Stk, Th, Rest, .List, J))
+    requires Th =/=K Th0 andBool Rest =/=K .List
+  rule passes(Cx, Sg, Stk, Bs, Th0, bound(Th, Rest, J)) => judgeRest(Cx, Sg, Stk, Rest, pj(wFreeze(Th, Bs), J))
+    requires notBool (Th =/=K Th0 andBool Rest =/=K .List)
   rule passes(Cx, Sg, Stk, Bs, N, pjs(L)) => pjs(passesEach(Cx, Sg, Stk, Bs, N, L))
   rule passes(_, _, _, _, _, P:PJ) => P [owise]   // a pj a split's error gives (boundEach's, bindToEach's owise): kept as it was
   rule passesEach(_, _, _, _, _, .List) => .List
@@ -17087,6 +17112,21 @@ module KORE-NATIVE
     => bindIns(Cx, Sg, Stk, markLoose(Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], `kore'ElemVar`(Y, S), looseOf(Th, `kore'ElemVar`(X, S))), Cs,
                Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(X, S) , `kore'ElemVar`(Y, S) )), J)
     requires wLive(Th, `kore'ElemVar`(Y, S)) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool `kore'ElemVar`(X, S) in_keys(Th)
+  // EQWIT2 (astra EQWIT-06): \equals(A, B) of two element variables valued at one term, one bound
+  // loosely (loose, EQONEWAY: the premise may hold at another value of it) and the other one way. At
+  // every valuation where the conjunction holds, this conjunct holds, so A's element is B's, and B's
+  // is the same at every such valuation: the loose one is fixed too, and its mark is taken off. The
+  // conjunct is judged after with the rest, as the witness rules leave it. Without this, which of a
+  // loose match and an exact equality came first decided whether a later failure was definitive.
+  rule [eqwit2-exact-fixes-loose]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(A:KoreId, S:KoreSort) , `kore'ElemVar`(B:KoreId, S) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, fixLoose(fixLoose(Th, `kore'ElemVar`(A, S), `kore'ElemVar`(B, S)), `kore'ElemVar`(B, S), `kore'ElemVar`(A, S)), Cs,
+               Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(A, S) , `kore'ElemVar`(B, S) )), J)
+    requires `kore'ElemVar`(A, S) in_keys(Th) andBool `kore'ElemVar`(B, S) in_keys(Th)
+     andBool (Th:Map [ `kore'ElemVar`(A, S) ] orDefault noValuation()) ==K (Th:Map [ `kore'ElemVar`(B, S) ] orDefault noValuation())
+     andBool (looseOf(Th, `kore'ElemVar`(A, S)) ==K noWhy) =/=Bool (looseOf(Th, `kore'ElemVar`(B, S)) ==K noWhy)
+  syntax Map ::= fixLoose(Map, KItem, KItem) [function, total, symbol(fixLoose)]   // Th, the variable fixed, the one fixing it
+  rule fixLoose(Th, V:KItem, W:KItem) => removeAll(Th, SetItem(loose(V))) requires looseOf(Th, W) ==K noWhy
+  rule fixLoose(Th, _, _) => Th [owise]
   rule bindIns(Cx, Sg, Stk, Th, ListItem(C) Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
   syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
@@ -17367,7 +17407,7 @@ module KORE-NATIVE
   rule unboundOf(Th, ListItem(_) L) => unboundOf(Th, L) [owise]
   rule jdg(_, _, _, _, \top { _:KoreSort } ( )) => jHolds
   rule jdg(_, _, _, _, \bottom { _:KoreSort } ( )) => jFails
-  rule jdg(Cx, Sg, Stk, Th, \and { S:KoreSort } ( Ps:KorePatterns )) => jdOf(conj(Cx, Sg, Stk, Th, conjOf(\and { S } ( Ps ))))
+  rule jdg(Cx, Sg, Stk, Th, \and { S:KoreSort } ( Ps:KorePatterns )) => jdOf(conj(Cx, Sg, Stk, wShut(Th, \and { S } ( Ps )), conjOf(\and { S } ( Ps ))))   // EQWIT2: wShut, section 4
   rule jdg(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => jdgOr(Cx, Sg, Stk, Th, Ps)
   rule jdg(Cx, Sg, Stk, Th, \not { _:KoreSort } ( P:KorePattern )) => jNotAt(Th, P, jdg(Cx, Sg, Stk, Th, P))
   rule jdg(Cx, Sg, Stk, Th, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern ))
@@ -17387,8 +17427,8 @@ module KORE-NATIVE
   // of the valuation (an outer binding of the name is shadowed) and marked bound by the \exists
   // (exBind), so that where no \in conjunct binds it the evaluation names a witness it lacks, not
   // an unbound variable ([exists-witness], below; KDRENAME3, k-rust-a8's ruling of 2026-11-30).
-  rule jdg(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
-    => jdOf(exScope(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(X, S)), ListItem(`kore'ElemVar`(X, S)), .List, conjOf(B)))
+  rule jdg(Cx, Sg, Stk, Th, \exists { Sx:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
+    => jdOf(exScope(Cx, Sg, Stk, exBind(wShut(Th, \exists { Sx } ( `kore'ElemVar`(X, S) , B )), `kore'ElemVar`(X, S)), ListItem(`kore'ElemVar`(X, S)), .List, conjOf(B)))   // EQWIT2: wShut, section 4
   // EQWIT (REV4-04, REV4-07, ZOOM-04): one scope for nested binders. A conjunct \exists Z. Q of the
   // body is merged into the body's conjunction: P and \exists Z. Q denotes the union over z of P's
   // set met with Q's at Z = z where Z is not free in P (a meet distributes over a union, and P's
@@ -17408,7 +17448,17 @@ module KORE-NATIVE
   rule [eqwit-exists-merge]: exScope(Cx, Sg, Stk, Th, Bs, Ks, ListItem(\exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, S:KoreSort) , Q:KorePattern )) Cs)
     => exScope(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(Z, S)), Bs ListItem(`kore'ElemVar`(Z, S)), Ks, conjOf(Q) Cs)
     requires notBool exWit(`kore'ElemVar`(Z, S)) in_keys(Th) andBool notBool `kore'ElemVar`(Z, S) in freeVarsAll(Ks Cs, .Set)
+     andBool notBool exBindsIn(Ks Cs, `kore'ElemVar`(Z, S))
   rule exScope(Cx, Sg, Stk, Th, Bs, Ks, ListItem(C) Cs) => exScope(Cx, Sg, Stk, Th, Bs, Ks ListItem(C), Cs) [owise]
+  // EQWIT2 (astra EQWIT-04): two sibling conjuncts \exists Z. Q1 and \exists Z. Q2 of one binder are
+  // two variables, and at most one could take Z's mark; which one was the list's order, and only one
+  // order could value a variable of the scope. So neither is merged: each is judged as its own scope,
+  // whatever their order.
+  syntax Bool ::= exBindsIn(List, KorePattern) [function, total, symbol(exBindsIn)]
+  rule exBindsIn(.List, _) => false
+  rule exBindsIn(ListItem(\exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, S:KoreSort) , _:KorePattern )) _, V:KorePattern) => true
+    requires `kore'ElemVar`(Z, S) ==K V
+  rule exBindsIn(ListItem(_) L, V:KorePattern) => exBindsIn(L, V) [owise]
   // A bound variable where a premise is due is a term there, as an application is: KK-EQ-S1; an
   // \exists-bound one is bound too, witnessed or not (exWit). Any other form jdg does not read
   // (\iff, \forall, \next, \rewrites, \floor of no predicate, a set variable, a variable nothing

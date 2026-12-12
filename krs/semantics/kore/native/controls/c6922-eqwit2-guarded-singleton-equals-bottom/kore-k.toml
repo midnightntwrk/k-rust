@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6922-eqwit2-guarded-singleton-equals-bottom.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c6314-survkill-t11-negated-free-variable with e1's premise replaced by (X0 and \exists H. (H in Y and X0 in H)) = bottom, Y free of sort T: f(X0) = v at number 40, f(X0) = w at 50, go => k(f(c(a))).
+#   {k(v)}. At X0 = c(a) take Y = c(b), apart from c(a) by the written facts: no H equals both, so the guard is empty and the premise holds at that valuation (kk:t745-propositional-connectives-quantifiers (2), kk:t746-definedness-equality-membership (1), kk:t750-element-variable (2)-(4)). e1 applies (kk:t11-eq-applies) and excludes e2 (kk:t12-eq-priority-owise); k(v) is final (kk:t06-final-configuration).
+#   What kore.k reaches. The guard's \exists is judged as a predicate beside a term (evAnd), a verdict only, so the free Y, unvalued there, is shut (EQWIT2, kore.k wShut) and its reading names the unbound variable, KK-WAVE0-S2-UNBOUND-VAR, sound, as on main 5ac74ce822. EQWIT bound Y = c(a) inside the guard and the comparison with bottom then failed at every valuation: {k(w)}, a wrong value (measured, astra EQWIT-03).
+
+[inputs]
+DEF = { "$file" = "c6922-eqwit2-guarded-singleton-equals-bottom.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6922-EQWIT2-GUARDED-SINGLETON-EQUALS-BOTTOM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

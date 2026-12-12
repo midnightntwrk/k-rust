@@ -3289,3 +3289,42 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-E
 cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
 reason = "Lane EQWIT (zoom-out ZOOM-03): \\exists Y. (D(a) and D(c)) needs one y equal to both a and c, apart, so it fails and the end is {} (end.toml's argument). kore.k judges each \\or with Y's mark closed and answers the ticket; before EQWIT each \\or bound its own Y and the run answered {c()}, a wrong value."
+
+# EQWIT2 (astra EQWIT-01, -02, -03; 2026-12-12): a free element variable of an equation's premise
+# that a subpattern judged for its verdict alone (under \or, inside an \exists, a predicate guarding
+# a term) would bind. kore.k bound it there and dropped the value, answering wrong values ({e(1)}
+# at c6919, c6920 and c6921, {k(w)} at c6922). It now shuts such a variable at the subpattern
+# (kore.k section 4, wShut), so its reading names the unbound variable: the ticket, sound, waived
+# here at each value end its end.toml argues.
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6919-eqwit2-free-variable-two-disjunctions/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "Lane EQWIT2 (astra EQWIT-01): the two disjunctions need X = Y = Z at once, false at X = c(0), Z = c(5), so the end is {e(0)} (end.toml's argument). Each disjunct's conjunction is judged for its verdict alone, so U and Y are shut there and Y names the unbound variable. EQWIT bound Y apart in each disjunction and answered {e(1)}, a wrong value; main 5ac74ce822 answered this ticket (measured, kink-flow run --baselines-only)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6920-eqwit2-free-variable-two-disjunctions-twin/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "Lane EQWIT2 (astra EQWIT-01): c6919 with the first inner conjunction swapped; the end is {e(0)} (end.toml's argument). kore.k answers c6919's ticket. Main 5ac74ce822 and EQWIT answered {e(1)}, a wrong value (measured, kink-flow run --baselines-only)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6921-eqwit2-free-variable-across-merged-scope/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "Lane EQWIT2 (astra EQWIT-02): the \\or forces Z = Y, so the guarded Z is not empty and the comparison with bottom fails: the end is {e(0)} (end.toml's argument). H's scope and the \\or's conjunction are judged for their verdicts alone, so Y is shut there and names the unbound variable. EQWIT answered {e(1)}, a wrong value; main 5ac74ce822 answered {e(0)} by binding Y apart in each subpattern, the reasoning that answers c6922 wrong (measured, kink-flow run --baselines-only): a value lost, never a wrong one."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6922-eqwit2-guarded-singleton-equals-bottom/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-UNBOUND-VAR\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-UNBOUND-VAR"
+reason = "Lane EQWIT2 (astra EQWIT-03): at Y = c(b) the guard is empty and the premise holds, so the end is {k(v)} (end.toml's argument). The guard's \\exists is judged for its verdict alone, so Y is shut there and names the unbound variable, as on main 5ac74ce822. EQWIT bound Y = c(a) inside the guard and answered {k(w)}, a wrong value (measured, kink-flow run --baselines-only)."

@@ -1,0 +1,13 @@
+[]
+module C6923-EQWIT2-SIBLING-BINDERS-WITNESS-FIRST
+  sort SortS{} []
+  // no symbol carries an attribute but f's function{}()
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // a and c one value each
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblc{}())) []
+  // f(X) = c() under some Y with (some U = X equal to Y) and (some U = X); the sibling that values Y first (astra EQWIT-04)
+  axiom{R} \implies{R} (\exists{R} (Y:SortS{}, \and{R} (\exists{R} (U:SortS{}, \and{R} (\equals{SortS{}, R} (U:SortS{}, X:SortS{}), \equals{SortS{}, R} (Y:SortS{}, U:SortS{}))), \exists{R} (U:SortS{}, \equals{SortS{}, R} (U:SortS{}, X:SortS{})))), \equals{SortS{}, R} (Lblf{}(X:SortS{}), \and{SortS{}} (Lblc{}(), \top{SortS{}}()))) []
+endmodule []

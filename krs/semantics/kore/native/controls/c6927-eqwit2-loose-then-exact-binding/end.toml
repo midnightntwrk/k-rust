@@ -1,0 +1,12 @@
+# The end the native kore.k must give the control c6927-eqwit2-loose-then-exact-binding (README.md,
+# "Controls"; EQWIT2, astra EQWIT-06). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6927-EQWIT2-LOOSE-THEN-EXACT-BINDING"
+argument = '''
+The text: c5590-eqtwice-args-twice-below-not-one-way (c with no one-way fact, written one-value and apartness facts, N hooked INT.Int) with g from S and N to N and g(A, B) = 0 [owise], go => e(g(c(0), 0)), and e1: g(X0, W) = 1 under \exists Y. (A1 and E and \not E), A1 = \exists U. (X0 in c(Y) and U = W), E = (Y = W), Y and U of sort N.
+{e(0)}. E meets its complement, so no Y satisfies the body whatever c's injectivity (kk:t745-propositional-connectives-quantifiers (2), kk:t746-definedness-equality-membership (1)): e1 never applies (kk:t11-eq-applies) and the owise equation gives 0 (kk:t12-eq-priority-owise). e(0) is final (kk:t06-final-configuration).
+What kore.k reaches. A1 is merged; X0 in c(Y) binds Y = 0 loosely (c has no one-way fact), U = W binds U, and the next pass reads Y = W, both valued at one term, W one way: the conjunct fixes Y, and its loose mark is taken off (EQWIT2, rule eqwit2-exact-fixes-loose). \not E then fails definitively and the owise equation gives {e(0)}. EQWIT kept Y loose and answered KK-WAVE0-L3-UNSTATED (measured, astra EQWIT-06).
+'''
+
+[[end]]
+finals = ['''Lble{}(\dv{SortN{}}("0"))''']
