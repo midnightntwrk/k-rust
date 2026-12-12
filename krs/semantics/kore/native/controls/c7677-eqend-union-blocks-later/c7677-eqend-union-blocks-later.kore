@@ -1,0 +1,8 @@
+[]
+module MAIN
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-sort B{} [hook{}("BOOL.Bool")]
+  symbol f{}(B{}) : I{} [function{}()]
+  axiom{R} \implies{R}(\top{R}(), \equals{I{},R}(f{}(\and{B{}}(\top{B{}}(), \top{B{}}())), \dv{I{}}("9"))) [priority{}("40")]
+  axiom{R} \implies{R}(\top{R}(), \equals{I{},R}(f{}(\dv{B{}}("true")), \dv{I{}}("8"))) []
+endmodule []

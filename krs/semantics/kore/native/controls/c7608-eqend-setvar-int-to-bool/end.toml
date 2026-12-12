@@ -1,0 +1,20 @@
+module = "MAIN"
+argument = '''
+The Boolean carrier is the result sort, while @A ranges over sets of integers (kk:t405-hook-attribute (3)).
+Under kk:t400-ctor-functional's one-value, left and right are total maps.
+Under kk:t411-rewrite-free-set-variable's model-condition every left(i) steps to right(i) by the singleton instance.
+If left takes both values then neither is final.
+Otherwise it is constant, so all right(i) are reached from left(z), and closure permits no other successor.
+The finals in either case are the image of right minus the image of left (Q70).
+Take z zero, left constantly false, right constantly true and the sole step false to true for a model.
+Under outside-step that required edge has no rule to admit it.
+Under at-least-one, take right(i) to be both Booleans and left constantly false.
+The loop alone and the loop with a step to true both meet the axiom and closure, with different finals and identical symbol interpretations.
+'''
+
+[[end]]
+open = ["kk:t411-rewrite-free-set-variable", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\exists{B{}}(X:I{}, \and{B{}}(right{}(X:I{}), \not{B{}}(\exists{B{}}(Y:I{}, left{}(Y:I{})))))']
+defaults = { rewrite-free-set-variable = "model-condition", constructor-term-value-count = "one-value" }

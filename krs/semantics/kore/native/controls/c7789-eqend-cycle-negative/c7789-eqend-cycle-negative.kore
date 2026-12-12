@@ -1,0 +1,12 @@
+[]
+module MAIN
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-symbol d{}(I{}, I{}) : I{} [function{}(), hook{}("INT.tdiv")]
+  symbol s{}(I{}) : I{} []
+  symbol g{}(I{}) : I{} [function{}()]
+  axiom{R} \exists{R}(V:I{}, \equals{I{},R}(V:I{}, s{}(U:I{}))) []
+  axiom{R} \implies{R}(\not{R}(\equals{I{},R}(g{}(s{}(X:I{})), \dv{I{}}("09"))),
+    \equals{I{},R}(d{}(X:I{}, \dv{I{}}("1")), X:I{})) [priority{}("40")]
+  axiom{R} \implies{R}(\top{R}(), \equals{I{},R}(d{}(N:I{}, \dv{I{}}("1")), g{}(N:I{}))) []
+  axiom{R} \implies{R}(\top{R}(), \equals{I{},R}(g{}(N:I{}), \bottom{I{}}())) []
+endmodule []

@@ -1,0 +1,12 @@
+module = "MAIN"
+argument = '''
+The rank 40 equation has a singleton argument a by its written one-value sentence.
+Thus the written argument of the rank 50 equation meets a and A_50 holds (kk:t12-eq-priority-owise).
+The unconditional written premise of the withdrawn equation still contributes to A_60.
+It holds with b in the whole carrier, so rank 60 cannot give 8.
+The bare equality states f(b) = 7 and has no rank. No rule applies.
+Take S = {a,b}, I the integers and f(a) = 6, f(b) = 7 for a model.
+'''
+
+[[end]]
+finals = ['\dv{I{}}("7")']

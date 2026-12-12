@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+The unstated number belongs to the loop here (kk:t409-priority-not-numeral).
+At zero it ties the other rule, so the singleton a must step to itself, violating the ban on two successive steps at S.
+Every model therefore has a positive number and the rule of number zero alone steps a to b (kk:t02-step-successors).
+The stated separation makes b final. A model has two elements a and b, the sole edge a to b, a singleton T without edges and loop number one.
+Under unread-is-50 the same list holds. The malformed attribute has no signed integer reading.
+'''
+
+[[end]]
+finals = ["b{}()"]

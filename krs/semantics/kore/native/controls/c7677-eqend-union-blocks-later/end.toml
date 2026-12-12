@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+The argument at 40 is the Boolean carrier (kk:t745-propositional-connectives-quantifiers).
+Its equation fixes the union of f's values to {9}.
+At 50 the written premise at 40 holds and true belongs to that carrier, so A_50 holds (kk:t12-eq-priority-owise).
+The second equation states nothing. Taking f(false) = {9} and f(true) either empty or {9} gives two models.
+There are no rules, so the residual f(true) denotes exactly the finals in both models and in every model (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['f{}(\dv{B{}}("true"))']

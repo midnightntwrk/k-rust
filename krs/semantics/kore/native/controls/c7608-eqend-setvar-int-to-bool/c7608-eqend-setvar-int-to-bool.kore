@@ -1,0 +1,10 @@
+[]
+module MAIN
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-sort B{} [hook{}("BOOL.Bool")]
+  symbol z{}() : I{} []
+  symbol left{}(I{}) : B{} []
+  symbol right{}(I{}) : B{} []
+  axiom{R} \exists{R}(V:I{}, \equals{I{},R}(z{}(), V:I{})) []
+  axiom{} \rewrites{B{}}(\and{B{}}(\top{B{}}(), left{}(@A:I{})), right{}(@A:I{})) []
+endmodule []

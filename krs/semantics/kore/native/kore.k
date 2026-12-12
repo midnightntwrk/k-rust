@@ -3444,8 +3444,34 @@ module KORE-NATIVE
   syntax Answer ::= setVarEnd(Map, Map, Map, List, List, List, KorePattern) [function, total, symbol(setVarEnd)]   // sorts, symbols, attributes, stated, rewrite axioms, rules at S, start
   rule [t411-rhs-undetermined]: setVarEnd(So, Sy, At, St, Hs, Rs, P) => undetermined(heldEntry())
     requires svPair(So, Sy, At, St, Hs, Rs, P)
-  rule setVarEnd(So, Sy, At, St, Hs, Rs, P) => unsupported(setVarTicket(Rs))
+  rule setVarEnd(So, Sy, At, St, Hs, Rs, P) => svImage(Sy, At, Rs, P)
     requires notBool svPair(So, Sy, At, St, Hs, Rs, P)
+  // t411 model-condition on a two-element result sort (t405, Q70).
+  // At this sort the sole rule is F(@X) => G(@X), with the same variable on both sides.
+  // t400 gives one value to C and to each application of F and G, so F(C) starts in the image of F.
+  // If F is onto, every element steps by a singleton instance. Otherwise F is constant,
+  // so those same instances reach every G(x) from F(C). Closure allows only G's values,
+  // and precisely those outside F's image are final. The input sort need not be Boolean.
+  syntax Answer ::= svImage(Map, Map, List, KorePattern) [function, total, symbol(svImage)]
+                  | svRange(Map, KItem, KoreSymbolId, KoreSymbolId, KoreSort, Answer) [function, total, symbol(svRange)]
+  syntax KorePattern ::= svAt(KoreSymbolId, KoreId, KoreSort) [function, total, symbol(svAt)]
+  rule svImage(Sy, At,
+         ListItem(nrule(_, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'SetVar`(X:KoreSetVarId, D:KoreSort), .KorePatterns)),
+                           `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'SetVar`(Y:KoreSetVarId, T:KoreSort), .KorePatterns)))),
+         `kore'App`(H:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns)))
+    => svRange(At, Sy:Map [ F ] orDefault F, F, G, D, unsupported(ticketSetVarRhs()))
+    requires F ==K H andBool X ==K Y andBool D ==K T
+      andBool oneValueStated(false, Sy, At, F) andBool oneValueStated(false, Sy, At, G)
+      andBool oneValueStated(false, Sy, At, C)
+  rule svImage(_, _, Rs, _) => unsupported(setVarTicket(Rs)) [owise]
+  rule svRange(At, sym(.KoreSortVars, `kore'Sorts`(T:KoreSort, .KoreSorts), S:KoreSort, false), F:KoreSymbolId, G:KoreSymbolId, D:KoreSort, _)
+    => done(SetItem(\exists { S } ( `kore'ElemVar`(#token("VarAlpha0", "KoreId"), D) ,
+         \and { S } ( `kore'Patterns`(svAt(G, #token("VarAlpha0", "KoreId"), D),
+           `kore'Patterns`(\not { S } ( \exists { S } ( `kore'ElemVar`(#token("VarAlpha1", "KoreId"), D) ,
+             svAt(F, #token("VarAlpha1", "KoreId"), D) ) ), .KorePatterns)) ) )))
+    requires T ==K D andBool domainSort(At, S, "BOOL.Bool")
+  rule svRange(_, _, _, _, _, A) => A [owise]
+  rule svAt(F:KoreSymbolId, X:KoreId, D:KoreSort) => `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X, D), .KorePatterns))
   syntax Bool ::= svPair(Map, Map, Map, List, List, List, KorePattern) [function, total, symbol(svPair)]
                 | svSym(Map, Map, Map, KoreSymbolId, KoreSorts, KoreSort) [function, total, symbol(svSym)]   // sorts, symbols, attributes, the name, its arguments, its result
                 | svSortFree(Map, KoreSort)                [function, total, symbol(svSortFree)]
@@ -9959,7 +9985,40 @@ module KORE-NATIVE
   // t409 at a rule site (prepareAt, ruleOrders): the whole run once per class of the t409 rule's
   // number, each from the start, in order; the classes' ends, each in the canonical form as a
   // fork's are (endsInOrder), combined by orderEnds.
-  rule <k> prepared(orders(ListItem(Pr:Prep) Os), Cx, P:KorePattern) => prepared(Pr, Cx, P) ~> ordersRun(Os, Cx, P, .List) ... </k>
+  rule <k> prepared(orders(Os), Cx, P:KorePattern) => runOrders(ordersKept(Os, possibleOrders(Os, Sy, At, St)), Cx, P) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs> <stated> St </stated>
+  syntax KItem ::= runOrders(List, Ctx, KorePattern) [symbol(runOrders)]
+  rule <k> runOrders(ListItem(Pr:Prep) Os, Cx, P:KorePattern) => prepared(Pr, Cx, P) ~> ordersRun(Os, Cx, P, .List) ... </k>
+  // t409's order is fixed in each model. At a globally least number the guard is empty,
+  // so a rule c => c on a t400 singleton forces a loop, even in a tie (t02).
+  // The stated exclusion of two consecutive steps at that very sort forbids this loop.
+  // Such a class contributes no model to the comparison. If none survive, keep the
+  // original runs and their guard below. This test draws no conclusion about existence.
+  syntax List ::= possibleOrders(List, Map, Map, List) [function, total, symbol(possibleOrders)]
+                | ordersKept(List, List) [function, total, symbol(ordersKept)]
+  syntax Bool ::= forcedLoop(List, List, Map, Map, List) [function, total, symbol(forcedLoop)]
+                | leastRule(Int, List) [function, total, symbol(leastRule)]
+                | forbidsLoop(KItem, List) [function, total, symbol(forbidsLoop)]
+  rule possibleOrders(.List, _, _, _) => .List
+  rule possibleOrders(ListItem(ready(Rs)) Os, Sy, At, St)
+    => #if forcedLoop(Rs, Rs, Sy, At, St) #then .List #else ListItem(ready(Rs)) #fi possibleOrders(Os, Sy, At, St)
+  rule possibleOrders(ListItem(O) Os, Sy, At, St) => ListItem(O) possibleOrders(Os, Sy, At, St) [owise]
+  rule ordersKept(Os, .List) => Os
+  rule ordersKept(_, Ks) => Ks requires Ks =/=K .List
+  rule forcedLoop(.List, _, _, _, _) => false
+  rule forcedLoop(ListItem(rl(N, `kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), R:KorePattern)) Rs, All, Sy, At, St)
+    => ((R ==K `kore'App`(C, .KoreSorts, .KorePatterns)) andThenBool leastRule(N, All)
+         andThenBool oneValueStated(false, Sy, At, C) andThenBool forbidsLoop(Sy:Map [ C ] orDefault C, St))
+       orBool forcedLoop(Rs, All, Sy, At, St)
+  rule forcedLoop(ListItem(_) Rs, All, Sy, At, St) => forcedLoop(Rs, All, Sy, At, St) [owise]
+  rule leastRule(_, .List) => true
+  rule leastRule(N, ListItem(rl(M, _, _)) Rs) => notBool numLess(M, N) andBool leastRule(N, Rs)
+  rule leastRule(_, _) => false [owise]
+  rule forbidsLoop(sym(.KoreSortVars, .KoreSorts, S:KoreSort, false),
+                   ListItem(stated(_, \not { T:KoreSort } ( \next { _:KoreSort } ( \next { _:KoreSort } ( \top { _:KoreSort } ( ) ) ) ), _)) St)
+    => S ==K T orBool forbidsLoop(sym(.KoreSortVars, .KoreSorts, S, false), St)
+  rule forbidsLoop(D, ListItem(_) St) => forbidsLoop(D, St) [owise]
+  rule forbidsLoop(_, .List) => false
   rule <k> ended(E:RunEnd) ~> ordersRun(ListItem(Pr:Prep) Os, Cx, P:KorePattern, Es) => prepared(Pr, Cx, P) ~> ordersRun(Os, Cx, P, Es ListItem(E)) ... </k>
   rule <k> ended(F:RunEnd) ~> ordersRun(.List, Cx, _, Fs) => ended(orderShown(stepsByRules(St, AR), orderEnds(cxFa(Cx), endsInOrder(Sy, At, Fs ListItem(F))))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <stated> St </stated> <rules> AR </rules>
@@ -18326,7 +18385,19 @@ module KORE-NATIVE
                  | equalities(Ctx, Map, List, KorePatterns, List, EvRes, Bool) [function, total, symbol(equalities)]   // .., whether R is the equations'
                  | against(Ctx, EvRes, EvRes, Bool)                       [function, total, symbol(against)]
                  | agreed(Jd, EvRes, Bool)                                [function, total, symbol(agreed)]
-  rule withEqualities(Cx, Sg, Stk, Vs:KorePatterns, Qs, R) => equalities(Cx, Sg, Stk, Vs, Qs, R, R =/=K evNoMember)
+  // A_p can ask for g at a larger argument while checking an equality held at g.
+  // If g's own restricted equations already gave its entire value set at this application,
+  // that set holds in every model, including every model of the equality being checked.
+  // Use it in the nested premise without re-entering that equality. The enclosing judgement
+  // still checks the equality. An uncovered application has no such proof, even if the
+  // enclosing call was covered. Keep rankMark's cycle stop there.
+  rule withEqualities(Cx, Sg, Stk, Vs:KorePatterns, Qs, R)
+    => equalities(Cx, Sg, Stk, Vs, #if isValue(R) #then offStack(Qs, Stk) #else Qs #fi, R, R =/=K evNoMember)
+  syntax List ::= offStack(List, List) [function, total, symbol(offStack)]
+  rule offStack(.List, _) => .List
+  rule offStack(ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, Stk)
+    => #if rankMark(I) in Stk #then .List #else ListItem(eqn(I, F, Ts, P, Q, As)) #fi offStack(L, Stk)
+  rule offStack(ListItem(E) L, Stk) => ListItem(E) offStack(L, Stk) [owise]
   rule equalities(_, _, _, _, .List, R, _) => R
   rule equalities(Cx, Sg, Stk, Vs:KorePatterns, ListItem(E:EqAx) Es, R, B)
     => equalities(Cx, Sg, Stk, Vs, Es, against(Cx, R, oneOf(Cx, eqValue(Cx, Sg, Stk, E, rankedJd(Cx, Sg, Stk, E, Vs))), B), B)
@@ -18372,7 +18443,47 @@ module KORE-NATIVE
   rule walk(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, Lo) => walkAt(Cx, Sg, Stk, F, Vs, Es, nextAbove(Es, Sg, Lo, noLeast))
   rule walkAt(_, _, _, _, _, _, noLeast) => evNoMember
   rule walkAt(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, least(N))
-    => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
+    => readLevel(Cx, Sg, Stk, F, Vs, Es, N, eqsNumbered(Es, Sg, N))
+  // The unconditional unary equation f(\top) = Q fixes a union. Only an empty
+  // union forces each member empty. Keep the other equations of this rank as
+  // independent evidence for f(V), including a tie that states f(V) empty.
+  // With no such evidence, evNoMember lets bare equalities or the residual f(V)
+  // stand. Never descend to a larger number. The written premise and \in(T, \top)
+  // block every later point equation at a nonempty T, even when this equation
+  // itself is withdrawn (t12 reads written sibling premises in A_p).
+  syntax EvRes ::= readLevel(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Int, List) [function, total, symbol(readLevel)]
+                 | pointDone(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Int, Lv) [function, total, symbol(pointDone)]
+  syntax List ::= pointEqs(List, Bool) [function, total, symbol(pointEqs)]
+  syntax Bool ::= unionEq(EqAx) [function, total, symbol(unionEq)]
+                | coversTop(List, Map, Int, Map, Map) [function, total, symbol(coversTop)]
+  rule readLevel(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, L)
+    => #if topLevel(L)
+       #then pointDone(Cx, Sg, Stk, F, Vs, Es, N,
+               judgeLevel(Cx, Sg, Stk, Vs, pointEqs(L, coversTop(Es, Sg, N, cxSy(Cx), cxAt(Cx))), lv(.List, jHolds)))
+       #else levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, L, lv(.List, jHolds))) #fi
+  rule unionEq(eqn(_, _, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns), \top { _:KoreSort } ( ), _, _)) => true
+  rule unionEq(_) => false [owise]
+  // At the written argument \top, any unconditional smaller sibling f(c) with
+  // a t400 singleton c witnesses A_N. Then even f(\top) = bottom states nothing.
+  rule coversTop(ListItem(eqn(I, F:KoreSymbolId, `kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns),
+                  \top { R:KoreSort } ( ), Q:KorePattern, As)) L, Sg, N, Sy, At)
+    => (numLess(eqNumber(eqn(I, F, `kore'Patterns`(`kore'App`(C, .KoreSorts, .KorePatterns), .KorePatterns),
+                  \top { R } ( ), Q, As), Sg), N) andBool oneValueStated(false, Sy, At, C))
+         orBool coversTop(L, Sg, N, Sy, At)
+  rule coversTop(ListItem(_) L, Sg, N, Sy, At) => coversTop(L, Sg, N, Sy, At) [owise]
+  rule coversTop(.List, _, _, _, _) => false
+  rule pointEqs(.List, _) => .List
+  rule pointEqs(ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, B)
+    => #if unionEq(eqn(I, F, Ts, P, Q, As)) andBool (B orBool notBool rhsNothing(Q))
+       #then .List #else ListItem(eqn(I, F, Ts, P, Q, As)) #fi pointEqs(L, B)
+  rule pointEqs(ListItem(E) L, B) => ListItem(E) pointEqs(L, B) [owise]
+  // Only the unconditional union blocks the rest of the walk here. A nested
+  // \top or a conditional member that failed leaves the next rank to be tried.
+  rule pointDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(.List, jHolds))
+    => #if pointEqs(eqsNumbered(Es, Sg, N), true) =/=K eqsNumbered(Es, Sg, N)
+       #then evNoMember #else walk(Cx, Sg, Stk, F, Vs, Es, least(N)) #fi
+  rule pointDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, J)
+    => levelDone(Cx, Sg, Stk, F, Vs, Es, N, J) [owise]
   rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
   rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds))
     => topBelowBy(topLevel(eqsNumbered(Es, Sg, N)) andBool someBelow(Es, Sg, N),

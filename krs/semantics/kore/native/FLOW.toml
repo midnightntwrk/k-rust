@@ -1755,58 +1755,6 @@ reason = "precision; K212 (N3ZERO2): c2422's default end is the finals [c(f(2), 
 # EQWIT and READORD at c7325, which no model gives (OBLIGATIONS.md T3). EQWIT's closed marks (wShut)
 # keep the enclosing \exists's variable unbound inside each \ceil, and its reading is
 # [exists-witness]'s ticket.
-# ENDKIND (R3-REF-01). The guard withholds refused at c7605.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7605-endkind-ref-t409-next-sentence/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-ENDS-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t409-priority-not-numeral"
-ticket = "KK-EQ-ENDS-UNDECIDED"
-reason = "Lane ENDKIND (R3-REF-01): the end is [b] (end.toml's argument); t409's refusal is withheld where a \\not\\next\\next sentence leaves the interpretations' ends equal (orderShown), and kore.k answers the undecided-ends ticket. It closes when kore.k compares the interpretations' ends."
-
-# ENDKIND2 (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c7670, c7671 and c7674 (c7672,
-# c7675 and c7676 are ticket-value documents, RULED.toml, which accept the ticket). ENDKIND2's guards stop where an
-# equation is read beyond what it states: an argument \top read at one element (rules [endkind2-eq-top-union] and
-# [endkind2-eq-top-below]) and an argument variable the right side drops,
-# bound to a value whose existence no sentence states (rule [endkind2-dropped-var-existence]). Before ENDKIND2 the
-# first three answered nomodel and the last three a wrong value (VERIFIED-6 NOMODEL-01..03 and their value twins).
-# c7670, c7671 and c7674 are unjudged (BOUNDARY.toml); c7672, c7673, c7675 and c7676 are outside. Measured with
-# kink-flow run --baselines-only.
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7670-endkind2-eq-top-owise-union/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
-cites = "kk:t124-rule-lhs-top"
-ticket = "KK-WAVE0-S2-CONNECTIVE"
-reason = "Lane ENDKIND2 (NOMODEL-01): the end is [] (end.toml's argument); f(\\top) = b states the union of f's values, not f(a) = b, and kore.k answers the connective's ticket. It closes when kore.k reads an equation over \\top as a union."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7671-endkind2-eq-top-priority-restricted/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
-cites = "kk:t12-eq-priority-owise"
-ticket = "KK-WAVE0-S2-CONNECTIVE"
-reason = "Lane ENDKIND2 (NOMODEL-02): the end is [b] (end.toml's argument); A_50 is read at the written argument \\top, where it holds, so the rank-50 axiom states nothing; kore.k answers the connective's ticket. It closes when kore.k reads A_p at a \\top argument."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7674-endkind2-eq-top-union-value/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-CONNECTIVE\\\"\",\"String\"))" } }] }
-cites = "kk:t124-rule-lhs-top"
-ticket = "KK-WAVE0-S2-CONNECTIVE"
-reason = "Lane ENDKIND2 (NOMODEL-01's value twin): the end is [f(a)] (end.toml's argument); kore.k answers the connective's ticket where it answered {b}. It closes when kore.k reads an equation over \\top as a union."
-
-# ENDKIND3 (a8, 2026-12-12; Q70 answered): c7600, parked by ENDKIND, unparked with its final spelled
-# \exists X. \and(b(X), \not(\exists Y. a(Y))). It is inside the boundary and owed that end (N3 debt, the c6316
-# form); kore.k answers the free set variable's ticket. Measured with kink-flow run --baselines-only.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7600-endkind-und-setvar-hooked-sort/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
-cites = "kk:t411-rewrite-free-set-variable"
-ticket = "KK-SETVAR-RHS"
-reason = "Lane ENDKIND3 (Astra UND-01, ENDKIND's c7600): the end is b(\\top) less a(\\top) under the decided model-condition (end.toml's argument); the hook attribute fixes S to the two Booleans, so svPair's witness with new elements of S is not a model and the free set variable keeps its ticket. It closes when kore.k reads a t411 rule over a hooked carrier."
 
 # HOOKS4 (lane of a8, 2026-12-12; Astra R4-ARITH-01, R4SB-1..5, T2HALT's open host halts): expectation waivers at the
 # tickets kore.k answers where the argued end is the start as written or {}; each is N3 debt on an owed program.
@@ -1939,17 +1887,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-F
 cites = "kk:t827-rat2float-nonpositive-denominator"
 ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
 reason = "HOSTSIZE2 (T2HALT-02). The quotient is exactly one, but each raw operand exceeds the host rounding budget. Close when the evaluator can return binary32 one without asking the host to round the unreduced pair."
-# EQPRIO3 (lane of a8, review veqprio2 VEQPRIO2-02, T2): an expectation waiver at the ticket kore.k answers at
-# c7791, whose end is [9] (end.toml's argument). Main did not end: the priority restriction of the equality held
-# at g evaluated a sibling premise applying g at a strictly larger argument, at every depth.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7791-eqprio3-restriction-recurs-larger-arg/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\"))" } }] }
-cites = "kk:t12-eq-priority-owise"
-ticket = "KK-EQ-CYCLE"
-reason = "Lane EQPRIO3 (VEQPRIO2-02): the end is [9] (end.toml's argument). A_50 is judged by evaluating the priority-40 premise g(s(X)) = 9, whose evaluation meets the restriction of the same axiom again (rankMark on the stack), so kore.k answers the cycle's ticket instead of recursing without end (measured, kink-flow run --baselines-only, EQPRIO3). It closes when kore.k reads g's own equation beside the restriction without re-entering it."
-
 # COLLWRITE3 landing (a8, 2026-12-12): c7506 was measured by COLLWRITE3 on main 0446356cd7, where it gave its
 # argued end [start]. On main c83f28e38a, which has HOOKS5, it answers the RANGE-ARG ticket: HOOKS5 requires
 # that each injected collection element is shown to have a value before it is consumed (inj{SortT, SortKItem} of
