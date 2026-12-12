@@ -130,22 +130,24 @@ pub fn write_runnable_artifact(
     // manifest that does not name its encoding, so the two must name one module.
     debug_assert_eq!(main_module, frontend_definition.main_module);
     unpublish_runnable_artifact(directory)?;
-    // Both payloads hold only what the runtime reads; removing the other generated sentences
-    // avoids serializing the large compiled rule set a second time.
-    let mut runtime_frontend = frontend_definition.clone();
-    retain_runtime_frontend_sentences(&mut runtime_frontend);
-    let mut runtime_execution = execution_definition.clone();
-    retain_pattern_sentences(&mut runtime_execution);
-    let frontend = definition_json::to_provenance_string(&runtime_frontend, source_table)?;
-    let execution = definition_json::to_provenance_string(&runtime_execution, source_table)?;
-    let payloads = [
-        (FRONTEND_PAYLOAD, frontend.as_bytes()),
-        (EXECUTION_PAYLOAD, execution.as_bytes()),
-        (KORE_PAYLOAD, definition_kore.as_bytes()),
-    ];
-    for (name, bytes) in payloads {
+    let publish = |name: &str, bytes: &[u8]| -> io::Result<PayloadIdentity> {
         write_atomic(&directory.join(name), bytes)?;
-    }
+        Ok(payload_identity(name, bytes))
+    };
+    // Release each reduced definition and its JSON before constructing the next.
+    let frontend = {
+        let mut runtime = frontend_definition.clone();
+        retain_runtime_frontend_sentences(&mut runtime);
+        let json = definition_json::to_provenance_string(&runtime, source_table)?;
+        publish(FRONTEND_PAYLOAD, json.as_bytes())?
+    };
+    let execution = {
+        let mut runtime = execution_definition.clone();
+        retain_pattern_sentences(&mut runtime);
+        let json = definition_json::to_provenance_string(&runtime, source_table)?;
+        publish(EXECUTION_PAYLOAD, json.as_bytes())?
+    };
+    let definition_kore = publish(KORE_PAYLOAD, definition_kore.as_bytes())?;
     let manifest = RuntimeManifest {
         format: RUNTIME_FORMAT.into(),
         version: RUNTIME_VERSION,
@@ -154,9 +156,9 @@ pub fn write_runnable_artifact(
         // loads `definition.kore` at the manifest's module finds it.
         main_module: kore_module_name(main_module),
         syntax_module: syntax_module.into(),
-        frontend: payload_identity(FRONTEND_PAYLOAD, frontend.as_bytes()),
-        execution: payload_identity(EXECUTION_PAYLOAD, execution.as_bytes()),
-        definition_kore: payload_identity(KORE_PAYLOAD, definition_kore.as_bytes()),
+        frontend,
+        execution,
+        definition_kore,
         configuration_variables: configuration_variables
             .iter()
             .map(|(name, sort)| (name.clone(), sort.to_string()))

@@ -36916,3 +36916,38 @@ fn kcompile_bubble_cache_preserves_every_artifact_across_processes() {
     assert_ne!(bytes, fs::read(damaged).unwrap());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn runnable_rebuild_publishes_kore_atomically_and_never_leaves_a_stale_manifest() {
+    let (root, definition) = fixture();
+    let directory = root.join("compiled");
+    let compile = || {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .arg("kcompile")
+            .arg(&definition)
+            .args(["-m", "MAIN", "-o"])
+            .arg(&directory)
+            .output()
+            .unwrap()
+    };
+    assert!(compile().status.success());
+    let kore = directory.join("definition.kore");
+    let expected = fs::read(&kore).unwrap();
+    // A direct write before the rename would also overwrite this link to the old inode.
+    let previous = root.join("previous");
+    fs::hard_link(&kore, &previous).unwrap();
+    fs::write(&previous, b"previous").unwrap();
+    assert!(compile().status.success());
+    assert_eq!(fs::read(previous).unwrap(), b"previous");
+    assert_eq!(fs::read(kore).unwrap(), expected);
+    k_rust::native::load_runnable_artifact(&directory).unwrap();
+
+    // Force the second payload rename to fail on a previously published directory.
+    let execution = directory.join("execution.json");
+    fs::remove_file(&execution).unwrap();
+    fs::create_dir(execution).unwrap();
+    assert!(!compile().status.success());
+    assert!(!directory.join("runtime.json").exists());
+    assert!(k_rust::native::load_runnable_artifact(&directory).is_err());
+    fs::remove_dir_all(root).unwrap();
+}
