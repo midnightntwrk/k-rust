@@ -25669,6 +25669,7 @@ module KORE-NATIVE
   // gives one string no sentence names. A decimal's class under t795's other readings would need the
   // datum (RULINGS-NEEDED, POSTJSON).
   rule [t795-json2string-thin-format-literal]: jsonLit(At, A:KoreSort, dvLitFloat(fSome(T))) => jNon requires domainSort(At, A, "FLOAT.Float") andBool T ==String ticketFloatFormat()
+  rule jsonLit(At, A:KoreSort, dvLitFloat(fThin(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(_, _, _) => jOut [owise]   // fMaybe, a past-range literal under t90's rest (fSome of ticketFloatRange), or no literal of the sort's domain
   // The argument read, and the value.
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
@@ -32927,6 +32928,7 @@ module KORE-NATIVE
                 | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
                 | fSome(String)  [symbol(fSome)]
+                | fThin(Bool, Int, Int) [symbol(fThin)] // finite p1xM, sign, M, exponent code (0 for zero)
                 | fMaybe(String) [symbol(fMaybe)]
                 | fOvf(Bool, Int, Int, Int, Int)  [symbol(fOvf)]   // a literal at or above its format's overflow threshold: negative, its format (t90's overflow-to-infinity), its rational's digits D and exponent of ten X (the writer's, fOvfText)
   syntax HVal ::= hFl(FDat)          [symbol(hFl)]         // an argument, as read
@@ -32950,6 +32952,7 @@ module KORE-NATIVE
   rule fArg(fNaN(N, M)) => fNaN(N, M)
   rule fArg(fInf(Neg, N, M)) => fInf(Neg, N, M)
   rule fArg(fSome(T)) => fSome(T)
+  rule fArg(fThin(_, _, _)) => fSome(ticketFloatFormat())
   rule fArg(fMaybe(T)) => fMaybe(T)
   rule fArg(fOvf(Neg, N, M, _, _)) => fInf(Neg, N, M)
   // A Float literal is one element where its value is stated (fVal); a literal kore.k does not
@@ -33003,6 +33006,7 @@ module KORE-NATIVE
   // What needs the datum (a hook, a match of two such literals) keeps the format's ticket. Alternative:
   // the probe t90-uncomputed-literal-ticketed (c5666, past the flow's work budget; FLOW.toml waives it).
   rule [t141-thin-format-literal-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatFormat()
+  rule litWhy(dvLitFloat(fThin(_, _, _))) => noWhy
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
   // A match with a token Infinity or a past-range literal under the reading rest (fSome of
   // ticketFloatRange) on either side: undecided, that literal's ticket against the other operand's (as
@@ -33095,12 +33099,13 @@ module KORE-NATIVE
   // whether they are one is open too.
   rule dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))
     requires A ==String ticketFloatRange() andBool B ==String ticketFloatRange() [priority(39)]
-  // Two literals of formats with a field of 1 (fSome of ticketFloatFormat), of different texts
-  // (DEEPREVIEW K147): each names one datum of its format (kk:t141-float-thin-formats, settled: a
-  // literal at such a format has a value, NaN and Infinity have literals there), and the reader keeps
-  // none of value, sign, format or NaN-ness, so whether the two are one element (1.0p1x8 against
-  // 1.00p1x8) or apart (1.0p1x2 against NaNp1x2, 1.0p1x8 against 0.0p1x8 or 1.0p1x9) is not computed:
-  // the format's ticket, as rule [t141-thin-format-literal-one-value]'s comment states, never matched.
+  // t141 and t525 (3). The finite p1xM data below have no trailing bits.
+  // The sign, format and exponent code therefore determine the datum in every model.
+  // fSome may hide the very same datum, so keep the ticket in either order.
+  rule dvMatchBy(false, dvLitFloat(fThin(S, M, E)), dvLitFloat(fThin(T, N, F)))
+    => #if (S ==Bool T) andBool M ==Int N andBool E ==Int F #then matched(.Map) #else apart #fi [priority(39)]
+  rule dvMatchBy(false, dvLitFloat(fThin(_, _, _)), dvLitFloat(fSome(T))) => undecided(unsupported(T)) [priority(39)]
+  rule dvMatchBy(false, dvLitFloat(fSome(T)), dvLitFloat(fThin(_, _, _))) => undecided(unsupported(T)) [priority(39)]
   rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
     requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() [priority(39)]
   syntax Bool ::= isFRange(FDat) [function, total, symbol(isFRange)]
@@ -33195,6 +33200,7 @@ module KORE-NATIVE
   rule fTk(fNaN(_, _)) => ticketFloatNaN()
   rule fTk(fInf(_, _, _)) => ticketFloatInfinity()
   rule fTk(fSome(T)) => T
+  rule fTk(fThin(_, _, _)) => ticketFloatFormat()
   rule fTk(fMaybe(T)) => T
   rule fTk(fOvf(_, _, _, _, _)) => ""
   // A NaN literal as one operand of two, the other a datum kore.k holds as one element: a number, a NaN
@@ -33459,7 +33465,36 @@ module KORE-NATIVE
   syntax FDat ::= fDecAt(String, Bool, Int, Int, Int, Int) [function, total, symbol(fDecAt)]   // the format's ticket, negative, D, X, N, M
                 | fNum(FCls, Bool, Int, Int, Int, Int)     [function, total, symbol(fNum)]
   rule fDec(Neg, D, X, N, M) => dvLitFloat(fDecAt(fFmtTk(N, M), Neg, D, X, N, M))
-  rule fDecAt(T, _, _, _, _, _) => fTkDat(T) requires notBool T ==String ""
+  rule fDecAt(T, Neg, D, X, N, M) => fThinDec(Neg, D, X, M)
+    requires T =/=String "" andBool thinBox(D, X, N, M)
+  rule fDecAt(T, _, D, X, N, M) => fTkDat(T) requires T =/=String "" andBool notBool thinBox(D, X, N, M)
+  // t525 (3), ieee-encoding. With one precision bit and M >= 2, the
+  // positive finite values are exactly 2^e at codes e + emax from
+  // 1 through 2*emax. Keep the host Float out of this comparison.
+  // Bound each integer operand well within hostIntBits even after
+  // scaling by 2^emax and multiplying by the denominator (M <= 17).
+  syntax Bool ::= thinBox(Int, Int, Int, Int) [function, total, symbol(thinBox)]
+  rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => N ==Int 1 andBool M >=Int 2 andBool M <=Int 17
+    andBool absInt(X) <=Int 65536 andBool lengthString(Int2String(D)) <=Int 65536
+  syntax FDat ::= fThinDec(Bool, Int, Int, Int) [function, total, symbol(fThinDec)]
+                | fThinQ(Bool, Int, Int, Int) [function, total, symbol(fThinQ)]
+                | fThinAt(FCls, Bool, Int, Int, Int) [function, total, symbol(fThinAt)]
+                | fThinZero(Bool, Int) [function, total, symbol(fThinZero)]
+  rule fThinDec(Neg, D, _, M) => fThinZero(Neg, M) requires D ==Int 0
+  rule fThinDec(Neg, D, X, M) => fThinQ(Neg, D *Int (10 ^Int X), 1, M) requires D >Int 0 andBool X >=Int 0
+  rule fThinDec(Neg, D, X, M) => fThinQ(Neg, D, 10 ^Int (0 -Int X), M) requires D >Int 0 andBool X <Int 0
+  rule fThinQ(Neg, A, B, M) => fThinAt(fClassQ(A, B, 1, M), Neg, A, B, M)
+  // t290's written sign distinguishes the two zeros, including underflow.
+  rule [t290-thin-written-sign]: fThinZero(Neg, M) => fThin(Neg, M, 0)
+  rule fThinAt(fcZero, Neg, _, _, M) => fThinZero(Neg, M)
+  // t90 (2). Above half the least datum and below overflow, with
+  // ties excluded, q rounds uniquely to S * 2^U. S is 1 or 2,
+  // so the exponent is U + S - 1 even across a power of two.
+  syntax FDat ::= fThinU(Bool, Int, Int, Int, Int) [function, total, symbol(fThinU)]
+  rule fThinAt(C, Neg, A, B, M) => fThinU(Neg, A, B, M, maxInt(fLog2Q(A, B), fMinE(1, M)))
+    requires C ==K fcExact orBool C ==K fcInexact
+  rule fThinU(Neg, A, B, M, U) => fThin(Neg, M, fEmax(M) +Int U +Int fRound(A, B, U) -Int 1)
+  rule fThinAt(_, _, _, _, _) => fSome(ticketFloatFormat()) [owise]
   rule fDecAt(T, Neg, D, _, N, M) => fZeroLit(Neg, N, M) requires T ==String "" andBool D ==Int 0
   rule fDecAt(T, Neg, D, X, N, M) => fNum(fClass(D, X, N, M), Neg, D, X, N, M) requires T ==String "" andBool D >Int 0
   rule fNum(fcExact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
@@ -35118,6 +35153,7 @@ module KORE-NATIVE
   // (t470-string2float-nan-some-nan-taken).
   rule [t470-string2float-nan-literal]: fS2fDat(fNaN(N, M)) => hNaNLit(N, M)
   rule fS2fDat(fSome(T)) => hTicket(T)
+  rule fS2fDat(fThin(_, _, _)) => hTicket(ticketFloatFormat())
   rule fS2fDat(fMaybe(T)) => hTicket(T)
 
   // FLOATHOST (2026-11-29): floorFloat, ceilFloat, truncFloat, maxFloat, minFloat and rootFloat, which

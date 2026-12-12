@@ -1794,14 +1794,6 @@ cites = "kk:t823-mint-no-width"
 ticket = "KK-WAVE0-S2-PARAM"
 reason = "DEEPREVIEW SURVIVORS t405-no-width-non-function-rest: Int2MInt{SortW} declared by its hook alone at a sort of no width; the end is undetermined (t423 (7); end.toml's argument). kore.k's parametric gate keeps KK-WAVE0-S2-PARAM at a declaration without function{}(). Not owed (undetermined is no finals end), so not in N3. The waiver closes when kore.k answers undetermined there."
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6315-survkill-t141-thin-pair-apart/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
-cites = "kk:t141-float-thin-formats"
-ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
-reason = "N3 debt (a8, 2026-12-12), DEEPREVIEW SURVIVORS t141-thin-format-pair-matched: 0.0p1x8 and 1.0p1x8 are two values of one format (t141, settled; t726), so their k-terms are apart and the end is {k(0.0p1x8)}. kore.k does not compute thin-format values and leaves the pair undecided. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k decides thin-format literal pairs (queued: the decimal thin literal class)."
-
 # C11LAND (2026-12-11): c6500's default end is {d}; kore.k reaches the sound ticket KK-EQ-LINK, measured
 # by kink-flow run --baselines-only at the c11cell branch.
 

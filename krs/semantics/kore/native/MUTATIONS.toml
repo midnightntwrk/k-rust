@@ -4234,6 +4234,10 @@ misunderstanding = "kk:t525-float-bounds-no-positive-datum's reading rest is tak
   file = "kore.k"
   find = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValueDecided'''
   replace = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => N ==Int 1'''
+  replace = '''rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => false andBool N ==Int 1'''
 
 [[mutation]]
 id = "t525-p1x1-max-zero-unnamed-ticket-taken"
@@ -4727,6 +4731,10 @@ misunderstanding = "kk:t290-float-literal-neg-zero's reading rest is taken: a Fl
   file = "kore.k"
   find = '''rule [t290-written-sign]: fZeroLit(Neg, N, M) => fVal(#if Neg #then --Float Int2Float(0, N, M) #else Int2Float(0, N, M) #fi)'''
   replace = '''rule [t290-written-sign]: fZeroLit(_, _, _) => fSome(ticketFloatUnnamed())'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t290-thin-written-sign]: fThinZero(Neg, M) => fThin(Neg, M, 0)'''
+  replace = '''rule [t290-thin-written-sign]: fThinZero(_, _) => fSome(ticketFloatUnnamed())'''
 
 [[mutation]]
 id = "float-match-zero-sign-unread"
@@ -10824,6 +10832,10 @@ misunderstanding = '''KRULES (kore.k section 11, rule [t141-thin-format-pair-und
     requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() [priority(39)]'''
   replace = '''  rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
     requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() andBool false [priority(39)]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => N ==Int 1'''
+  replace = '''rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => false andBool N ==Int 1'''
 
 [[mutation]]
 id = "t399-inj-link-written-pair-taken"
