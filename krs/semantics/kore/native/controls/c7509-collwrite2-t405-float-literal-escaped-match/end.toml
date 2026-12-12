@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c7509-collwrite2-t405-float-literal-escaped-match (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "R2C-04"
+argument = '''
+Lane COLLWRITE2 (ASTRAVERIFY5's R2C-04, probe /artifacts/astra/probes/R2C-04/B). S has constructors b and
+k(F), F hooked FLOAT.Float; one rewrite k(\dv{F}("\x31.0p1x8")) => b. Start k(\dv{F}("1.0p1x8")).
+The literal. A \dv's string is read decoded by KORE's escapes (kk:t405-hook-attribute reason (11), [ruling.kore]
+(3)), so "\x31.0p1x8" is the string "1.0p1x8": the rule's left side and the start are one pattern, the same
+\dv in the same sort.
+The end. The rule applies to the start, and b is apart from every k(..) and has no rule: finals {b}
+(kk:t02-step-successors (1), kk:t06-final-configuration (1)).
+What this control tells. Before COLLWRITE2 dvMatch compared the two \dv tokens by spelling, and two different
+texts of a thin format were left undecided: KK-WAVE0-S2-FLOAT-FORMAT. dvMatch now reads them as one term by
+their decoded strings (sameDv).
+'''
+
+[[end]]
+finals = ['''Lblb{}()''']

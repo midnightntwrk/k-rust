@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7507-collwrite2-t746-equals-held-dv-spellings.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane COLLWRITE2 (the COLLWRITE review's COLLWRITE-07). The text is native/controls/c6312-survkill-t746-in-same-term-held-dv's
+#   with the rewrite's predicate \equals{N, S}(\dv{N}("7.0"), \dv{N}("\x37.0")) in place of the \in. Start go.
+#   The literal. "\x37.0" decodes to "7.0" (KORE's \xhh escape; kk:t405-hook-attribute reason (11)), so both
+#   operands are one pattern. "7.0" is no Int literal and no sentence fixes what it denotes, but in each model the
+#   one pattern denotes one set on both sides, the empty set included, so the equality holds in every model
+#   (kk:t746-definedness-equality-membership (1)).
+#   The end. go steps to ok (kk:t234-lhs-and-pred (1), kk:t02-step-successors (1)); ok is apart from go and no rule
+#   applies to it, so it is final (kk:t06-final-configuration (1)).
+#   What this control tells. Before COLLWRITE2 the spelling "\x37.0" made the two held terms unequal as tokens, and
+#   the comparison asked for literal facts: KK-WAVE0-L3-UNSTATED. sameDecoded (kore.k section 7) compares terms with
+#   each \dv read by its decoded string.
+
+[inputs]
+DEF = { "$file" = "c7507-collwrite2-t746-equals-held-dv-spellings.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "P"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblok\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
