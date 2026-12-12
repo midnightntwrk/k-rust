@@ -1,0 +1,14 @@
+# NAMING4, R8B-03
+module = "M"
+argument = '''
+At X = E, Q71 gives E < P{E}. Thus P{E} < E is not strict, including for the family of g and p under kk:t407 overload-equal.
+Write j and k for the injections from P{E} to E and back. Both are total by their written sentences.
+By kk:t399 (3)-(5), h = j after k is the injection at E < E, injective and satisfying h(h(x)) = h(x).
+Cancellation gives h(x) = x. Thus every value of p(one) has a preimage under j.
+There is exactly one such value by the written p sentence and kk:t397 for one.
+The rule applies there and returns that same state, so no final is reachable (kk:t02, kk:t06).
+Take all carriers singleton and all licensed maps unique. The overload agrees on every argument, and neither member must be apart from j.
+'''
+
+[[end]]
+finals = []

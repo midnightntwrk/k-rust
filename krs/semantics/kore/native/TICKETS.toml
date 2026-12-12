@@ -521,7 +521,14 @@ ticket = "KK-UNIT-SHAPE"
 family = "KK-UNIT"
 construct = "unit attribute of another shape"
 function = "ticketUnitShape"
-prose = "A start or right side applies a constructor or function symbol whose declaration carries a unit attribute but is not c : S, S -> S with exactly one unit{}(e{}()), e of no argument and result S, and is not of kk:t100-ctor-unit [ruling.kore] (2) (i)'s shape as kore.k tests it (unitOf: unitOther). At (2) (i)'s shape, where no form of the unit law is a well-sorted sentence, the attribute states nothing and c heads no unit law, so kore.k reads c as a symbol with no unit attribute and answers no ticket (unitOf: unitVoid; k-rust-a8's ruling of 2026-12-11, Q4). kore.k places a shape there where c is declared with no sort parameters and, at none of its unit attributes naming a declared symbol, two different argument places of c take one the operand (a pattern of c's result sort) and the other the unit (a pattern of e's result sort, every place where that sort is not read), each place of sort A taking a pattern of A or of a sort below A in the closed subsort relation (unitSplit, rule t100-unit-shape-no-form; since LATENTERR, DEEPREVIEW K182, also where operand and unit fit one and the same argument only, and at more than one unit attribute). The ticket stands at (2) (ii)'s shapes, where some form of the law is well sorted but none is of (2)'s form (three or more argument places where two of them fit among them), which are open and which no entry holds, and at a declaration with sort parameters, which kore.k does not read (evUnit, evFnUnit)."
+prose = '''
+At a declaration carrying unit{}(e{}()), kk:t100-ctor-unit [ruling.kore] (2) gives the ordinary law for c : S, S -> S with a single such attribute and e a constant of S.
+At (2)(i) no form of the law is well sorted and the attribute states nothing (unitVoid).
+The operand of c's result sort and the unit of e's result sort must fit two different argument places, each taking its own sort or a subsort.
+The test ranges over the attributes naming declared units and admits every place for a unit whose sort is unread.
+At other shapes (unitOther), including (2)(ii) and declarations with sort parameters, a start or right side applying c can reach this ticket (evUnit, evFnUnit).
+The ticket also covers a potential erratum under (4) where a schematic subsort could supply a place and the reader cannot establish whether the sentence stays in the theory (schemaMark, R8B-01).
+'''
 
 [[ticket]]
 ticket = "KK-UNIT-FN"

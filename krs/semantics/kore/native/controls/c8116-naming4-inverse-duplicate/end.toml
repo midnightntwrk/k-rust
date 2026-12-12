@@ -1,0 +1,13 @@
+# NAMING4, R8B-06
+module = "M"
+argument = '''
+The two implications state the same left inverse in both c8116 and c8117. Meeting K with top gives K in either order (kk:t745 (2), F2).
+The rewrite's subsort attribute licenses the Exp injection into KItem (kk:t399 (4), Q72). Its injectivity permits the inverse on its image without identifying any Exp elements.
+In the g,p family the two argument sorts meet at Int, represented by p. By kk:t407 overload-equal, p's terms are apart from the strict Int injection into Exp.
+The constructor top is one way by kk:t396. Thus the sole rule misses the start, which has one value by kk:t397 and the written injection axiom and is final (kk:t02, kk:t06).
+For example take Int singleton, Exp the natural numbers starting at the injected integer, g successor and p the successor of zero.
+Take KItem a copy with projectExp the inverse, and Top free on top and fin.
+'''
+
+[[end]]
+finals = ['top{}(inj{SortInt{}, SortExp{}}(one{}()))']

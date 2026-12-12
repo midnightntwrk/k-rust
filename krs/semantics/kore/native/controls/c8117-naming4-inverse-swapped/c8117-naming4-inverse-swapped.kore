@@ -1,0 +1,26 @@
+[]
+module M
+  sort SortInt{} []
+  sort SortExp{} []
+  sort SortKItem{} []
+  sort SortTop{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol projectExp{}(SortKItem{}) : SortExp{} [function{}()]
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortKItem{}, \equals{SortKItem{}, R}(V:SortKItem{}, inj{SortExp{}, SortKItem{}}(F:SortExp{}))) []
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  axiom{R} \implies{R}(
+    \in{SortKItem{}, R}(X0:SortKItem{}, inj{SortExp{}, SortKItem{}}(K:SortExp{})),
+    \equals{SortExp{}, R}(projectExp{}(X0:SortKItem{}), \and{SortExp{}}(K:SortExp{}, \top{SortExp{}}()))) []
+  axiom{R} \implies{R}(
+    \in{SortKItem{}, R}(X0:SortKItem{}, inj{SortExp{}, SortKItem{}}(K:SortExp{})),
+    \equals{SortExp{}, R}(projectExp{}(X0:SortKItem{}), \and{SortExp{}}(\top{SortExp{}}(), K:SortExp{}))) []
+  axiom{} \rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}()) [subsort{SortExp{}, SortKItem{}}()]
+endmodule []

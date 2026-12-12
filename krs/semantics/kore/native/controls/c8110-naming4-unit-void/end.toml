@@ -1,0 +1,15 @@
+# NAMING4, R8B-01
+module = "M"
+argument = '''
+The only pairs have endpoints among P{B}, B, the instances of H and D (kk:t399 (4), Q71).
+In particular T cannot reach B, even by a chain. Neither argument of q(B,B) can take its result sort T.
+Under kk:t100-ctor-unit (2)(i) the unit states nothing, so (4)(a) keeps the apartness of q and e, including its B < P{B} attribute.
+The reverse pair thus prevents separation by kk:t401 (4).
+At every valuation X:B equals Y:B, so the nonempty carrier B is a singleton.
+The constants a and c have one value by kk:t397 and the forward injection has one by its written sentence.
+Hence the only rule takes c back to c at every instance. No final is reachable (kk:t02, kk:t06).
+For consistency take B and P{B} singleton with the unique maps, T two elements with q and e constant at different ones, each H instance singleton with its own distinct image in D, and all remaining P instances singleton.
+'''
+
+[[end]]
+finals = []

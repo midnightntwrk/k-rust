@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1968; inside 1125, outside 505, unjudged 338.
+# Programs: 1976; inside 1126, outside 510, unjudged 340.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -10795,6 +10795,65 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C811-KDFLOAT7-UNNAMED-DEFINED#3: Lblc" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C811-KDFLOAT7-UNNAMED-DEFINED#2: SortS{}, Lblgo, Lblc, Lbld" },
+]
+
+[[program]]
+id = "native/controls/c8110-naming4-unit-void"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (one-value) at M#8: e" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at M#6: P{B{}}, a" },
+  { kind = "subsort-cycle", count = 1, first = "subsort-cycle at M#10: B{}, P{B{}}" },
+  { kind = "subsort-axiom-not-injection", count = 2, first = "subsort-axiom-not-injection at M#11: B{}, P{B{}}" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (equals>equals(variable)) at M#12" },
+]
+
+[[program]]
+id = "native/controls/c8111-naming4-nested-left"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at M#1: a, c" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#1: S{}, a, c" },
+]
+
+[[program]]
+id = "native/controls/c8112-naming4-nested-right"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at M#1: a, c" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#1: S{}, a, c" },
+]
+
+[[program]]
+id = "native/controls/c8113-naming4-overload-cycle"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8114-naming4-injected-generator"
+verdict = "outside"
+reasons = [
+  { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
+]
+
+[[program]]
+id = "native/controls/c8115-naming4-mid-generator"
+verdict = "outside"
+reasons = [
+  { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
+]
+
+[[program]]
+id = "native/controls/c8116-naming4-inverse-duplicate"
+verdict = "unjudged"
+reasons = [
+  { kind = "subsort-axiom-not-injection", count = 1, first = "subsort-axiom-not-injection at M#16: SortExp{}, SortKItem{}" },
+]
+
+[[program]]
+id = "native/controls/c8117-naming4-inverse-swapped"
+verdict = "unjudged"
+reasons = [
+  { kind = "subsort-axiom-not-injection", count = 1, first = "subsort-axiom-not-injection at M#16: SortExp{}, SortKItem{}" },
 ]
 
 [[program]]

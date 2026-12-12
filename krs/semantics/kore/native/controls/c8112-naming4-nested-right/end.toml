@@ -1,0 +1,12 @@
+# NAMING4, R8B-02
+module = "M"
+argument = '''
+c8111 and c8112 exchange the two conjuncts under Y. Both orders denote intersection (kk:t745 (2), DECISIONS F2).
+The two U binders have disjoint scopes even though one is nested under V.
+For each X, choose Y, the vacuous V and both U witnesses equal to X. All three equalities then hold together (kk:t750, kk:t746).
+The equation gives f(a) = c since meeting with top leaves c unchanged and a has one value (kk:t11, kk:t397).
+There are no rewrites, so c is final (kk:t06). A singleton carrier with constant functions satisfies the text.
+'''
+
+[[end]]
+finals = ['c{}()']

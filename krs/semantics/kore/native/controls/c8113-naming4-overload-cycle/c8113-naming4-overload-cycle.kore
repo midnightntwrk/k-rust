@@ -1,0 +1,23 @@
+[]
+module M
+  sort I{} []
+  sort J{} []
+  sort E{} []
+  sort P{X} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol one{}() : I{} [constructor{}(), functional{}()]
+  symbol g{}(J{}) : E{} [constructor{}(), functional{}()]
+  symbol p{}(I{}) : E{} [constructor{}(), functional{}()]
+
+  axiom{R} \exists{R}(V:J{}, \equals{J{}, R}(V:J{}, inj{I{}, J{}}(F:I{})))
+      [subsort{I{}, J{}}()]
+  axiom{R} \exists{R}(V:E{}, \equals{E{}, R}(V:E{}, inj{P{E{}}, E{}}(F:P{E{}})))
+      [subsort{P{E{}}, E{}}()]
+  axiom{X,R} \exists{R}(V:P{X}, \equals{P{X}, R}(V:P{X}, inj{E{}, P{X}}(Y:E{})))
+      [subsort{E{}, P{X}}()]
+  axiom{R} \exists{R}(Val:E{}, \equals{E{}, R}(Val:E{}, p{}(K0:I{}))) [functional{}()]
+  axiom{R} \equals{E{}, R}(g{}(inj{I{}, J{}}(X:I{})), p{}(X:I{}))
+      [symbol-overload{}(g{}(), p{}())]
+
+  axiom{} \rewrites{E{}}(inj{P{E{}}, E{}}(X:P{E{}}), p{}(one{}())) []
+endmodule []

@@ -2291,8 +2291,8 @@ id = "judge-filter-before-expand"
 misunderstanding = "the errata are found among the axioms of $MODULE's theory as written, before any alias is read, and only the axioms kept are read through their aliases, so a sentence that spells an erratum's form with an alias is judged by its spelling (against kk:t100-ctor-unit [ruling.kore] (4) as the owner's ruling of 2026-12-01 states it, 00dc47dfde via k-rust-a8: an alias application in the sentence is read as what it denotes, so the sentence compared with the form is the one its aliases expand to, and one that expands to the form is of it, whether or not it spells it with an alias; otherwise one sentence would leave or stay in the theory by its notation). It was kore.k's order until T100ALIAS (k-rust-a8's ruling of 2026-11-27, which the 12-01 entry supersedes). A regression mutant, not a reading: filter-first is no reading of any entry and has no registry row; it guards the order of judge's two steps. The edit restores the old two sentences in place (a rule mutation keeps the module's sentences): judge applies keptAxioms and errataCheck to the written axioms before axiomsRead, and aliasRead's rule takes the kept axioms' expansion as it is; the errata context argument of aliasRead stays, unread. Measured at T100ALIAS (kink-flow run --only judge-filter-before-expand --full over the 63 controls whose kore-k.toml names t100 and the 75 that name t35, t446, t207 or t833 but not t100; every baseline holds): the mutant agrees on 134 and distinguishes on four, each a program RULED.toml rules, whose differing answer the run rules beside its end (no kill). native/controls/c4058-audit7-judge-alias-ground-arg, c4059-audit7-t397-functional-unit-apart and c4150-audit7-t464-total-unit-apart (TICKET_VALUE: outside the boundary, a finals end): each axiom \\not(\\and(plus(X0, X1), al(x()))), al(Y) := x() or d(), expands to (4)(a)'s form, an erratum, left out, and go steps to done; taken, the axiom as written (al at the ground argument x()) is of no form and stays in <stated>, but kore.k reads no unit-law no model there since P3 left its computation, and the mutant also answers the finals done: they differ in the <stated> cell only. native/controls/c112-judge-t100-a-alias (P3_BESIDE): its axiom spells (4)(a) with al(Y0) but expands to c applied at mul(2, 3), no variable, so it stays, the theory has no model (its end nomodel with its P3 record) and kore.k answers KK-EQ-OFF-FORM; taken, it is left out as written and the mutant answers the finals c(6), which the P3 record accepts beside it (with no model a done answer meets T3 vacuously). Killed since BOUNDALIAS by native/controls/c5810-boundalias-t100-alias-erratum-step, owed: c98-kerr-t100-unit-step's text with its (4)(a) sentence at x spelled \\not(\\and(plus(X0, X1), al(x()))), al(Y) := x(), start plus(x, .E), end {.E}. It became owed when the boundary checker matched the errata as their aliases expand them (k-rust-kore kore::boundary, BOUNDALIAS; before, the alias-spelled axiom was an unread axiom and the text unjudged). Taken, the axiom stays in <stated>, and the mutant still answers {.E} (kore.k reads no unit-law no model since P3 left its computation): kink's whole-term comparison kills it at <stated>, the answer projection agreeing (kink-flow run --full --only judge-filter-before-expand, BOUNDALIAS). No owed control kills it by its answer yet: at c99-kerr-t100-unit-unruled's start plus(x, x), where the kept sentence would decide the step, the same alias spelling makes kore.k answer the ticket KK-WAVE0-L3-UNSTATED instead of c99's conditioned list (BOUNDALIAS, measured; the cause is not traced), so that text was not added. [premise: errata]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''=> aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad, errCx(Sy, At [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ], Cs)) </k>'''
-  replace = '''=> aliasRead(axiomsRead(names(So, Sy), Ad, keptAxioms(errCx(Sy, At [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ], Cs), Ax)), C &&C Cm &&C errataCheck(errCx(Sy, At [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ], Cs), Ax), Ad, errCx(Sy, At [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ], Cs)) </k>'''
+  find = '''=> aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad, errCx(Sy, unitContext(At, unitPairs(theoryIn(Ax))), Cs)) </k>'''
+  replace = '''=> aliasRead(axiomsRead(names(So, Sy), Ad, keptAxioms(errCx(Sy, unitContext(At, unitPairs(theoryIn(Ax))), Cs), Ax)), C &&C Cm &&C errataCheck(errCx(Sy, unitContext(At, unitPairs(theoryIn(Ax))), Cs), Ax), Ad, errCx(Sy, unitContext(At, unitPairs(theoryIn(Ax))), Cs)) </k>'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule <k> aliasRead(axExp(Ax, Cx, Z), C, Ad, Ec) => startRead(startExp(names(So, Sy), Ad, P), C &&C Cx &&C errataCheck(Ec, Ax), keptAxioms(Ec, Ax), Z, aliasLiterals(Ad, keysAmong(symIds(At), Ad))) </k>'''
@@ -2477,7 +2477,7 @@ misunderstanding = "kk:t710-ctor-terms-finite's acyclicity is read at an overloa
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t710-member-others-apart]: cycOthersApart(Fu, Di, At, Sy, G:KoreSymbolId, S:KoreSort)
-    => notBool sortHasBelow(S) in Fu andBool cycMembersApart(Fu, Di, Sy, G, S, symIds(At))'''
+    => subNone(Fu, S) andBool cycMembersApart(Fu, Di, Sy, G, S, symIds(At))'''
   replace = '''  rule [t710-member-others-apart]: cycOthersApart(_, _, _, _, _:KoreSymbolId, _:KoreSort)
     => true'''
 
@@ -2510,8 +2510,8 @@ misunderstanding = "kk:t710-ctor-terms-finite's acyclicity is read at a construc
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t710-injections-parted]: cycInjParted(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, S:KoreSort)
-    => notBool sortHasBelow(S) in Fu
-       orBool (t401Selected(Sy, At, Fu, F, S) andBool notBool subBelow(S, S) in Fu andBool cycOneInj(injSymIn(At, symIds(At))))
+    => subNone(Fu, S)
+       orBool (t401Selected(Sy, At, Fu, F, S) andBool subAsk(Fu, S, S) ==K subNo andBool cycOneInj(injSymIn(At, symIds(At))))
        orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, S)'''
   replace = '''  rule [t710-injections-parted]: cycInjParted(_:Facts, _:KoreSymbolId, _:KoreSort)
     => true'''
@@ -2523,7 +2523,7 @@ misunderstanding = "kk:t711-ctor-cycle-through-inj's injection-inclusion is read
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t711-injection-parted]: cycInjFree(facts(Fu, Di, In, At, Sy), B:KoreSort)
-    => cycOneInj(injSymIn(At, symIds(At))) andBool notBool subBelow(B, B) in Fu
+    => cycOneInj(injSymIn(At, symIds(At))) andBool subAsk(Fu, B, B) ==K subNo
        andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), B, symIds(At))'''
   replace = '''  rule [t711-injection-parted]: cycInjFree(_:Facts, _:KoreSort)
     => true'''
@@ -2546,7 +2546,7 @@ misunderstanding = "kk:t711-ctor-cycle-through-inj's injection-inclusion is read
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t711-mid-sorts-parted]: cycMidAt(facts(Fu, Di, In, At, Sy), M:KoreSort)
-    => notBool subBelow(M, M) in Fu andBool cycUnhooked(At, M)
+    => subAsk(Fu, M, M) ==K subNo andBool cycUnhooked(At, M)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), M)
        andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), M, symIds(At))'''
   replace = '''  rule [t711-mid-sorts-parted]: cycMidAt(_:Facts, _:KoreSort)
@@ -2560,7 +2560,7 @@ misunderstanding = "kk:t711-ctor-cycle-through-inj's injection-inclusion is read
   file = "kore.k"
   find = '''  rule [t711-sibling-sorts-parted]: cycMidOrSib(Fu:Set, A:KoreSort, M:KoreSort)
     => subBelow(A, M) in Fu
-       orBool (M =/=K A andBool notBool subBelow(M, A) in Fu andBool commonBelow(A, M) in Fu)'''
+       orBool (M =/=K A andBool subAsk(Fu, M, A) ==K subNo andBool commonBelow(A, M) in Fu)'''
   replace = '''  rule [t711-sibling-sorts-parted]: cycMidOrSib(Fu:Set, A:KoreSort, M:KoreSort)
     => subBelow(A, M) in Fu'''
 
@@ -2604,8 +2604,8 @@ misunderstanding = "A member of an overload family is read free in the cycle rea
   find = '''  rule [t407-overload-equal-cycle-member]: cycOvlFree(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, S:KoreSort)
     => ovlMember(G) in Di andBool ctorSym(Sy, At, G) andBool notBool ovlFnHead(G) in Di andBool cycResIs(Sy, G, S)
        andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool ovlFamClean(facts(Fu, Di, In, At, Sy), G)
-       andBool (notBool sortHasBelow(S) in Fu
-                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool notBool subBelow(S, S) in Fu
+       andBool (subNone(Fu, S)
+                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool subAsk(Fu, S, S) ==K subNo
                         andBool injSymIn(At, symIds(At)) =/=K severalSyms))
        andBool cycOvlOthers(Fu, Di, Sy, G, S, ovlFamOf(facts(Fu, Di, In, At, Sy), G), symIds(At))'''
   replace = '''  rule [t407-overload-equal-cycle-member]: cycOvlFree(_:Facts, _:KoreSymbolId, _:KoreSort)
@@ -2617,8 +2617,8 @@ id = "cycsib3-member-k-inj-parted"
 misunderstanding = "kk:t407-overload-uncovered's overload-equal is read as parting a member's uncovered terms from inj{S',S}(v) at every result sort S, SortK{} included, so that a member of a closed, clean family of result K, K with a sort below it, is read free in the cycle reader (cycOvlFree, and through it cycCtorsSelected at an injection's target K, cycInjFree, and at a mid or sibling sort K, cycMidAt) (kore.k before CYCSIB3). Against t407's overload-equal as narrowed (the owner's a8 of 2026-12-05, e5-t407k, as kk:t401-inj-ctor-distinct [ruling.kore] (4)): its inj{S',S} clause is stated at S not SortK, so nothing parts L(x) from inj{A,K}(w), and the least-term argument of kk:t710-ctor-terms-finite's reason (1) does not go through. The edit drops the S not SortK{} conjunct, the injection clause as before CYCSIB3. Killer by value: native/controls/c5433-cycsib3-member-k-inj-target-conditioned (A < K, K = SortK{}; z and c(K) of A, c carrying constructor{}() alone; the closed family {Qk, L} of result K by symbol-overload{}() alone, Qk(K) with anywhere{}(), L(A) with constructor{}(); the start check(Y, c(inj{A,K}(Y)))): under the edit cycInjFree reads K free through cycOvlFree at L, the cycle reader refutes y = c(inj{A,K}(y)) and the run ends {other}, against the end's conditioned list (a model with inj{A,K}(e) = L(z()), e = c(L(z())) a finite term, keeps every written sentence, t407's narrowed statements, the no junk and generated). Not yet measured."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool notBool subBelow(S, S) in Fu'''
-  replace = '''                orBool (notBool subBelow(S, S) in Fu'''
+  find = '''                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool subAsk(Fu, S, S) ==K subNo'''
+  replace = '''                orBool (subAsk(Fu, S, S) ==K subNo'''
 
 [[mutation]]
 id = "t801-injective-word-taken"
@@ -2712,11 +2712,11 @@ id = "t100-unit-form-one-place"
 misunderstanding = "A form of kk:t100-ctor-unit [ruling.kore] (2)'s unit law is read as well sorted where the operand (a pattern of c's result sort) and the unit each fit some argument of c, the same one admitted: (2) (i) read as its sufficient condition alone (no argument sort of c is, or is above, c's result sort, or none is, or is above, the unit's sort), as kore.k read it before LATENTERR (DEEPREVIEW K182, K017's residue). Against (2) (i)'s heading: a unit law equates c applied with its unit at one argument to the operand at another, so a form needs two different argument places, and at c : T, W -> T with e : T, W neither T nor above T, c(K:T, e()) puts e() at W and c(e(), K:T) puts K at W: neither is well sorted, the shape is of (i), the attribute states nothing, and (4)'s sentences at c are the facts they state. The edit makes rule [t100-unit-form-two-places] admit one place for both. native/controls/c6182-latenterr-t100-unit-one-place-apart-kept kills it: that shape, every fact written (e apart from c and c apart from a in (4)(a)'s form, c one way in (4)(b)'s), no junk written, r = check(e()) => found, start check(c(a(), w())): the theory as ruled keeps the three sentences, r applies at no valuation, and the owed end is {check(c(a(), w()))}; taken, c is of an open shape, the step answers the ticket KK-UNIT-SHAPE, and the three sentences are left out as t100's errata. Measured (LATENTERR, 2026-12-11; branch latenterr from main fbeb2af8c8, kink-flow run --full --only this with c6182, c6183, c5830, c98, c99, c104, c1343, c2793, c5152 and c5153 as the selection, every baseline holding): killed, sole killer c6182 (its baseline finished at the owed finals; c6182 is owed, native/OWED.toml). The 55 programs whose texts declare a symbol carrying unit{}() or hold a sentence the changed errata rules read (the binding's declarations over every program of FLOW.toml) give the same ends before and after the fix (--baselines-only on main and on the branch): no recorded program holds such a shape. [premise: errata]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t100-unit-form-two-places]: unitTwoPlaces(`kore'Sorts`(A:KoreSort, As:KoreSorts), O:MaybeSort, U:MaybeSort, Rel:Set)
+  find = '''rule [t100-unit-form-two-places]: unitTwoPlaces(`kore'Sorts`(A:KoreSort, As:KoreSorts), O:MaybeSort, U:MaybeSort, Rel:KItem)
     => (unitPlace(A, O, Rel) andBool unitSomePlace(As, U, Rel))
        orBool (unitPlace(A, U, Rel) andBool unitSomePlace(As, O, Rel))
        orBool unitTwoPlaces(As, O, U, Rel)'''
-  replace = '''rule [t100-unit-form-two-places]: unitTwoPlaces(`kore'Sorts`(A:KoreSort, As:KoreSorts), O:MaybeSort, U:MaybeSort, Rel:Set)
+  replace = '''rule [t100-unit-form-two-places]: unitTwoPlaces(`kore'Sorts`(A:KoreSort, As:KoreSorts), O:MaybeSort, U:MaybeSort, Rel:KItem)
     => unitSomePlace(`kore'Sorts`(A, As), O, Rel) andBool unitSomePlace(`kore'Sorts`(A, As), U, Rel)'''
 
 [[mutation]]
@@ -5188,8 +5188,8 @@ id = "t451-nojunk-below-listed-dropped"
 misunderstanding = "N3S7: a no-junk sentence at S with a sort below S is held as bearing even where every sort below S has its injection into S listed as a generator, as if an injected element could lie outside the generators' image when the injection is itself a generator. The edit is rule t451-nojunk-member-closed's njMcBelow: no sort may lie below S, as [t423-condnf-nojunk-generated] asks. native/controls/c5770-n1c-t451-choice-inspected kills it: N < KItem with inj{N, KItem} KItem's one generator; the mutant keeps the gate's ticket KK-EQ-SILENT where kore.k reaches the conditioned pair (kink-flow run --only, N3S7)."
   [[mutation.edit]]
   file = "kore.k"
-  find = "  rule njMcBelow(Fu, S:KoreSort, Gs:Set, Ls:List, Is:List)\n    => notBool sortHasBelow(S) in Fu orBool (Is =/=K .List andBool njMcLows(Fu, S, Gs, Ls, Is))"
-  replace = "  rule njMcBelow(Fu, S:KoreSort, _:Set, _:List, _:List)\n    => notBool sortHasBelow(S) in Fu"
+  find = "  rule njMcBelow(Fu, S:KoreSort, Gs:Set, Ls:List, Is:List)\n    => subNone(Fu, S) orBool (notBool subOpen(Fu, S) andBool Is =/=K .List andBool njMcLows(Fu, S, Gs, Ls, Is))"
+  replace = "  rule njMcBelow(Fu, S:KoreSort, _:Set, _:List, _:List)\n    => subNone(Fu, S)"
 
 [[mutation]]
 id = "t451-nojunk-generator-read-dropped"
@@ -10571,7 +10571,7 @@ id = "t407-cycle-member-on-cycle-parted"
 misunderstanding = '''KRULES (kore.k section 4b, rule [t407-overload-equal-cycle-member]; DEEPREVIEW K129): t407's overload-equal is read as parting a member's uncovered terms from inj{S',S}(v) at a result sort S on a subsort cycle, so a member of a closed, clean family there is read free in the cycle reader. Against kk:t407-overload-uncovered's overload-equal statement ("nor with inj{S',S}(v) for S' below S, S not below or equal to S', and S not SortK"): some S' below S with S at or below S' exists exactly where S is on a cycle, and there the statement parts the member from no injection, so y = Q(a, y) may hold at an injection's element. The edit drops notBool subBelow(S, S). Killer: none written; no control writes a subsort cycle beside a closed family (KRULES; listed as missing). [premise: defaults]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''.KoreSorts) andBool notBool subBelow(S, S) in Fu
+  find = '''.KoreSorts) andBool subAsk(Fu, S, S) ==K subNo
                         andBool injSymIn(At, symIds(At)) =/=K severalSyms))'''
   replace = '''.KoreSorts)
                         andBool injSymIn(At, symIds(At)) =/=K severalSyms))'''

@@ -1,0 +1,19 @@
+# NAMING4, R8B-04
+module = "M"
+argument = '''
+Write T for SortT{SortA{}}. Q71 instantiates the subsort axiom at SortA{}, so inj from A is a generator at T (kk:t396 (14), Q74).
+The anywhere attribute excludes s from kk:t401 (4). Nothing parts s from that image.
+For example take A singleton and T the chain z_n starting at z with s the shift, plus the image e of A with s(e) = e.
+All elements have finite representations (kk:t710), s is injective and z is outside both images.
+Alternatively extend the injected element to a second disjoint shift chain so that there is no fixed point.
+In both models take all other T instances singleton images and P free on its constructors.
+At each valuation the start has one value by the written axioms. The priority 40 rule applies exactly where that value meets the diagonal, equivalently Y = s(Y) by check's injectivity.
+The priority 50 rule applies on the complement. Neither result can step (kk:t396, kk:t02, kk:t06).
+Thus the two conditioned finals of kk:t423 (6)(ii) are exhaustive. Only the rule variable is bound.
+'''
+
+[[end]]
+finals = [
+  '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{SortA{}}, Lbls{}(Y:SortT{SortA{}})), \exists{SortP{}}(VarAlpha0:SortT{SortA{}}, Lblcheck{}(VarAlpha0:SortT{SortA{}}, VarAlpha0:SortT{SortA{}})))))''',
+  '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{SortA{}}, Lbls{}(Y:SortT{SortA{}})), \exists{SortP{}}(VarAlpha0:SortT{SortA{}}, Lblcheck{}(VarAlpha0:SortT{SortA{}}, VarAlpha0:SortT{SortA{}}))))))''',
+]
