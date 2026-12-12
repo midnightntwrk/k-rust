@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c7503-collwrite-t405-hook-name-escaped (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7503-COLLWRITE-T405-HOOK-NAME-ESCAPED"
+argument = '''
+Lane COLLWRITE (ASTRAVERIFY2's REV5-09): native/controls/c3972-smalli2-t495-i2b-order-agree's text,
+with one string reprinted: i2b's hook{}("BYTES.int2bytes") as hook{}("BYTES.int2byte\x73"), \x73 the character s.
+One text. A KORE string literal's escapes write characters (kore-syntax.md:31-77,
+kk:t405-hook-attribute (11)), so the reprinted literal is the same string as c3972's, and the two
+definitions are sentence for sentence one: the binding's KORE JSON, which holds each string decoded,
+is the same for both. Every entry reads an attribute by its string, never by its spelling, so the
+theory, its readings and its open points are c3972's.
+The end. c3972's argument, unchanged: le's two marks part at kk:t790-hook-constant-recognition's
+point; under by-kywd le is LE and i2b(1, 5, LE) is the one byte 5 (kk:t180-int2bytes-length); under
+by-id le is a value outside BYTES' constants, kk:t495-bytes-foreign-enum-value's point, whose decided
+default described treats it as LE or as BE, and a Bytes of one byte has one order. b2i reads it
+unsigned big-endian as 5 (kk:t721-bytes2int-nonempty), go steps to c(5), and c(5) is final (go is
+apart from every c-term; kk:t06-final-configuration). Strict: open on both points, as c3972; the
+default end {c(5)}.
+What this control tells (K-DET). Before COLLWRITE hookCand stripped the quotes of the hook name without decoding them, so the reprint named no library hook, foreignHook refused it for its backslash, and the run answered the gate's KK-WAVE0-S2-HOOK where c3972 answers {c(5)}.
+kore.k now reads every hook name and keyword by its decoded text (attrText, kore.k section 10), so
+the two spellings give one answer.
+'''
+
+[[end]]
+open = ["kk:t790-hook-constant-recognition", "kk:t495-bytes-foreign-enum-value"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortN{}}("5"))']
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }

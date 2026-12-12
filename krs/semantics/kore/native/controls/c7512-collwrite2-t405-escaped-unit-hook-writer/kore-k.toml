@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7512-collwrite2-t405-escaped-unit-hook-writer.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane COLLWRITE2 (Astra VENDKIND-01, its counterexample): native/controls/c6287-k224c-projection-free-
+#   over-make's text with one more symbol, nil() : L carrying function{}() and hook{}("LIST.\x75nit"),
+#   applied nowhere. The one rewrite axiom is go => d(c(mk(0, k(0)))), and the start is go.
+#   nil's hook. An attribute's argument is a KORE string literal, whose escapes write characters
+#   (kore-syntax.md:31-77; kk:t405-hook-attribute (11)): \x75 is the code point 0x75, u, so the string is
+#   LIST.unit, the same hook as the plain spelling. nil() is declared at LIST.unit's library signature
+#   () : List, L being the sort of LIST.List's sort hook, so nil() is the empty list in every model
+#   (t405 [ruling.kore] (2); kk:t34-collection-values (3); kk:t794-collection-sort-keys (3): the role is
+#   the hook's).
+#   The value. mk(0, k(0)) is the empty list too (kk:t356-list-off-range [ruling.kore] (1)), so
+#   c(mk(0, k(0))) = c(nil()) in every model (c's one-value sentence).
+#   The end. go's rule applies at go, and d(c(mk(0, k(0)))) is its one successor, which d(c(nil()))
+#   writes; no rule applies there, since go is apart from every d-term (kk:t02-step-successors,
+#   kk:t06-final-configuration). So the end is {d(c(nil()))}. c6287's free model, with nil the empty list,
+#   is a model of the text. unwritable(SortL{}, kk:t356-list-off-range (1)) would claim that no term of
+#   the text writes the empty list, which nil() does (OBLIGATIONS.md T3).
+#   What this control tells. Every reader of a hook name reads the decoded string (attrText, kore.k
+#   section 10): hookCand, hookAttrIs, and so hookOf, hookIs and the hook index. On a reading of the
+#   spelling, nil has no role and kore.k answers unwritable here.
+
+[inputs]
+DEF = { "$file" = "c7512-collwrite2-t405-escaped-unit-hook-writer.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7512-COLLWRITE2-T405-ESCAPED-UNIT-HOOK-WRITER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

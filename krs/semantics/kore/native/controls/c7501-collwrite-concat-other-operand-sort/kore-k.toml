@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7501-collwrite-concat-other-operand-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane COLLWRITE (ASTRAVERIFY2's REV5-04): native/controls/c6267-k224b-held-dv-make-zero-written's text
+#   with a second list sort Other (hook{}("LIST.List"), element otherEl at (KItem) : Other, hooked
+#   LIST.element) and A : (Other, Other) -> L hooked LIST.concat added, nothing applying them. The start
+#   is mk(2, k(1)), and no rewrite axiom is written.
+#   The value. k(1) is one element in every model: k's one-value sentence is written, and 1 is an Int
+#   literal of N (kk:t405-hook-attribute [ruling.kore] (2), (11)). kk:t356-list-off-range (1) states
+#   makeList(n, v) at n >= 0 under every reading of its open points: the list of n items each v, here
+#   the list [k(1), k(1)] of L, one element in every model.
+#   The writing. L's symbols write it: el at (KItem) : L hooked LIST.element and cat at (L, L) : L hooked
+#   LIST.concat, each at the library signature (kk:t405-hook-attribute [ruling.kore] (2)), so
+#   cat(el(k(1)), el(k(1))) denotes [k(1), k(1)] (kk:t34-collection-values [ruling.kore] (2), (3)). A is
+#   hooked LIST.concat at result L, but its operands are of sort Other, and the domain test of t405
+#   [ruling.kore] (2) does not make Other and L one sort: A applied to two terms of L fails condition 1b
+#   of a valid pattern (kore-syntax.md:323-330, kk:t412-ill-sorted-application (1), (3)), so A(E, E) is
+#   no writing of the value.
+#   The end. No rewrite axiom is written, so Fin is what the start denotes in every model, the one list
+#   [k(1), k(1)] (kk:t06-final-configuration [ruling] (1)), written with L's own symbols.
+#   What this control tells. Before COLLWRITE the list writer took the least symbol by name of the
+#   LIST.concat hook at result L whose places pass c1Sig's domain test, which reads Other as a List
+#   place, so it wrote A(el(k(1)), el(k(1))). roleShape (kore.k section 12) keeps only a concatenation
+#   at (L, L) -> L, and wellFormedEnd (section 5) reads every final with the validity check.
+
+[inputs]
+DEF = { "$file" = "c7501-collwrite-concat-other-operand-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7501-COLLWRITE-CONCAT-OTHER-OPERAND-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
