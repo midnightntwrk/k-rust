@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+Round 10, R10-HOST-03-B.
+Top intersected with top holds everywhere (kk:t745).
+At the same three singleton arguments the rank 40 premise therefore excludes the owise equation everywhere (kk:t12, kk:t746).
+Only the separate equation for g fixes its value, nine, and there is no rewrite (kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("9")']

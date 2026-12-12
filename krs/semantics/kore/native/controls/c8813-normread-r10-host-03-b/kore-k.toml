@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8813-normread-r10-host-03-b.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 10, R10-HOST-03-B.
+#   Top intersected with top holds everywhere (kk:t745).
+#   At the same three singleton arguments the rank 40 premise therefore excludes the owise equation everywhere (kk:t12, kk:t746).
+#   Only the separate equation for g fixes its value, nine, and there is no rewrite (kk:t06).
+
+[inputs]
+DEF = { "$file" = "c8813-normread-r10-host-03-b.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\"))))" } }]

@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8805-normread-coll-04-b.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 10, COLL-04-B.
+#   An element variable intersected with top denotes the same singleton (kk:t745, kk:t750).
+#   The sole rule thus takes r(X) to a for every list X.
+#   Under the defaults k at zero supplies one item and making zero copies gives the empty list (kk:t356).
+#   The start takes that step, and the negated intersection makes a disjoint from every left instance, hence final (kk:t02, kk:t06).
+#   The strict end depends on a producing a single successor. Its constructor, functional and injective marks leave the count open as in c6263 (kk:t400, kk:t397, kk:t493).
+
+[inputs]
+DEF = { "$file" = "c8805-normread-coll-04-b.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

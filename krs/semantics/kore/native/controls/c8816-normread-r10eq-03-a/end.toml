@@ -1,0 +1,15 @@
+module = "ORDER"
+argument = '''
+Round 10, R10EQ-03-A.
+The existential equalities give a, b and h one value each, and the disjunction covers D by a and b.
+At every input a rank 50 membership therefore holds and forces f to denote nothing (kk:t746, kk:t12).
+The rank 60 equation at a changes neither rank 50 premise in either sentence order.
+The sole rule matches go but its result f(h()) has no element. Under applied-blocks, go is not final and has no successor. Under undefined-rhs-does-not-block, go is final (kk:t03, kk:t06).
+'''
+
+[[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }
+finals = []

@@ -1,0 +1,11 @@
+module = "GUARD"
+argument = '''
+Round 10, R10EQ-04-A.
+The two strings decode alike (kk:t405), but 7.0 is no Int numeral and the domain value D need not be inhabited.
+Membership of D in itself tests nonemptiness of its intersection with itself, exactly ceil(D) (kk:t746).
+Reassociating the left side and intersecting with top leaves the same guard (kk:t745).
+Where it holds go steps to ok, apart from go and final. Elsewhere go itself is final (kk:t06).
+'''
+
+[[end]]
+finals = ['\and{SortS{}}(Lblok{}(), \ceil{SortN{}, SortS{}}(\dv{SortN{}}("7.0")))', '\and{SortS{}}(Lblgo{}(), \not{SortS{}}(\ceil{SortN{}, SortS{}}(\dv{SortN{}}("7.0"))))']

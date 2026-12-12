@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+Round 10, COLL-05-A.
+The universal negation excludes every element of the indicated injection image, since intersecting with top leaves the image unchanged (kk:t745, kk:t750).
+Application extends pointwise, so the empty first argument makes the start empty (kk:t30).
+There is no initial state and hence no final state (kk:t06).
+'''
+
+[[end]]
+finals = []

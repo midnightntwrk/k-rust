@@ -1,0 +1,16 @@
+module = "STEP"
+argument = '''
+Round 10, COLL-04-B.
+An element variable intersected with top denotes the same singleton (kk:t745, kk:t750).
+The sole rule thus takes r(X) to a for every list X.
+Under the defaults k at zero supplies one item and making zero copies gives the empty list (kk:t356).
+The start takes that step, and the negated intersection makes a disjoint from every left instance, hence final (kk:t02, kk:t06).
+The strict end depends on a producing a single successor. Its constructor, functional and injective marks leave the count open as in c6263 (kk:t400, kk:t397, kk:t493).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals = ['Lbla{}()']

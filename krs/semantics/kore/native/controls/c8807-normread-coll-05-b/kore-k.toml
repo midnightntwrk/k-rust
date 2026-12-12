@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8807-normread-coll-05-b.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 10, COLL-05-B.
+#   The universal negation excludes every element of the indicated injection image, since intersecting with top leaves the image unchanged (kk:t745, kk:t750).
+#   Application extends pointwise, so the empty first argument makes the start empty (kk:t30).
+#   There is no initial state and hence no final state (kk:t06).
+
+[inputs]
+DEF = { "$file" = "c8807-normread-coll-05-b.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

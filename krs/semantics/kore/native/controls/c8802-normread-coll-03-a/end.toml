@@ -1,0 +1,11 @@
+module = "BARE"
+argument = '''
+Round 10, COLL-03-A.
+The bare equality identifies c(X) with a at every list X, since intersecting a with the whole carrier leaves a (kk:t745, kk:t746).
+The written existential equalities give each side one value.
+The constructor k at zero supplies at least one item (kk:t400). Making zero copies of any such item gives the same empty list (kk:t356).
+The start therefore denotes a and no rewrite is written (kk:t06).
+'''
+
+[[end]]
+finals = ['Lbla{}()']

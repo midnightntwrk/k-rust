@@ -1,0 +1,10 @@
+module = "ANY"
+argument = '''
+Round 10, R10EQ-05-A.
+The existential equality gives a one value. Both intersections with top denote a (kk:t745).
+Assigning that value to X satisfies the membership and entails the ceil (kk:t746).
+The conclusion therefore identifies k(a) with done. There are no rewrite axioms, so this is the full end (kk:t06).
+'''
+
+[[end]]
+finals = ['Lbldone{}()']

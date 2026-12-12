@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8809-normread-coll-06-b.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 10, COLL-06-B.
+#   The equation fixes f(X) at zero for every list X (kk:t11, kk:t12).
+#   The bare equality agrees, since both 0 and 00 denote that integer at the INT.Int hook (kk:t405, kk:t466).
+#   The constructor k at zero supplies at least one item (kk:t400). Making zero copies of any such item gives the same empty list (kk:t356).
+#   Thus the start denotes r(0) and there are no steps (kk:t06).
+
+[inputs]
+DEF = { "$file" = "c8809-normread-coll-06-b.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

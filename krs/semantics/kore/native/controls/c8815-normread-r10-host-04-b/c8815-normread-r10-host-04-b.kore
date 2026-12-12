@@ -1,0 +1,11 @@
+[]
+module MAIN
+  sort SortS{} []
+  sort SortEight{} []
+  sort Sort16{} []
+  hooked-sort SortM{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  symbol Lblc{}(SortM{SortEight{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblround{W1, W2}(SortM{W2}) : SortM{W1} [function{}(), hook{}("MINT.round")]
+  claim{} \equals{SortM{SortEight{}}, SortS{}}(\dv{SortM{SortEight{}}}("0p8"), \dv{SortM{SortEight{}}}("0p16")) []
+  axiom{R} \exists{R}(Val:SortM{SortEight{}}, \and{R}(\equals{SortM{SortEight{}}, R}(Val:SortM{SortEight{}}, Lblround{SortEight{}, Sort16{}}(K0:SortM{Sort16{}})), \top{R}())) []
+endmodule []

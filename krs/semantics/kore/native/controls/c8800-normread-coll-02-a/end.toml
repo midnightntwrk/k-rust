@@ -1,0 +1,11 @@
+module = "PREMISE"
+argument = '''
+Round 10, COLL-02-A.
+Every bracketing of four tops is the whole carrier (kk:t745).
+The sole equation therefore fixes f(X) at zero for every list X (kk:t11, kk:t12).
+The constructor k at zero supplies at least one item (kk:t400). Making zero copies of any such item gives the same empty list (kk:t356).
+Thus the start denotes r(0) and there are no steps (kk:t06).
+'''
+
+[[end]]
+finals = ['Lblr{}(\dv{SortN{}}("0"))']
