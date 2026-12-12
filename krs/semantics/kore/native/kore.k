@@ -932,6 +932,7 @@ module KORE-NATIVE
                | canonSorted(Bool, KoreSort, Ops) [function, total, symbol(canonSorted)]
   syntax Exps ::= canonAll(Map, Map, List) [function, total, symbol(canonAll)]
   syntax KorePattern ::= canonFold(Bool, KoreSort, List) [function, total, symbol(canonFold)]
+                       | canonMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(canonMeet)]
                        | canonDv(Map, KoreSort, KoreString, DecLit) [function, total, symbol(canonDv)]
                        | canonInteger(KoreSort, String, IntLit) [function, total, symbol(canonInteger)]
   rule canonPat(_, Th, `kore'ElemVar`(N:KoreId, S:KoreSort)) => expd(`kore'ElemVar`(N, substSort(Th, S)))
@@ -951,8 +952,14 @@ module KORE-NATIVE
   rule canonSorted(_, _, opsStop(T)) => expStop(T)
   rule canonFold(true, S:KoreSort, .List) => \top { S } ( )
   rule canonFold(true, _, ListItem(P:KorePattern)) => P
-  rule canonFold(true, S:KoreSort, ListItem(P:KorePattern) L)
-    => \and { S } ( `kore'Patterns`(P, `kore'Patterns`(canonFold(true, S, L), .KorePatterns)) ) requires L =/=K .List
+  rule canonFold(true, S:KoreSort, ListItem(P:KorePattern) ListItem(Q:KorePattern) L)
+    => canonMeet(S, P, canonFold(true, S, ListItem(Q) L))
+  // t411 reads a bare set variable beside the remaining conjuncts on the right.
+  // Place a leading set variable there by commutativity, always after sorting.
+  rule canonMeet(S:KoreSort, V:KoreSetVar, P:KorePattern)
+    => \and { S } ( `kore'Patterns`(P, `kore'Patterns`(V, .KorePatterns)) )
+  rule canonMeet(S:KoreSort, P:KorePattern, Q:KorePattern)
+    => \and { S } ( `kore'Patterns`(P, `kore'Patterns`(Q, .KorePatterns)) ) [owise]
   rule canonFold(false, S:KoreSort, ListItem(P:KorePattern) ListItem(Q:KorePattern) L)
     => \or { S } ( `kore'Patterns`(P, `kore'Patterns`(canonFold(false, S, ListItem(Q) L), .KorePatterns)) ) requires L =/=K .List
   rule canonFold(false, S:KoreSort, L) => \or { S } ( toPats(L) ) [owise]
@@ -5905,11 +5912,11 @@ module KORE-NATIVE
   // P's one equation, kompile's unconditional form: P(X) with the premise \and(\top, \and(\in(X, Y), \top))
   // and the right side \and(M, \top), M the product of Y and a literal.
   rule invFactor(At, E, Eq) => litFactor(invLit(At, E, Eq))
-  // Both read as their conjuncts (ACREAD, conjNoTop), whatever their order and nesting: the premise's
-  // one conjunct \in(X, Y), the right side's one conjunct M.
+  // In read form the premise is the membership itself and the right side is M.
+  // The same singleton X lies in Y precisely when their elements agree (t746).
   rule [acread-inverse-factor]: invLit(At, ListItem(eqn(_, _, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), .KorePatterns),
-                   \and { R:KoreSort } ( Ps:KorePatterns ), Q:KorePattern, _)), Eq)
-    => invLitBy(At, `kore'ElemVar`(X, S), conjNoTop(\and { R } ( Ps )), conjNoTop(Q))
+                   P:KorePattern, Q:KorePattern, _)), Eq)
+    => invLitBy(At, `kore'ElemVar`(X, S), ListItem(P), ListItem(Q))
     requires Eq ==K .List andBool domainSort(At, S, "INT.Int")
   rule invLit(_, _, _) => dvLitNone [owise]
   rule invLitBy(At, `kore'ElemVar`(X:KoreId, S:KoreSort),
@@ -16496,6 +16503,9 @@ module KORE-NATIVE
   rule [t405-hook-anywhere]: ev(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
     => evAppAt(h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule ev(_, _, _, _, \bottom { _:KoreSort } ( )) => vals(.List)
+  // A meet with \top can leave this predicate alone on a right side (c7310/11).
+  // The complement of the whole carrier is empty at every valuation (kk:t745).
+  rule ev(_, _, _, _, \not { _:KoreSort } ( \top { _:KoreSort } ( ) )) => vals(.List)
   // A conjunction whose conjuncts, nested conjunctions flattened (conjOf), are at most one term T
   // and one or more predicates (READORD). \and is the meet of sets, associative and commutative, so
   // the grouping and the order of the conjuncts change nothing it denotes; and a predicate denotes

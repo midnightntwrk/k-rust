@@ -1,0 +1,15 @@
+module = "TOK"
+argument = '''
+The sort has domain values and no hook. Under distinct-elements (kk:t440-hookless-token-dv)
+the decoded strings 007 and 7 name distinct elements. The only rule steps from 007,
+so the start 7 admits no step (kk:t02) and is final (kk:t06). The choice matters because
+every-string-one-element permits a model identifying 007 with 7 and separating x from both.
+There the rule applies and x is final.
+'''
+
+[[end]]
+open = "kk:t440-hookless-token-dv"
+
+[default_end]
+finals = ['\dv{SortT{}}("7")']
+defaults = { hookless-token-literal = "distinct-elements" }
