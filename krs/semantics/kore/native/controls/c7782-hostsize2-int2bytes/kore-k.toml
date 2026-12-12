@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7782-hostsize2-int2bytes.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T2HALT-09. Both marks identify big endian by kk:t790-hook-constant-recognition.
+#   The low 2^60 bytes of zero are all zero by kk:t180-int2bytes-length (1)-(2), and kk:t720-bytes-empty-length-concat-reverse (3) counts exactly that many.
+#   No rewrite applies, so this count is the only final by kk:t06-final-configuration (1).
+
+[inputs]
+DEF = { "$file" = "c7782-hostsize2-int2bytes.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "HOSTSIZE2"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1152921504606846976\\\"\",\"KoreString\"))))" } }]

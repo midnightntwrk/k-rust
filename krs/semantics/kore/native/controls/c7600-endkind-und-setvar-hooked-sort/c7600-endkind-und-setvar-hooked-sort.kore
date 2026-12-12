@@ -1,0 +1,10 @@
+[]
+module C7600-ENDKIND-UND-SETVAR-HOOKED-SORT
+  // S is declared by the sort keyword with a hook attribute: its carrier is the two Booleans (t405 (3))
+  sort SortS{} [hook{}("BOOL.Bool")]
+  symbol Lblz{}() : SortS{} []
+  symbol Lbla{}(SortS{}) : SortS{} []
+  symbol Lblb{}(SortS{}) : SortS{} []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{},R}(Val:SortS{}, Lblz{}())) []
+  axiom{} \rewrites{SortS{}}(Lbla{}(@X:SortS{}), Lblb{}(@X:SortS{})) []
+endmodule []

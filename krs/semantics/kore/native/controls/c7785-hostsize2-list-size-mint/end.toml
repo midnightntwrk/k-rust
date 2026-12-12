@@ -1,0 +1,10 @@
+module = "HOSTSIZE2"
+argument = '''
+T2HALT-12. The result sort supplies width 16777216 by kk:t800-mint-kore-width (4), with no MInt literal in the input.
+The two singletons concatenate to a sequence of length two by kk:t34-collection-values (3), even though their entries agree.
+Two fits the unsigned width, so kk:t456-list-mint-variants-off-range (4) gives the machine integer with unsigned value two.
+It also fits the signed range, so kk:t427-mint-literal-width (2) gives the spelling below.
+No rule steps, hence that value alone is final by kk:t06-final-configuration (1).
+'''
+[[end]]
+finals = ['\dv{SortM{Sort16777216{}}}("2p16777216")']

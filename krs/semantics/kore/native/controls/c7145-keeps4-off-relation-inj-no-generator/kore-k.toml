@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7145-keeps4-off-relation-inj-no-generator.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KEEPS4 (V-KEEPS3 KEEPS3-02 and lead L1): c1940's text with one more sentence, the one-value sentence
+#   of inj{Exp, Exp}, carrying functional{}() and no subsort attribute. Write Q for dblExp, j for inj{Int, Exp},
+#   h for inj{Exp, Exp}. The question is c1940's: whether some v of Exp has Q(v) = j(3).
+#   The strict end is c1940's, open on kk:t332-ovl-fun-lhs-int (its (3): a model with an infinite chain of
+#   Q-predecessors ending at j(3) satisfies the no-junk sentence).
+#   The default end. Under the registry's terms-only (rel51) with constructor-terms-finite's generated
+#   (kk:t710-ctor-terms-finite), every element of Exp is the value of a finite term of Exp's generators. Those
+#   are the symbols kk:t396-ctor-attribute-alone reason (14) counts: here Q, a member of the overload family
+#   named by symbol-overload{}() that carries no function{}() and no hook{}(), and j, the injection along the
+#   written relation (subsort{Int, Exp}()); Exp is plain, no symbol carries constructor{}() at Exp, and no other
+#   pair is written. h is the injection at a pair no subsort attribute writes, an ordinary symbol
+#   (kk:t413-inj-no-subsort-pair (4)), and no generator under reason (14): inj{S', S} is one only along the
+#   written relation. Its one-value sentence gives h one value at each element and nothing more. Its values are
+#   elements of Exp, so values of finite terms of Q and j, and it adds no base (lane KEEPS4's Q74, proposed:
+#   the generators are read off declarations, attributes and the written relation, never off an occurrence;
+#   an off-relation injection instance is no generator, applied or not; every kompiled text declares inj{From,
+#   To}, so read otherwise unmodified c1940 would lose the induction too). By induction on the term every
+#   element of Exp is an injected integer (Q(j(i)) = j(2 *Int i)), none is taken by Q to j(3), (1) does not
+#   apply, (2) gives done(1) alone (kk:t02-step-successors), final (kk:t06-final-configuration). The
+#   [default_end] is c1940's {done(1)}.
+#   What this control tells. The coverage reader counts no off-relation injection instance as a generator
+#   (kore.k section 3b, rule [keeps4-off-relation-inj-no-generator]); its alternative (the rule's right side
+#   false, every injection instance a generator) answers the unstated fact's ticket here and at c1940. Astra's
+#   V-KEEPS3 KEEPS3-02 reads Q73 (k-rust-a8, 2026-12-12) the other way: if a8 keeps Q73's off-relation clause,
+#   this end becomes c7131's conditioned pair and the rule's right side false.
+#   Under the registry's decided defaults (functional-attribute-meaning = functional-axiom, constructor-term-value-count = one-value) the argument above holds, and its end is the [default_end] below.
+
+[inputs]
+DEF = { "$file" = "c7145-keeps4-off-relation-inj-no-generator.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7145-KEEPS4-OFF-RELATION-INJ-NO-GENERATOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7680-endkind3-t409-conditioned-final-empty.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Constants a, b at S and k at N, each one-valued, a apart from b and from every h-term, b apart from every
+#   h-term, h unary from N to S and one-valued, f a function constant of N with no equation, f() apart from k.
+#   The bare axiom X = Y at N holds at every valuation exactly where N has one element
+#   (kk:t746-definedness-equality-membership (1)); k occupies it, and f() apart from k leaves f() empty
+#   (kk:t745-propositional-connectives-quantifiers (2)), which f's function bound permits (kk:t13-fn-no-equation
+#   [ruling.kore]: a residual's freedom is bounded by the other written axioms). So h(f()) is empty in every model.
+#   The rules: a => h(f()) at priority "-1", a => a at the default, h(X) => b. Under
+#   kk:t409-priority-not-numeral's decided default each class of the "-1" number is one interpretation. Below
+#   50 the first rule applies at a and blocks the loop (kk:t03-applied-rule-blocks, applied-blocks); its right
+#   side is empty, so a has no successor. At 50 and above, a's only successor is a. In every class the only
+#   state reached is a, a rule applies there, so it is never final (kk:t02-step-successors [ruling.kore] (1)-(3),
+#   kk:t06-final-configuration). The finals are [] in every class and every model, so the classes agree and the
+#   refusal's condition (../SCHEMA.md 2.3, refused) fails. Model: N = {k}, f empty, S = {a, b, h(k)} distinct,
+#   h(k) -> b, and the class's edges at a.
+#   kore.k does not read X = Y as bounding N, so it reads f() as a residual of unknown definedness, and the
+#   first class's final as \and(b, \ceil(f())). Since ENDKIND3 the comparison of the classes' ends (finalsCmp)
+#   reads a final as one element only where it is a term; a conditioned final makes the comparison not told,
+#   and the answer is the undecided ticket (N3 debt where the control is owed).
+#   What this control tells. A t409 refusal read from a conditioned final taken as an element (T3: refused
+#   where the end is []).
+
+[inputs]
+DEF = { "$file" = "c7680-endkind3-t409-conditioned-final-empty.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7680-ENDKIND3-T409-CONDITIONED-FINAL-EMPTY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

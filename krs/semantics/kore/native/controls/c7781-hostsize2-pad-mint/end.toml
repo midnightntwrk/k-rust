@@ -1,0 +1,11 @@
+module = "HOSTSIZE2"
+argument = '''
+T2HALT-08. The name, nat and suffix give width 64 by kk:t800-mint-kore-width (4).
+Both arguments have top bit zero, so both readings give length 2^60 and byte 7 by kk:t427-mint-literal-width (2) and kk:t538-bytes-mint-signedness (3).
+The fewest reading of kk:t181-pad-at-least adds 2^60 - 2 copies of byte 7 on the indicated side of the two bytes 97 and 98.
+By kk:t720-bytes-empty-length-concat-reverse the concatenation then denotes one sequence of 2^61 bytes.
+The start also denotes its own result under every other reading, whatever padding it assigns.
+With no rewrite axiom it denotes exactly the finals by kk:t06-final-configuration (1).
+'''
+[[end]]
+finals = ['cat{}(left{}(\dv{SortB{}}("ab"), \dv{SortM{Sort64{}}}("1152921504606846976p64"), \dv{SortM{Sort64{}}}("7p64")), right{}(\dv{SortB{}}("ab"), \dv{SortM{Sort64{}}}("1152921504606846976p64"), \dv{SortM{Sort64{}}}("7p64")))']
