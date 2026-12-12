@@ -1,0 +1,18 @@
+# NAMING4, R8B-05
+module = "M"
+argument = '''
+Q71 gives A < M{A}, so inj from A to B factors through M{A} by kk:t399 (3)-(5).
+The anywhere attribute on d excludes it from kk:t401 (4) and kk:t831. It may denote the image of some e in A.
+Take A the chain z_n from z plus e, all M instances and B copies with the evident inclusions, P free on its constructors.
+Let c shift the chain and fix e. This is injective, z is outside its image, and e has the finite representation c(inj{M{A},B}(d)) under kk:t396 (14), kk:t710 generated and kk:t711 injection-inclusion.
+Removing e and interpreting d at the image of z gives a model without a fixed point.
+By the written one-value sentences and check's injectivity, the start meets the diagonal exactly at Y = c(inj(Y)).
+Priority 40 gives found there and priority 50 gives other elsewhere. The two results are apart from check and final (kk:t396, kk:t02, kk:t06).
+The conditions state that partition at the start's valuation (kk:t423 (6)(ii)).
+'''
+
+[[end]]
+finals = [
+  '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{})))))''',
+  '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Lblc{}(inj{SortA{}, SortB{}}(Y:SortA{}))), \exists{SortP{}}(VarAlpha0:SortA{}, Lblcheck{}(VarAlpha0:SortA{}, VarAlpha0:SortA{}))))))''',
+]

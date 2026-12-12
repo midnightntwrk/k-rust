@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8111-naming4-nested-left.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c8111 and c8112 exchange the two conjuncts under Y. Both orders denote intersection (kk:t745 (2), DECISIONS F2).
+#   The two U binders have disjoint scopes even though one is nested under V.
+#   For each X, choose Y, the vacuous V and both U witnesses equal to X. All three equalities then hold together (kk:t750, kk:t746).
+#   The equation gives f(a) = c since meeting with top leaves c unchanged and a has one value (kk:t11, kk:t397).
+#   There are no rewrites, so c is final (kk:t06). A singleton carrier with constant functions satisfies the text.
+
+[inputs]
+DEF = { "$file" = "c8111-naming4-nested-left.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"c\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

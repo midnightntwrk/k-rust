@@ -1,0 +1,32 @@
+[]
+module M
+  sort B{} []
+  sort P{X} []
+  sort T{} []
+  sort H{X} []
+  sort D{} []
+  symbol inj{U,V}(U) : V [sortInjection{}()]
+  symbol a{}() : P{B{}} [functional{}()]
+  symbol c{}() : B{} [functional{}()]
+  symbol e{}() : T{} []
+  symbol q{}(B{},B{}) : T{} [unit{}(e{}())]
+
+  axiom{R} \exists{R}(
+    V:B{},
+    \equals{B{},R}(
+      V:B{},
+      inj{P{B{}},B{}}(X:P{B{}})))
+    [subsort{P{B{}},B{}}()]
+
+  axiom{} \not{T{}}(
+    \and{T{}}(
+      q{}(X:B{},Y:B{}),
+      e{}()))
+    [subsort{B{},P{B{}}}()]
+
+  axiom{} \equals{B{},B{}}(X:B{},Y:B{}) []
+
+  axiom{X} \rewrites{B{}}(
+    inj{P{B{}},B{}}(a{}()),
+    c{}()) [subsort{H{X},D{}}()]
+endmodule []

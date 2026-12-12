@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8110-naming4-unit-void.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The only pairs have endpoints among P{B}, B, the instances of H and D (kk:t399 (4), Q71).
+#   In particular T cannot reach B, even by a chain. Neither argument of q(B,B) can take its result sort T.
+#   Under kk:t100-ctor-unit (2)(i) the unit states nothing, so (4)(a) keeps the apartness of q and e, including its B < P{B} attribute.
+#   The reverse pair thus prevents separation by kk:t401 (4).
+#   At every valuation X:B equals Y:B, so the nonempty carrier B is a singleton.
+#   The constants a and c have one value by kk:t397 and the forward injection has one by its written sentence.
+#   Hence the only rule takes c back to c at every instance. No final is reachable (kk:t02, kk:t06).
+#   For consistency take B and P{B} singleton with the unique maps, T two elements with q and e constant at different ones, each H instance singleton with its own distinct image in D, and all remaining P instances singleton.
+
+[inputs]
+DEF = { "$file" = "c8110-naming4-unit-void.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

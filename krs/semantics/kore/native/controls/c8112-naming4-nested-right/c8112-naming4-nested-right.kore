@@ -1,0 +1,25 @@
+[]
+module M
+  sort S{} []
+  symbol a{}() : S{} [functional{}()]
+  symbol c{}() : S{} [functional{}()]
+  symbol f{}(S{}) : S{} [function{}()]
+
+  axiom{R} \implies{R}(
+    \exists{R}(
+      Y:S{},
+      \and{R}(
+        \exists{R}(
+          V:S{},
+          \exists{R}(
+            U:S{},
+            \and{R}(
+              \equals{S{},R}(U:S{},X:S{}),
+              \equals{S{},R}(Y:S{},U:S{})))),
+        \exists{R}(
+          U:S{},
+          \equals{S{},R}(U:S{},X:S{})))),
+    \equals{S{},R}(
+      f{}(X:S{}),
+      \and{S{}}(c{}(),\top{S{}}()))) []
+endmodule []

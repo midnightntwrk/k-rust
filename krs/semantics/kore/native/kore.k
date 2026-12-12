@@ -1784,6 +1784,7 @@ module KORE-NATIVE
   // order of the conjuncts, makes the sentence t100's erratum.
   syntax UnitMark ::= "markNone"    [symbol(markNone)]
                     | "markNamed"   [symbol(markNamed)]
+                    | "markShape"   [symbol(markShape)]
                     | "markUnnamed" [symbol(markUnnamed)]
   syntax UnitMark ::= unitMark(Map, Map, KoreSymbolId)  [function, total, symbol(unitMark)]   // symbols, attributes
                     | markIn(Map, List, UnitMark)        [function, total, symbol(markIn)]
@@ -1805,11 +1806,17 @@ module KORE-NATIVE
   rule [t100-unit-undeclared-no-mark]: markOf(false) => markNone
   rule markNone    |M M           => M
   rule markNamed   |M _           => markNamed
+  rule markShape   |M markNamed   => markNamed
+  rule markShape   |M markNone    => markShape
+  rule markShape   |M markShape   => markShape
+  rule markShape   |M markUnnamed => markShape
+  rule markUnnamed |M markShape   => markShape
   rule markUnnamed |M markNamed   => markNamed
   rule markUnnamed |M markUnnamed => markUnnamed
   rule markUnnamed |M markNone    => markUnnamed
   syntax String ::= t100Of(UnitMark) [function, total, symbol(t100Of)]
   rule t100Of(markNamed)   => "kk:t100-ctor-unit"
+  rule t100Of(markShape)   => ticketUnitShape()
   rule t100Of(markUnnamed) => ticketUnitUndeclared()
   rule t100Of(markNone)    => ""
   // t100 (4)'s errata are of a symbol whose unit{}() is of no shape of (2) (i) (k-rust-a8's ruling
@@ -1833,7 +1840,25 @@ module KORE-NATIVE
   // errata at a symbol carrying unit{}(e()) of any shape, t100 (4) before this ruling.
   syntax UnitMark ::= erratumMark(Map, Map, KoreSymbolId) [function, total, symbol(erratumMark)]   // symbols, attributes
                     | voidMark(UnitMark, UnitLaw)          [function, total, symbol(voidMark)]
-  rule erratumMark(Sy, At, F:KoreSymbolId) => voidMark(unitMark(Sy, At, F), unitOf(Sy, At, F))
+  // R8B-01. unitOther with a schema is a refusal to decide, insufficient
+  // to drop a sentence (and with it possibly a subsort edge). Test the
+  // two places twice, first admitting only proved pairs, then every
+  // possible pair. The test is monotone. If the answers differ, stop at
+  // errataCheck unless the other symbol already establishes the erratum.
+  syntax UnitMark ::= shapeMark(UnitMark, UnitLaw, Map, Map, KoreSymbolId) [function, total, symbol(shapeMark)]
+                    | schemaMark(Map, KItem, List, Set, List) [function, total, symbol(schemaMark)]
+                    | placesMark(Bool, Bool) [function, total, symbol(placesMark)]
+  rule erratumMark(Sy, At, F:KoreSymbolId) => shapeMark(unitMark(Sy, At, F), unitOf(Sy, At, F), Sy, At, F)
+  rule shapeMark(markNamed, unitOther, Sy, At, F:KoreSymbolId)
+    => schemaMark(Sy, Sy:Map [ F ] orDefault F, namedUnits(Sy, unitAttrs(attrsAt(At, F))), theoryClosure(At), theoryPairs(At))
+    requires schemaAny in theoryClosure(At)
+  rule shapeMark(M, U, _, _, _) => voidMark(M, U) [owise]
+  rule schemaMark(Sy, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), Us, Rel, Ps)
+    => placesMark(unitFormSorted(Sy, As, R, Us, unitQuery(Rel, Ps, false)), unitFormSorted(Sy, As, R, Us, unitQuery(Rel, Ps, true)))
+  rule schemaMark(_, _, _, _, _) => markShape [owise]
+  rule placesMark(true, _) => markNamed
+  rule placesMark(false, false) => markNone
+  rule placesMark(false, true) => markShape
   rule [t100-erratum-unit-void]: voidMark(_:UnitMark, unitVoid) => markNone
   rule voidMark(M:UnitMark, _) => M [owise]
   // The theory read is unsupported where some axiom has t100's form at symbols whose unit
@@ -1843,7 +1868,7 @@ module KORE-NATIVE
   // kk:t833-erratum-parametric-variant reads the variant as a fact.)
   syntax Check ::= errataCheck(ErrCx, List) [function, total, symbol(errataCheck)]   // a List of axiom sentences
   syntax Bool  ::= errataTicket(String)     [function, total, symbol(errataTicket)]
-  rule errataTicket(T) => T ==String ticketUnitUndeclared()
+  rule errataTicket(T) => T ==String ticketUnitUndeclared() orBool T ==String ticketUnitShape()
   rule errataCheck(_, .List) => pass
   rule [errata-ticket]: errataCheck(Ec, ListItem(S:KoreSentence) L) => partial(erratumOf(Ec, S)) &&C errataCheck(Ec, L)
     requires errataTicket(erratumOf(Ec, S))
@@ -2011,14 +2036,14 @@ module KORE-NATIVE
   syntax UnitLaw ::= unitSplit(UnitLaw, Map, KItem, List, KItem) [function, total, symbol(unitSplit)]   // unitBy's answer, symbols, F's entry, its named unit attributes, unitSubKey's entry
   syntax Bool ::= unitArgFits(KoreSorts, MaybeSort, Set) [function, total, symbol(unitArgFits)]   // c's argument sorts, a sort, the closed subsort relation
   syntax MaybeSort ::= unitSortOf(KItem) [function, total, symbol(unitSortOf)]   // e's entry
-  syntax Set ::= unitSubOf(List) [function, total, symbol(unitSubOf)]   // the axioms of the scope, Held items
+  syntax Map ::= unitContext(Map, List) [function, total, symbol(unitContext)]   // attributes, subsort pairs before errata
   syntax KItem ::= "unitSubKey" [symbol(unitSubKey)]
   // The test reads the written pairs' closure, which holds every instance of the relation only where
   // no written pair is a schema (DECISIONS F4, Q71): a schema T < U{X} supplies T < U{T}, which the
   // closure lacks, so a place it leaves unfitted may fit at an instance. So (i) is read only where the
   // relation holds no schema (schemaAny, section 18; NAMING3, review R7A-03: c7844 read (i) and kept
   // t100 (4)(a)'s apartness, where its ground twin c7845 reads (ii)); with one, the shape stays
-  // unitOther, its ticket. A finer reading asks subAsk (section 18) at each place.
+  // unitOther, its ticket. Only erratumMark needs the finer reading at each place.
   rule [t100-unit-shape-no-form]: unitSplit(unitOther, Sy, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), Us:List, Rel:Set)
     => unitVoid
     requires Us =/=K .List andBool notBool schemaAny in Rel andBool notBool unitFormSorted(Sy, As, R, Us, Rel)
@@ -2036,25 +2061,30 @@ module KORE-NATIVE
   // Until LATENTERR (DEEPREVIEW K182, K017's residue) the test was (i)'s sufficient condition alone,
   // the operand and the unit each fitting some argument, possibly the same one, at exactly one unit
   // attribute (mutation t100-unit-form-one-place).
-  syntax Bool ::= unitFormSorted(Map, KoreSorts, KoreSort, List, Set)  [function, total, symbol(unitFormSorted)]   // symbols, c's argument sorts, its result sort, its named unit attributes, the closed subsort relation
-                | unitTwoPlaces(KoreSorts, MaybeSort, MaybeSort, Set) [function, total, symbol(unitTwoPlaces)]  // c's argument sorts, the operand's sort, the unit's
-                | unitPlace(KoreSort, MaybeSort, Set)                  [function, total, symbol(unitPlace)]
-                | unitSomePlace(KoreSorts, MaybeSort, Set)             [function, total, symbol(unitSomePlace)]
+  // The last argument is the ground closure or a query admitting subMaybe iff requested.
+  syntax KItem ::= unitQuery(Set, List, Bool) [symbol(unitQuery)]
+  syntax Bool ::= unitFormSorted(Map, KoreSorts, KoreSort, List, KItem) [function, total, symbol(unitFormSorted)]
+                | unitTwoPlaces(KoreSorts, MaybeSort, MaybeSort, KItem) [function, total, symbol(unitTwoPlaces)]
+                | unitPlace(KoreSort, MaybeSort, KItem)                 [function, total, symbol(unitPlace)]
+                | unitSomePlace(KoreSorts, MaybeSort, KItem)           [function, total, symbol(unitSomePlace)]
   syntax MaybeSort ::= unitAttrSort(Map, KItem) [function, total, symbol(unitAttrSort)]   // symbols, a unit attribute
   rule unitFormSorted(_, _, _, .List, _) => false
-  rule unitFormSorted(Sy:Map, As:KoreSorts, R:KoreSort, ListItem(U:KItem) Us:List, Rel:Set)
+  rule unitFormSorted(Sy:Map, As:KoreSorts, R:KoreSort, ListItem(U:KItem) Us:List, Rel:KItem)
     => unitTwoPlaces(As, someSort(R), unitAttrSort(Sy, U), Rel) orBool unitFormSorted(Sy, As, R, Us, Rel)
   rule unitAttrSort(Sy, `kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(E:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns)))
     => unitSortOf(Sy:Map [ E ] orDefault E)
   rule unitAttrSort(_, _) => noSort [owise]
-  rule [t100-unit-form-two-places]: unitTwoPlaces(`kore'Sorts`(A:KoreSort, As:KoreSorts), O:MaybeSort, U:MaybeSort, Rel:Set)
+  rule [t100-unit-form-two-places]: unitTwoPlaces(`kore'Sorts`(A:KoreSort, As:KoreSorts), O:MaybeSort, U:MaybeSort, Rel:KItem)
     => (unitPlace(A, O, Rel) andBool unitSomePlace(As, U, Rel))
        orBool (unitPlace(A, U, Rel) andBool unitSomePlace(As, O, Rel))
        orBool unitTwoPlaces(As, O, U, Rel)
   rule unitTwoPlaces(.KoreSorts, _, _, _) => false
   rule unitPlace(A:KoreSort, someSort(S:KoreSort), Rel:Set) => A ==K S orBool subBelow(S, A) in Rel
+  rule unitPlace(A:KoreSort, someSort(S:KoreSort), unitQuery(Rel, Ps, false)) => A ==K S orBool subKnown(Rel, Ps, S, A)
+  rule unitPlace(A:KoreSort, someSort(S:KoreSort), unitQuery(Rel, _, true)) => A ==K S orBool subMay(Rel, S, A)
   rule unitPlace(_, noSort, _) => true
-  rule unitSomePlace(`kore'Sorts`(A:KoreSort, As:KoreSorts), X:MaybeSort, Rel:Set) => unitPlace(A, X, Rel) orBool unitSomePlace(As, X, Rel)
+  rule unitPlace(_, _, _) => false [owise]
+  rule unitSomePlace(`kore'Sorts`(A:KoreSort, As:KoreSorts), X:MaybeSort, Rel:KItem) => unitPlace(A, X, Rel) orBool unitSomePlace(As, X, Rel)
   rule unitSomePlace(.KoreSorts, _, _) => false
   // Some argument sort is S or above S. A unit whose sort is not read (noSort: e declared with
   // sort parameters or arguments, or by no symbol sentence) fits, so it decides nothing.
@@ -2074,7 +2104,14 @@ module KORE-NATIVE
   syntax Set ::= unitSubBy(List)      [function, total, symbol(unitSubBy)]   // the written pairs
                | unitSubAt(Map, List) [function, total, symbol(unitSubAt)]   // each sort's written supersorts, the written pairs
                | closePairs(List)     [function, total, symbol(closePairs)]
-  rule unitSubOf(Hs) => unitSubBy(subPairs(Hs))
+  // Only attributes are needed here. Exclude claims before consulting a
+  // convention (Q65, Q72), just as at theoryHeld after alias expansion.
+  syntax List ::= unitPairs(List) [function, total, symbol(unitPairs)]
+  rule unitPairs(.List) => .List
+  rule unitPairs(ListItem(axiom { _:KoreSortVars } _:KorePattern `kore'Attrs`(As:KoreAppList)) L)
+    => subPairsIn(attrList(As)) unitPairs(L)
+  rule unitPairs(ListItem(_) L) => unitPairs(L) [owise]
+  rule unitContext(At, Ps) => At:Map [ unitSubKey <- closePairs(Ps) ] [ theoryPairsKey <- Ps ]
   rule closePairs(Ps) => unitSubBy(Ps)
   rule unitSubBy(Ps) => unitSubAt(supersOf(Ps, .Map), Ps)
   rule unitSubAt(M, Ps) => subClosure(M, Ps) |Set schemaItems(M, Ps)
@@ -2125,7 +2162,7 @@ module KORE-NATIVE
   // (unitSubKey), which t100 (2)'s shape test reads at erratumMark (above); an alias expands no
   // attribute, so the relation is the expanded axioms' too.
   rule <k> judge(sig(So, Sy, Ax, C), Cm, Ad, Cs)
-        => aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad, errCx(Sy, At [ unitSubKey <- unitSubOf(statedOf(Ax) rulesOf(Ax)) ], Cs)) </k>
+        => aliasRead(axiomsRead(names(So, Sy), Ad, Ax), C &&C Cm, Ad, errCx(Sy, unitContext(At, unitPairs(theoryIn(Ax))), Cs)) </k>
        <sorts> _ => So </sorts>
        <symbols> _ => Sy </symbols>
        <attrs> At => At:Map [ cellsKey <- Cs ] </attrs>   // the cell declarations, for c1Sym's cell test (cellsIn, section 12)
@@ -5345,17 +5382,25 @@ module KORE-NATIVE
   rule linvInjAll(Fa, ListItem(_) L, K:KoreId) => linvInjAll(Fa, L, K) [owise]
   rule linvInjSym(facts(_, _, In, _, _), G:KoreSymbolId, .KoreSorts) => G in In
   rule linvInjSym(facts(_, _, _, At, Sy), G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)))
-    => injSym(Sy, At, G) andBool subBelow(A, S) in theoryClosure(At) andBool notBool (S ==K A orBool subBelow(S, A) in theoryClosure(At))
+    => injSym(Sy, At, G) andBool subBelow(A, S) in theoryClosure(At) andBool S =/=K A andBool subAsk(theoryClosure(At), S, A) ==K subNo
   rule linvInjSym(_, _, _) => false [owise]
   rule linvListHas(.List, _) => false
   rule linvListHas(ListItem(X) L, F:KoreSymbolId) => X ==K F orBool linvListHas(L, F)
   rule linvApplies(Q:KorePattern, F:KoreSymbolId) => linvListHas(symsList(Q), F)
+  // Compare copies by the same equality that linvOkEq reads (R8B-06, c8116/7).
+  // Meeting the result with top in either order is the identity (t745).
+  // Keep the whole premise, sorts and left side. In particular two different
+  // images constraining one projection must still count against each other.
+  syntax KorePattern ::= linvKey(KorePattern) [function, total, symbol(linvKey)]
+  rule linvKey(\implies { S:KoreSort } ( P:KorePattern , E:KorePattern )) => \implies { S } ( P , linvKey(E) )
+  rule linvKey(\equals { S:KoreSort , T:KoreSort } ( A:KorePattern , B:KorePattern )) => \equals { S , T } ( A , andTop(B) )
+  rule linvKey(P:KorePattern) => P [owise]
   // The other sentences applying F (claims are no sentences of the theory).
   rule linvOthers(.List, _, _, _, _, _, _) => true
   // Ss is symsList(Q) (linvSens), so linvListHas(Ss, F) is linvApplies(Q, F).
   rule linvOthers(ListItem(linvSen(Q:KorePattern, As:List, Ss:List)) L, St, F:KoreSymbolId, Self:KorePattern, ImgL, Kp:KorePattern, Seen)
     => linvOther(St, F, Q, ImgL, Kp, Seen) andBool linvOthers(L, St, F, Self, ImgL, Kp, Seen)
-    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool Q =/=K Self andBool linvListHas(Ss, F)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvKey(Q) =/=K linvKey(Self) andBool linvListHas(Ss, F)
   rule linvOthers(ListItem(_) L, St, F:KoreSymbolId, Self, ImgL, Kp, Seen) => linvOthers(L, St, F, Self, ImgL, Kp, Seen) [owise]
   rule linvOther(St, F:KoreSymbolId, Q:KorePattern, ImgL, Kp:KorePattern, _)
     => ovlOneValue(Q) orBool linvDom(Q, F, ImgL, Kp, notBool linvAnyUse(St, F, Q))
@@ -5399,7 +5444,7 @@ module KORE-NATIVE
   // and the disjunction is the rest's, the [owise] rule.
   rule linvAnyUseIn(ListItem(linvSen(Q:KorePattern, _, Ss:List)) L, F:KoreSymbolId, D:KorePattern)
     => linvIsUseOf(linvEqOf(Q), F, Q) orBool linvAnyUseIn(L, F, D)
-    requires Q =/=K D andBool linvListHas(Ss, F)
+    requires linvKey(Q) =/=K linvKey(D) andBool linvListHas(Ss, F)
   rule linvAnyUseIn(ListItem(_) L, F:KoreSymbolId, D) => linvAnyUseIn(L, F, D) [owise]
   syntax Bool ::= linvIsUseOf(KorePattern, KoreSymbolId, KorePattern) [function, total, symbol(linvIsUseOf)]
   rule linvIsUseOf(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), F:KoreSymbolId, Q:KorePattern)
@@ -5442,9 +5487,9 @@ module KORE-NATIVE
   // false, the pair the unstated fact as before OVLFIX2.
   syntax Bool ::= injOvlApart(Facts, KoreSymbolId, KoreSorts, KoreSymbolId, KoreSorts) [function, total, symbol(injOvlApart)]   // facts, I, its sorts, M, its sorts
   rule [t407-overload-equal-injection]: injOvlApart(facts(Fu, Di, In, At, Sy), I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), M:KoreSymbolId, .KoreSorts)
-    => injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+    => injCtorStrict(injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool S =/=K A
        andBool overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
-       andBool M in_keys(Sy) andBool t401Decl(Sy:Map [ M ] orDefault M, S)
+       andBool M in_keys(Sy) andBool t401Decl(Sy:Map [ M ] orDefault M, S), Fu, S, A)
        andBool ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)
   rule injOvlApart(_, _, _, _, _) => false [owise]
   rule ovlFamOf(Fa, M:KoreSymbolId) => ovlFamily(Fa, ListItem(M), SetItem(M), ListItem(M))
@@ -7106,9 +7151,22 @@ module KORE-NATIVE
 
   rule match(_, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => matched(`kore'ElemVar`(X, S) |-> T)
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
-    => headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartAt(Fa, F, Fs, G, Gs))   // apartWhy, or t401 (1) at an injection (section 18)
+    => injWitness(Fa, G, Gs, Gp, `kore'App`(F, Fs, Ts), headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartAt(Fa, F, Fs, G, Gs)))
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
              andBool ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff
+  // R8B-03 (c8113). At two total links j : A -> B and k : B -> A,
+  // t399 gives j after k = inj{B,B}. The latter is injective and
+  // idempotent by the triangle at B,B,B, hence the identity. So j(X)
+  // against a value V has exactly the witness k(V). A subsort attribute
+  // alone proves no totality. Require one-value sentences in both directions.
+  syntax Match ::= injWitness(Facts, KoreSymbolId, KoreSorts, KorePatterns, KorePattern, Match) [function, total, symbol(injWitness)]
+  rule injWitness(facts(Fu, _, _, At, _), I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)),
+                  `kore'Patterns`(`kore'ElemVar`(X:KoreId, A), .KorePatterns), V:KorePattern, _)
+    => matched(`kore'ElemVar`(X, A) |-> `kore'App`(I, `kore'Sorts`(B, `kore'Sorts`(A, .KoreSorts)), `kore'Patterns`(V, .KorePatterns)))
+    requires oneInj(I) in Fu andBool subKnown(Fu, theoryPairs(At), A, B) andBool subKnown(Fu, theoryPairs(At), B, A)
+       andBool instHeld(Fu, At, I, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+       andBool instHeld(Fu, At, I, `kore'Sorts`(B, `kore'Sorts`(A, .KoreSorts)))
+  rule injWitness(_, _, _, _, _, M) => M [owise]
   // kk:t332-ovl-fun-lhs-int (section 3b, ovlInv): a pattern Q(V) of a constructor overloading a
   // function P against inj(n), P's equation invertible. Where P(i) = n has its one solution i, the
   // element inj(i) is the one Q takes to inj(n) (Q one way), under both of t332's readings: the
@@ -8294,11 +8352,11 @@ module KORE-NATIVE
                 | cycCtorsSelected(Facts, KoreSort, List)        [function, total, symbol(cycCtorsSelected)]   // .., B, the symbols
                 | cycOneInj(MaybeSym)                            [function, total, symbol(cycOneInj)]
   rule [t710-injections-parted]: cycInjParted(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, S:KoreSort)
-    => notBool sortHasBelow(S) in Fu
-       orBool (t401Selected(Sy, At, Fu, F, S) andBool notBool subBelow(S, S) in Fu andBool cycOneInj(injSymIn(At, symIds(At))))
+    => subNone(Fu, S)
+       orBool (t401Selected(Sy, At, Fu, F, S) andBool subAsk(Fu, S, S) ==K subNo andBool cycOneInj(injSymIn(At, symIds(At))))
        orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, S)
   rule [t711-injection-parted]: cycInjFree(facts(Fu, Di, In, At, Sy), B:KoreSort)
-    => cycOneInj(injSymIn(At, symIds(At))) andBool notBool subBelow(B, B) in Fu
+    => cycOneInj(injSymIn(At, symIds(At))) andBool subAsk(Fu, B, B) ==K subNo
        andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), B, symIds(At))
   rule cycCtorsSelected(_, _, .List) => true
   // A constructor H whose result is a sort variable is a symbol of B at its instance B (varCtor, rule
@@ -8317,14 +8375,18 @@ module KORE-NATIVE
   // The sorts M strictly between A and B (CYCMID, the comment above), and since CYCSIB the sorts M
   // below B beside A with a sort at or below both (cycMidOrSib): each written pair's upper sort M
   // with M < B in the closed relation and one of the two is tested; a sort met at several pairs is
-  // tested at each, the same Bool. A sort beside A (not above it) is tested by cycSibAt besides
+  // tested at each, the same Bool. This enumeration is exhaustive only with a closed
+  // lower cone at B. cycInjFree requires subNo at B,B, so subOpen fails at B
+  // and every chain into B is written ground (section 18). Otherwise a schema
+  // A < M{X} can hide M{A} on a path into B (R8B-05, c8115).
+  // A sort beside A (not above it) is tested by cycSibAt besides
   // (CYCSIB2, below cycMidAt).
   syntax Bool ::= cycMidFree(Facts, KoreSort, KoreSort, List)   [function, total, symbol(cycMidFree)]   // .., A, B, the written pairs
                 | cycMidAt(Facts, KoreSort)                      [function, total, symbol(cycMidAt)]     // .., M
                 | cycMidOrSib(Set, KoreSort, KoreSort)           [function, total, symbol(cycMidOrSib)]  // Fu, A, M
   rule cycMidFree(_:Facts, _:KoreSort, _:KoreSort, .List) => true
   rule cycMidFree(facts(Fu, Di, In, At, Sy), A:KoreSort, B:KoreSort, ListItem(subPair(_:KoreSort, M:KoreSort)) L:List)
-    => (notBool (subBelow(M, B) in Fu andBool cycMidOrSib(Fu, A, M))
+    => (subAsk(Fu, M, B) ==K subNo orBool notBool cycMidOrSib(Fu, A, M)
         orBool (cycMidAt(facts(Fu, Di, In, At, Sy), M) andBool (subBelow(A, M) in Fu orBool cycSibAt(facts(Fu, Di, In, At, Sy), B, M))))
        andThenBool cycMidFree(facts(Fu, Di, In, At, Sy), A, B, L)
   rule cycMidFree(Fa:Facts, A:KoreSort, B:KoreSort, ListItem(_) L:List) => cycMidFree(Fa, A, B, L) [owise]
@@ -8335,9 +8397,9 @@ module KORE-NATIVE
   // is below A as well, among the mid sorts, as CYCMID read it.
   rule [t711-sibling-sorts-parted]: cycMidOrSib(Fu:Set, A:KoreSort, M:KoreSort)
     => subBelow(A, M) in Fu
-       orBool (M =/=K A andBool notBool subBelow(M, A) in Fu andBool commonBelow(A, M) in Fu)
+       orBool (M =/=K A andBool subAsk(Fu, M, A) ==K subNo andBool commonBelow(A, M) in Fu)
   rule [t711-mid-sorts-parted]: cycMidAt(facts(Fu, Di, In, At, Sy), M:KoreSort)
-    => notBool subBelow(M, M) in Fu andBool cycUnhooked(At, M)
+    => subAsk(Fu, M, M) ==K subNo andBool cycUnhooked(At, M)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), M)
        andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), M, symIds(At))
   // CYCSIB2 (2026-12-05, KCore's ruling of that day on CYCSIB's two open points): at a sort M beside
@@ -8613,8 +8675,8 @@ module KORE-NATIVE
   rule [t407-overload-equal-cycle-member]: cycOvlFree(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, S:KoreSort)
     => ovlMember(G) in Di andBool ctorSym(Sy, At, G) andBool notBool ovlFnHead(G) in Di andBool cycResIs(Sy, G, S)
        andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool ovlFamClean(facts(Fu, Di, In, At, Sy), G)
-       andBool (notBool sortHasBelow(S) in Fu
-                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool notBool subBelow(S, S) in Fu
+       andBool (subNone(Fu, S)
+                orBool (S =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool subAsk(Fu, S, S) ==K subNo
                         andBool injSymIn(At, symIds(At)) =/=K severalSyms))
        andBool cycOvlOthers(Fu, Di, Sy, G, S, ovlFamOf(facts(Fu, Di, In, At, Sy), G), symIds(At))
   rule cycOvlOthers(_, _, _, _, _, _, .List) => true
@@ -8626,7 +8688,7 @@ module KORE-NATIVE
   rule cycInFam(_, .List) => false
   rule cycInFam(H:KoreSymbolId, ListItem(X) L) => H ==K X orBool cycInFam(H, L)
   rule [t710-member-others-apart]: cycOthersApart(Fu, Di, At, Sy, G:KoreSymbolId, S:KoreSort)
-    => notBool sortHasBelow(S) in Fu andBool cycMembersApart(Fu, Di, Sy, G, S, symIds(At))
+    => subNone(Fu, S) andBool cycMembersApart(Fu, Di, Sy, G, S, symIds(At))
   rule cycMembersApart(_, _, _, _, _, .List) => true
   rule cycMembersApart(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, ListItem(H:KoreSymbolId) L)
     => (H ==K G orBool notBool (overloadNamed(H) in Fu andBool cycResIs(Sy, H, S)) orBool dpair(G, H) in Di)
@@ -11957,7 +12019,7 @@ module KORE-NATIVE
     requires N in_keys(At)
   rule njMcFixedSort(_, _) => false [owise]
   rule njMcBelow(Fu, S:KoreSort, Gs:Set, Ls:List, Is:List)
-    => notBool sortHasBelow(S) in Fu orBool (Is =/=K .List andBool njMcLows(Fu, S, Gs, Ls, Is))
+    => subNone(Fu, S) orBool (notBool subOpen(Fu, S) andBool Is =/=K .List andBool njMcLows(Fu, S, Gs, Ls, Is))
   rule njMcLows(_, _, _, .List, _) => true
   rule njMcLows(Fu, S:KoreSort, Gs:Set, ListItem(X:KoreSort) Ls, Is:List)
     => (notBool subBelow(X, S) in Fu orBool njMcLowInjs(X, S, Gs, Is)) andBool njMcLows(Fu, S, Gs, Ls, Is)
@@ -12628,7 +12690,7 @@ module KORE-NATIVE
   syntax Set ::= njGens(KorePatterns)                         [function, total, symbol(njGens)]
                | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
-    => finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At))
+    => finPlainSort(At, S) andBool subNone(Fu, S) andBool njNoOther(At, Sy, S, njGens(Ds), symIds(At))
        andBool njCollClosed(Fu, At, Sy, S, symIds(At))
        andBool njStepInjFree(At, Sy, S, njGens(Ds))
   rule njOnlyGens(_, _) => false [owise]
@@ -12726,7 +12788,7 @@ module KORE-NATIVE
   rule njCollClosed(Fu, At, Sy, S:KoreSort, ListItem(_) L) => njCollClosed(Fu, At, Sy, S, L) [owise]
   rule njCollClosedDecl(Fu, At, Sy, S:KoreSort, D:KoreSymbolId, Sd:SymDecl, L:List)
     => (notBool njCollOver(At, Sy, S, resultOf(Sd))
-        orBool (njCollOwn(At, D, resultOf(Sd)) andBool notBool sortHasBelow(resultOf(Sd)) in Fu))
+        orBool (njCollOwn(At, D, resultOf(Sd)) andBool subNone(Fu, resultOf(Sd))))
        andBool njCollClosed(Fu, At, Sy, S, L)
   // An entry that is no SymDecl is passed over as an absent key is (CASTS2, k-rust-a8's ruling 1 of
   // 2026-12-04; resultIn's kitemSort() would otherwise ask njCollOver at SortKItem, which a text may
@@ -18428,9 +18490,10 @@ module KORE-NATIVE
   rule [eqwit-exists-merge]: exScope(Cx, Sg, Stk, Th, Bs, Ks, ListItem(\exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, S:KoreSort) , Q:KorePattern )) Cs)
     => exScope(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(Z, S)), Bs ListItem(`kore'ElemVar`(Z, S)), Ks, conjOf(Q) Cs)
     requires notBool exWit(`kore'ElemVar`(Z, S)) in_keys(Th) andBool notBool `kore'ElemVar`(Z, S) in freeVarsAll(Ks Cs, .Set)
-     andBool notBool exBindsIn(Ks Cs, `kore'ElemVar`(Z, S))
-  // NAMING3 (review R7A-06): a sibling that binds the same variable is the one clash a fresh name
-  // removes and nothing else does. \exists Z. Q is \exists V. Q[V/Z] for V written nowhere in Q
+  // Freshen on the actual conflict, including one exposed only after opening
+  // an intervening binder (R8B-02, c8111/2). A look ahead at sibling heads
+  // misses such a binder in one order. Reserve even a vacuous binder in Bs.
+  // \exists Z. Q is \exists V. Q[V/Z] for V written nowhere in Q
   // (the name is no part of what the binder denotes; section 15's t480-binder-renamed argues it),
   // and with V written nowhere in the scope's conjuncts either, the merge's conditions hold at V: V
   // has no mark in Th that the scope could read (Th is the binder's own valuation, jdOf keeps none
@@ -18445,9 +18508,9 @@ module KORE-NATIVE
   // c7847 gave {c} (DECISIONS F1, F2).
   rule [eqwit-exists-apart]: exScope(Cx, Sg, Stk, Th, Bs, Ks, ListItem(\exists { Sx:KoreSort } ( `kore'ElemVar`(Z:KoreId, S:KoreSort) , Q:KorePattern )) Cs)
     => exApart(Cx, Sg, Stk, Th, Bs, Ks, Cs, \exists { Sx } ( `kore'ElemVar`(Z, S) , Q ),
-               `kore'ElemVar`(koreIdOf(boundName(elemIndex(writtenNames(Q) |Set writtenAll(Ks Cs), 0))), S))
-    requires notBool exWit(`kore'ElemVar`(Z, S)) in_keys(Th) andBool notBool `kore'ElemVar`(Z, S) in freeVarsAll(Ks Cs, .Set)
-     andBool exBindsIn(Ks Cs, `kore'ElemVar`(Z, S)) andBool freeSorts(Z, Q) <=Set SetItem(S)
+               `kore'ElemVar`(koreIdOf(boundName(elemIndex(writtenNames(Q) |Set writtenAll(Bs Ks Cs), 0))), S))
+    requires (exWit(`kore'ElemVar`(Z, S)) in_keys(Th) orBool `kore'ElemVar`(Z, S) in freeVarsAll(Ks Cs, .Set))
+     andBool freeSorts(Z, Q) <=Set SetItem(S)
   syntax PJ ::= exApart(Ctx, Map, List, Map, List, List, List, KorePattern, KorePattern)        [function, total, symbol(exApart)]     // .., Th, Bs, Ks, Cs, the conjunct, its binder's new variable
               | exApartBy(Ctx, Map, List, Map, List, List, List, KorePattern, KorePattern, Exp) [function, total, symbol(exApartBy)]   // .., the body renamed
   rule exApart(Cx, Sg, Stk, Th, Bs, Ks, Cs, \exists { Sx:KoreSort } ( `kore'ElemVar`(Z:KoreId, S:KoreSort) , Q:KorePattern ), `kore'ElemVar`(V:KoreId, T:KoreSort))
@@ -18458,15 +18521,6 @@ module KORE-NATIVE
     => exScope(Cx, Sg, Stk, exBind(Th, V), Bs ListItem(V), Ks, conjOf(Q) Cs)
   rule exApartBy(Cx, Sg, Stk, Th, Bs, Ks, Cs, P:KorePattern, _, _) => exScope(Cx, Sg, Stk, Th, Bs, Ks ListItem(P), Cs) [owise]
   rule exScope(Cx, Sg, Stk, Th, Bs, Ks, ListItem(C) Cs) => exScope(Cx, Sg, Stk, Th, Bs, Ks ListItem(C), Cs) [owise]
-  // EQWIT2 (astra EQWIT-04): two sibling conjuncts \exists Z. Q1 and \exists Z. Q2 of one binder are
-  // two variables, and at most one could take Z's mark; which one was the list's order, and only one
-  // order could value a variable of the scope. So neither is merged under Z: each is merged under a
-  // fresh name (eqwit-exists-apart, above, NAMING3), whatever their order.
-  syntax Bool ::= exBindsIn(List, KorePattern) [function, total, symbol(exBindsIn)]
-  rule exBindsIn(.List, _) => false
-  rule exBindsIn(ListItem(\exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, S:KoreSort) , _:KorePattern )) _, V:KorePattern) => true
-    requires `kore'ElemVar`(Z, S) ==K V
-  rule exBindsIn(ListItem(_) L, V:KorePattern) => exBindsIn(L, V) [owise]
   // A bound variable where a premise is due is a term there, as an application is: KK-EQ-S1; an
   // \exists-bound one is bound too, witnessed or not (exWit). Any other form jdg does not read
   // (\iff, \forall, \next, \rewrites, \floor of no predicate, a set variable, a variable nothing
@@ -23791,7 +23845,8 @@ module KORE-NATIVE
     => `kore'Sort'App`(N, .KoreSorts) =/=K kitemSort()
        andBool `kore'Sort'App`(N, .KoreSorts) =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
        andBool attrsAt(At, N) ==K .List
-       andBool notBool sortHasBelow(`kore'Sort'App`(N, .KoreSorts)) in Fu
+       andBool subNone(Fu, `kore'Sort'App`(N, .KoreSorts))
+       andBool notBool schemaAny in Fu
        andBool notBool sortHasAbove(`kore'Sort'App`(N, .KoreSorts)) in Fu
        andBool svNoCtorAt(At, Sy, `kore'Sort'App`(N, .KoreSorts), symIds(At))
   rule worldResOff(_, _, _, _) => false [owise]
@@ -36299,6 +36354,25 @@ module KORE-NATIVE
   rule subAskOff(true) => subMaybe
   rule subAskOff(false) => subNo
   rule subMay(Fu:Set, A:KoreSort, B:KoreSort) => subAsk(Fu, A, B) =/=K subNo
+  // Positive evidence beyond the literal closure. A single substitution
+  // must match both endpoints of one pair (Q71). A failed search leaves
+  // subMaybe unresolved, since a chain may pass through other instances.
+  syntax Bool ::= subKnown(Set, List, KoreSort, KoreSort) [function, total, symbol(subKnown)]
+                | subKnownBy(SubAns, List, KoreSort, KoreSort) [function, total, symbol(subKnownBy)]
+                | subInstance(List, KoreSorts) [function, total, symbol(subInstance)]
+  rule subKnown(Fu, Ps, A:KoreSort, B:KoreSort) => subKnownBy(subAsk(Fu, A, B), Ps, A, B)
+  rule subKnownBy(subYes, _, _, _) => true
+  rule subKnownBy(subNo, _, _, _) => false
+  rule subKnownBy(subMaybe, Ps, A:KoreSort, B:KoreSort) => subInstance(Ps, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+  rule subInstance(.List, _) => false
+  rule subInstance(ListItem(subPair(L:KoreSort, U:KoreSort)) Ps, Ss:KoreSorts)
+    => (matchSorts(`kore'Sorts`(L, `kore'Sorts`(U, .KoreSorts)), Ss, .Map) =/=K noSortMatch) orElseBool subInstance(Ps, Ss)
+  rule subInstance(ListItem(_) Ps, Ss:KoreSorts) => subInstance(Ps, Ss) [owise]
+  // No injected generator (R8B-04, c8114). A missing upper endpoint
+  // suffices only if every chain ending at S is visible. subNo at S,S
+  // proves that too, since the negative branch requires a closed cone.
+  syntax Bool ::= subNone(Set, KoreSort) [function, total, symbol(subNone)]
+  rule subNone(Fu:Set, S:KoreSort) => notBool sortHasBelow(S) in Fu andBool subAsk(Fu, S, S) ==K subNo
 
   // ---- a cell below its collection (T260)
   //
