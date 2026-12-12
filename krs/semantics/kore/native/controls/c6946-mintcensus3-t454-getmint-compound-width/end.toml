@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c6946-mintcensus3-t454-getmint-compound-width
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MINTCENSUS3, ASTRA VMINT-02); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6946-MINTCENSUS3-T454-GETMINT-COMPOUND-WIDTH"
+argument = '''
+The text: c6309's list and constructors, gm declared gm{I}(L, I), go => c(gm{SortM{SortM{SortW}}}(
+cat(el(k(1)), el(k(2))), 1p8)) with the index at SortM{SortM{SortW}}, and a simplification axiom
+writing 0p16 at the same sort. The instance's MInt place is SortM{X} with X = SortM{SortW}
+(kk:t454-sort-parametric-hook-signature [ruling.kore] (1), (4): the declaration at the sort argument),
+and X carries literals of two suffixes, 8 and 16 (reason (6); a simplification axiom's literal is
+written, MINTCENSUS). X's name (its head's) writes no width. (4) asks of the immediate X, whatever its
+form; it imposes no nullary restriction.
+The end. As at native/controls/c6309-survkill-t454-getmint-two-suffix-instance, gm at that instance
+is unruled (kk:t454-sort-parametric-hook-signature [ruling.kore] (4), kk:t427-mint-literal-width (4),
+a8's Q35 (c)): under reading (a) the instance passes kk:t405-hook-attribute [ruling.kore] (2) at width 8
+and the end is {c(k(2))}; under reading (b) the hook states nothing there, gm is a function no sentence
+covers at this argument, whose value rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
+No reading makes {c(k(2))} the end in every model: the end is open.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results"]

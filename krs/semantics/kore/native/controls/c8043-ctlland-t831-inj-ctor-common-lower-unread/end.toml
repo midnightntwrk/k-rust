@@ -1,0 +1,15 @@
+# The end the native kore.k must give the control c8043-ctlland-t831-inj-ctor-common-lower-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T831-INJ-CTOR-COMMON-LOWER-UNREAD"
+argument = '''
+The subsort sentences and the single injection give two triangles from C to T (kk:t399-inj-coherence-convention [ruling.kore] (3)-(5)).
+The images of A and B share the image of z, so kk:t401-inj-ctor-distinct (2) cannot separate the whole images (reason (5)).
+But a has result A, carries no excluded attribute, belongs to no overload and A is not below B.
+By kk:t831-inj-ctor-common-lower reasons (2)-(3) and [ruling.kore] (1), the T image of a is outside the entire B image.
+The T image of b is one element by the written sentences. It misses the only left side and is final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+finals = ['inj{SortB{}, SortT{}}(Lblb{}())']

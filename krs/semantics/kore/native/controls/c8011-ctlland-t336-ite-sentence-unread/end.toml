@@ -1,0 +1,15 @@
+# The end the native kore.k must give the control c8011-ctlland-t336-ite-sentence-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T336-ITE-SENTENCE-UNREAD"
+argument = '''
+The sort hooks give Bool and Int, and ite at N has signature Bool × Int × Int → Int (kk:t405-hook-attribute [ruling.kore] (2)–(3), kk:t454-sort-parametric-hook-signature (2)).
+The literal 2 denotes one integer, so both arms have values for every valuation of X (kk:t30-hooks-strict (1)).
+By kk:t32-keq-ite (4)–(5), ite(true,X,2) is X, exactly the extra sentence, consistent with the hook by kk:t336-ite-own-hook (4).
+The only rule takes go to c(1), one element by the written functional axiom (kk:t02-step-successors [ruling.kore] (2)–(3)).
+Every c-term is apart from go, hence c(1) alone is final (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("1"))']

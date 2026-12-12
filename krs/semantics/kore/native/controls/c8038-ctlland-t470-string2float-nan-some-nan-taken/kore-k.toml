@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8038-ctlland-t470-string2float-nan-some-nan-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   NaNd is a Float token with the binary64 suffix. By kk:t470-string2float-off-syntax reasons (1)-(2), converting this string gives the value of that literal.
+#   By kk:t90-float-literal-forms reasons (1),(3), the spellings NaNd and NaN name the same binary64 element, whatever its sign.
+#   The constructor marks supply the cover of S under kk:t396-ctor-attribute-alone reason (14). The steps need only the written facts about these constructors.
+#   The written functional and no-confusion sentences give one value at each constructor application and separate go, the d image and e.
+#   The steps are therefore go to d(NaN) to e on every reading (kk:t02-step-successors (1) and [ruling.kore] (2)-(3)).
+#   The literal pattern tests membership in the singleton. No IEEE equality operation occurs. Only e is final by kk:t06-final-configuration reason (1).
+
+[inputs]
+DEF = { "$file" = "c8038-ctlland-t470-string2float-nan-some-nan-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T470-STRING2FLOAT-NAN-SOME-NAN-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

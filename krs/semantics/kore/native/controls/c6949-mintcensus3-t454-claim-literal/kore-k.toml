@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6949-mintcensus3-t454-claim-literal.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c6309's list and constructors, the go rewrite with the index 1p8 at SortM{SortW}, and the
+#   claim claim{} \equals{SortM{SortW}, S}(0p16, 0p16). The start is go. kk:t692-claim-sentence (1): a
+#   claim is a sentence of the text and its pattern is a pattern, over the module's signature; (2)
+#   excludes what it asserts from the theory and says nothing of its notation.
+#   kk:t454-sort-parametric-hook-signature reason (6) counts a literal "wherever the literal is written, a
+#   start included, since a start is a pattern over the same signature": the reason holds of a claim's
+#   pattern word for word, as of an axiom carrying simplification{}() (a claim under Q65), which
+#   native/controls/c4080-param7-t823-census-no-claim already counts. So SortW carries 8 and 16. The claim
+#   asserts nothing in the run (t692 (2)), so the run is c6309's from go.
+#   The end. As at native/controls/c6309-survkill-t454-getmint-two-suffix-instance, gm at that instance
+#   is unruled (kk:t454-sort-parametric-hook-signature [ruling.kore] (4), kk:t427-mint-literal-width (4),
+#   a8's Q35 (c)): under reading (a) the instance passes kk:t405-hook-attribute [ruling.kore] (2) at width 8
+#   and the end is {c(k(2))}; under reading (b) the hook states nothing there, gm is a function no sentence
+#   covers at this argument, whose value rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
+#   No reading makes {c(k(2))} the end in every model: the end is open.
+
+[inputs]
+DEF = { "$file" = "c6949-mintcensus3-t454-claim-literal.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6949-MINTCENSUS3-T454-CLAIM-LITERAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "open(`_Set_`(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t454-sort-parametric-hook-signature\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t468-rand-uuid-results\\\"\",\"String\")))))" } }]

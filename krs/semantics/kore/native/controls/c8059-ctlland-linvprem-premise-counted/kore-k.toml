@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8059-ctlland-linvprem-premise-counted.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   By kk:t746-definedness-equality-membership (1) the premise holds precisely at Z = top(K).
+#   Since top is written injective, every model without project extends by mapping top(K) to K and leaving project undefined on fin.
+#   This imposes no equality between Exp elements.
+#   The family meets at Int and the g,p equation holds on its covered arguments.
+#   By kk:t407-overload-uncovered (1),(5), p is least, and all its arguments are uncovered.
+#   The decided overload-equal reading separates each p-term from the strict lower images in Exp.
+#   Written injectivity of top now excludes the sole rule and kk:t06-final-configuration (1) leaves the start final.
+#   For example take Exp to be the natural numbers, the injection 0, g successor and p(one) = 1.
+#   For covered-only a singleton Exp with g the identity also admits the projection.
+#   The distinct reading of kk:t197-overload-ctor contradicts the written equality of inhabited g and p applications.
+#   Under covered-only the injection can coincide with p(one) and the rule then fires.
+#   Thus both t197 and t407 matter.
+
+[inputs]
+DEF = { "$file" = "c8059-ctlland-linvprem-premise-counted.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "CTRL-LINVPREM-PREMISE-COUNTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbltop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

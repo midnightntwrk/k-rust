@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c6943-mintcensus-t423-held-start-subsort-attribute
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MINTCENSUS, ASTRA REV3-02); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6943-MINTCENSUS-T423-HELD-START-SUBSORT-ATTRIBUTE"
+argument = '''
+The text: native/controls/c442-param-inj-unwritten-pair's shape at three sorts A, B, C, with inj
+declared sortInjection{}(), constants a and b of A each one element and apart, a symbol m : B, B -> B
+declared function{}(), total{}() and idem{}(), the apart axiom \not(\and(inj{A,B}(X), m(Y, Z))), and
+the rewrite inj{A,C}(a) => inj{A,C}(b). The subsort pairs A < B and B < C are written only as the
+attributes subsort{A{}, B{}}() and subsort{B{}, C{}}() of a's and b's ground one-value sentences. The
+start is inj{A,C}(a).
+The relation. kk:t399-inj-coherence-convention [ruling.kore] (4): the subsort relation is the pairs
+(A, B) for which some axiom of the text carries subsort{A, B}(), closed under transitivity; which axiom
+carries it is not asked. So A < B and B < C are in it, and A < B < C is a chain. (5): at the chain the
+convention adds inj{B,C}(inj{A,B}(X)) = inj{A,C}(X), and at each pair the injection's one-to-one. No
+one-value sentence of inj is written (the written ones are a's and b's), so inj may be empty.
+The start is empty. m is function and total, so m(y, y) has exactly one value (kk:t465), and idem{}()
+makes it y (kk:t406 (3), (5)): every element y of B is a value of m. The apart axiom (Y = Z = y) leaves
+inj{A,B}(x) no element of B, for every x: inj{A,B} is empty everywhere. By the triangle,
+inj{A,C}(a) = inj{B,C}(inj{A,B}(a)) = inj{B,C}(empty) = empty, in every model.
+The theory has a model: A = {0, 1} with a = 0 and b = 1, B = {2} with m(2, 2) = 2, C = {3}, every
+injection empty (the one-to-one shape and the triangle hold of empty maps; the rewrite axiom's left
+side is empty). So the end is no nomodel.
+The end. The start denotes no element, so no configuration is reached from it and the finals are
+none in every model: done with no finals (kk:t06-final-configuration). The t423 (7) pair of a held
+start (kk:t423-unstated-fact-conditional-end) needs an initial element, which no model has.
+What this control tells. A reader that takes the text's subsort relation to be empty because no
+variable one-value sentence of inj is written, missing the subsort attributes on other sentences,
+builds t423 (7)'s pair and answers undetermined, a T3 defect against this end (kore.k section 5a'',
+rule [t423-held-app-start-undetermined]'s subPairs premise).
+'''
+
+[[end]]
+finals = []

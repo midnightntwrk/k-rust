@@ -1,0 +1,9 @@
+[]
+module C7606-ENDKIND-REF-T481-CLAIM-ONLY
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  alias loop{}(SortS{}) : SortS{} where loop{}(X:SortS{}) := loop{}(X:SortS{}) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{},R}(Val:SortS{}, Lbla{}())) []
+  // the only application of the recursive alias is in a claim
+  axiom{} \rewrites{SortS{}}(Lbla{}(), loop{}(Lbla{}())) [simplification{}()]
+endmodule []

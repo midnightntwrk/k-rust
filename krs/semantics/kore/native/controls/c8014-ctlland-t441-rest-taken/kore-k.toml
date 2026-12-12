@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8014-ctlland-t441-rest-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The two literals give unsigned 7 and 0 at width eight (kk:t427-mint-literal-width (2)–(4)).
+#   All three positions of MINT.udiv use that same instance (kk:t454-sort-parametric-hook-signature (3)).
+#   The declaration is partial. At a zero divisor the no-value default of kk:t441-mint-division-by-zero (2)–(3), (7) gives the empty set.
+#   Application of c to that set is empty (kk:t07-undefined-initial-term (2)).
+#   The go rule applies under applied-blocks, excluding go from the finals, with no successor by the result restriction (kk:t03-applied-rule-blocks (1)–(4), kk:t02-step-successors [ruling.kore] (3)).
+#   The alternative blocking reading would leave go final.
+#   With some-value the c-state would be final, being apart from go (kk:t06-final-configuration (1)).
+#   Under the defaults no such state exists and the finals list is empty.
+
+[inputs]
+DEF = { "$file" = "c8014-ctlland-t441-rest-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T441-REST-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

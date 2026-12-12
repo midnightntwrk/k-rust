@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c8057-ctlland-hookkept-library-lemma-kept
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "CTRL-HOOKKEPT-LIBRARY-LEMMA-KEPT"
+argument = '''
+By kk:t564-list-push (1),(3), p prepends its first argument to its second.
+The two membership premises bind the item and the list to those same arguments.
+Thus the equation restates the hook at every pair and the ordinary list model satisfies it.
+By kk:t34-collection-values (3), cat(it(k),nil) is the singleton sequence it(k).
+The sole rewrite reaches c of this sequence, written apart from go.
+By kk:t06-final-configuration (1) it is the only final.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblit{}(Lblk{}()))']

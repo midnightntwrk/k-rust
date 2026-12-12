@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6948-mintcensus3-t454-alias-right-side-literal.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c6309's list and constructors, the go rewrite with the index 1p8 at SortM{SortW}, an alias
+#   boot{}(SortM{SortW}) : S := go that drops its argument, and an alias mark{}() : SortM{SortW} :=
+#   0p16. The start is boot{}(mark{}()). kk:t419-alias-sentence (3): mark's right side is a pattern of the
+#   signature, and 0p16 is written there at SortM{SortW}; kk:t454-sort-parametric-hook-signature
+#   [ruling.kore] (4), reason (6) count a literal wherever it is written, so SortW carries 8 and 16 though
+#   no expansion of the start or of an axiom holds 0p16. The start denotes go (kk:t480-alias-sort-instance
+#   (2)).
+#   The end. As at native/controls/c6309-survkill-t454-getmint-two-suffix-instance, gm at that instance
+#   is unruled (kk:t454-sort-parametric-hook-signature [ruling.kore] (4), kk:t427-mint-literal-width (4),
+#   a8's Q35 (c)): under reading (a) the instance passes kk:t405-hook-attribute [ruling.kore] (2) at width 8
+#   and the end is {c(k(2))}; under reading (b) the hook states nothing there, gm is a function no sentence
+#   covers at this argument, whose value rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
+#   No reading makes {c(k(2))} the end in every model: the end is open.
+
+[inputs]
+DEF = { "$file" = "c6948-mintcensus3-t454-alias-right-side-literal.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6948-MINTCENSUS3-T454-ALIAS-RIGHT-SIDE-LITERAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "open(`_Set_`(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t454-sort-parametric-hook-signature\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t468-rand-uuid-results\\\"\",\"String\")))))" } }]

@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c8002-ctlland-readand-sentence-equality-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "READAND-SENTENCE-EQUALITY-UNREAD"
+argument = '''
+The outer conjunction intersects the equality with the whole carrier of R, so it states f(top(K)) = K.
+This is an unrestricted sentence by kk:t12-eq-priority-owise [ruling.kore], key bullets 2–3.
+The written injectivity of top allows that inverse on its image, with f empty elsewhere.
+The overload equation identifies g(inj(X)) with p(X), a covered pair (kk:t197-overload-ctor (4)).
+The family has its meet at Int. Under overload-equal the p image is apart from the bare injection into Exp (kk:t407-overload-uncovered (1), (5)–(7)).
+The written one-value facts and injectivity of top therefore keep top(inj(one)) outside top(p(X)).
+No step applies, so the start itself is final (kk:t06-final-configuration (1)).
+As in c6308, the strict block records the overload readings. Without the separation, the rule could reach fin instead.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['''Lbltop{}(inj{SortInt{}, SortExp{}}(Lblone{}()))''']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

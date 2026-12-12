@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c8042-ctlland-t828-signed-division-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T828-SIGNED-DIVISION-UNREAD"
+argument = '''
+Sort8 and its nat attribute give width eight (kk:t800-mint-kore-width (4)). The divisor 2p8 has signed value 2 (kk:t427-mint-literal-width (2): 0 <= 2 < 2^7). The dividend -7p8 is a half-range literal
+whose signed reading is negative, which t427 (2) does not settle and kk:t828-mint-signed-division-negative (9)
+leaves to t427's open point mint-literal-out-of-range (re-derived by lane CTLLAND, 2026-12-12): under its decided
+default residue it is the word of residue -7 mod 2^8, signed value -7; under no-value it denotes nothing, the right
+side is empty and kk:t03-applied-rule-blocks bears. So the strict end is open on t427 and the value below is its
+default end.
+The divisor is nonzero. By kk:t828-mint-signed-division-negative reasons (3),(6), division truncates toward zero, giving quotient -3 and remainder -1.
+The eight-bit two's complement word for -3 has unsigned value 256 - 3 = 253 (kk:t497-mint-bitwise (1)). Its canonical spelling is 253p8.
+The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+open = "kk:t427-mint-literal-width"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortM{Sort8{}}}("253p8"))']
+defaults = { mint-literal-out-of-range = "residue" }

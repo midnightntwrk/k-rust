@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c8015-ctlland-t441-some-value-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T441-SOME-VALUE-TAKEN"
+argument = '''
+The two literals give unsigned 7 and 0 at width eight (kk:t427-mint-literal-width (2)–(4)).
+All three positions of MINT.udiv use that same instance (kk:t454-sort-parametric-hook-signature (3)).
+The declaration is partial. At a zero divisor the no-value default of kk:t441-mint-division-by-zero (2)–(3), (7) gives the empty set.
+Application of c to that set is empty (kk:t07-undefined-initial-term (2)).
+The go rule applies under applied-blocks, excluding go from the finals, with no successor by the result restriction (kk:t03-applied-rule-blocks (1)–(4), kk:t02-step-successors [ruling.kore] (3)).
+The alternative blocking reading would leave go final.
+With some-value a c-state would exist and the second rule would reach d, apart from both left sides (kk:t06-final-configuration (1)).
+Under the defaults that rule is unreachable, so the finals list is empty.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t441-mint-division-by-zero"]
+
+[default_end]
+finals = []
+defaults = {mint-division-by-zero = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}

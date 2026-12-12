@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c6950-mintcensus3-t463-start-binder-unused-alias-argument
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MINTCENSUS3, ASTRA VMINT-05); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6950-MINTCENSUS3-T463-START-BINDER-UNUSED-ALIAS-ARGUMENT"
+argument = '''
+The text: native/controls/c6942-mintcensus-t463-start-raw-literal-unused-alias-argument's, with a sort
+SortB. The start is ignore{}(\exists{SortS}(X:SortB, X:SortS)): the binder binds X at SortB and its
+body uses X free at SortS, which kk:t418-variable-binding (3) excludes. kk:t463-start-not-valid-pattern
+(5) case 5 names such a start no valid pattern, and (6)-(7) refuse it after the text's verdict, which
+passes (the text is c6942's, valid, its module present). That ignore's right side drops its argument
+(kk:t419-alias-sentence (3)) gives the expansion a meaning (a, whose step is b); validity is of the
+pattern as written, so the expansion does not repair it.
+'''
+
+[[end]]
+refused = "kk:t463-start-not-valid-pattern"

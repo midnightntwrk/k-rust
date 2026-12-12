@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c8054-ctlland-unstg6-meet-key-asks-ticket
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "UNSTG6-MEET-KEY-ASKS-TICKET"
+argument = '''
+The Map signatures have KItem keys and values (kk:t405-hook-attribute [ruling.kore] (2)). Each elem gives the singleton map pairing its key with itself (kk:t34-collection-values reason (1)).
+The constructor attributes supply the generator covers by kk:t396-ctor-attribute-alone reason (14) under constructors-unless-equated. The argument uses only the written singleton and no-confusion facts at those constructors.
+The written sentences give x, y and z one integer each and separate x from y. The inner map therefore contains both k(x) and k(y) by injectivity of k.
+The third key collides exactly when z equals x or y. With x = 0 and y = 1, z may be 0, 1 or 2, realizing all three cases.
+By kk:t36-map-concat reasons (1)-(3), concatenation is the union on disjoint keys and has no value on a collision, even when the associated values agree.
+On disjoint keys lookup returns k(x) by kk:t37-map-lookup-missing (1)-(2). The rule gives c(k(x)), apart from go and final by kk:t02-step-successors (1) and kk:t06-final-configuration reason (1).
+On a collision lookup and the right side are empty (kk:t30-hooks-strict (1), kk:t10-fn-innermost (2)).
+By kk:t03-applied-rule-blocks reasons (1)-(4), applied-blocks then gives no final, whereas undefined-rhs-does-not-block leaves go final.
+Under the default the negated meets exclude both collisions as in kk:t423-unstated-fact-conditional-end (5),(6)(ii).
+'''
+
+[[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
+finals = ['\and{SortS{}}(Lblc{}(Lblk{}(Lblx{}())), \not{SortS{}}(\ceil{SortN{}, SortS{}}(\and{SortN{}}(Lblx{}(), Lblz{}()))), \not{SortS{}}(\ceil{SortN{}, SortS{}}(\and{SortN{}}(Lbly{}(), Lblz{}()))))']
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

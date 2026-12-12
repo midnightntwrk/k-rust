@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6952-mintcensus3-t454-getmint-nested-mint-width.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c6309's list and constructors, gm{W}(L, SortM{W}), go => c(gm{SortM{SortW}}(cat(el(k(1)),
+#   el(k(2))), 1p8)) with the index at SortM{SortM{SortW}}, and simplification axioms writing 1p8 and
+#   0p16 at SortM{SortW}. The start is go. kk:t454-sort-parametric-hook-signature [ruling.kore] (1), (4):
+#   the instance's MInt place is SortM{X} with X = SortM{SortW}, and the only literal at SortM{X} is the
+#   index 1p8, so X writes 8 (reason (6), kk:t800-mint-kore-width (3a)). The two suffixes at SortW mark
+#   SortW, a different sort, not X. At width 8 the index is 1, inside the list of two, and
+#   kk:t456-list-mint-variants-off-range (2) gives its second item, k(2). go's one step is the rewrite
+#   (kk:t02-step-successors [ruling.kore] (2)-(3)); c(k(2)) is final (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c6952-mintcensus3-t454-getmint-nested-mint-width.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6952-MINTCENSUS3-T454-GETMINT-NESTED-MINT-WIDTH"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

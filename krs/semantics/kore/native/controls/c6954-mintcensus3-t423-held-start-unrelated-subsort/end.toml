@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c6954-mintcensus3-t423-held-start-unrelated-subsort
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MINTCENSUS3, ASTRA VMINT-09); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6954-MINTCENSUS3-T423-HELD-START-UNRELATED-SUBSORT"
+argument = '''
+The text: native/controls/c442-param-inj-unwritten-pair's, with sorts SortU and SortV and the attribute
+subsort{SortU, SortV}() on a's one-value axiom. The start is inj{SortS, SortT}(a).
+kk:t399-inj-coherence-convention [ruling.kore] (4)-(5): the relation is {U < V}; the convention adds
+inj{U,V}'s one-to-one sentence and no triangle (no chain). Every instance a convention sentence names
+is a pair of the closed relation, and (SortS, SortT) is none, so no added sentence names inj{SortS,
+SortT} (kk:t413-inj-no-subsort-pair [ruling] (2), (3)). c442's two models, extended with one-element
+U and V and a one-element injection between them, the same in both, satisfy every sentence; the
+step from inj(a) reaches one of inj(b)'s elements in one and another in the other, so the finals
+differ while every finals pattern has one denotation: kk:t423-unstated-fact-conditional-end (7).
+'''
+
+[[end]]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }

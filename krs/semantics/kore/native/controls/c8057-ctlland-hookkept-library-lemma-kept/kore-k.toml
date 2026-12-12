@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8057-ctlland-hookkept-library-lemma-kept.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   By kk:t564-list-push (1),(3), p prepends its first argument to its second.
+#   The two membership premises bind the item and the list to those same arguments.
+#   Thus the equation restates the hook at every pair and the ordinary list model satisfies it.
+#   By kk:t34-collection-values (3), cat(it(k),nil) is the singleton sequence it(k).
+#   The sole rewrite reaches c of this sequence, written apart from go.
+#   By kk:t06-final-configuration (1) it is the only final.
+
+[inputs]
+DEF = { "$file" = "c8057-ctlland-hookkept-library-lemma-kept.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "CTRL-HOOKKEPT-LIBRARY-LEMMA-KEPT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

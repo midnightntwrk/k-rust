@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c8055-ctlland-unstg7-meet-pair-whole-unnamed
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "UNSTG7-MEET-PAIR-WHOLE-UNNAMED"
+argument = '''
+Each of x, y, u and v names one integer by its functional sentence. No equation relates their choices.
+Write P for the meet predicate on k(x,y) and k(u,v). By the one-value and one-way axioms of k this holds exactly when x = u and y = v.
+For instance (x,y,u,v) = (0,1,0,1) makes P true, while (0,1,0,2) makes it false. The written kseq facts and common dotk tail give the same test for the two sequences.
+The constructor attributes supply the generator covers by kk:t396-ctor-attribute-alone reason (14) under constructors-unless-equated. The argument uses only the written singleton and no-confusion facts at those constructors.
+By kk:t32-keq-ite reasons (1)-(2), KEQUAL.eq returns true where P holds and false elsewhere.
+In each case the sole rule takes go to the corresponding c term, which is disjoint from go and final (kk:t02-step-successors (1), kk:t06-final-configuration (1)).
+The two predicates partition the models as in kk:t423-unstated-fact-conditional-end reasons (5),(6)(ii). The one list below therefore gives exactly the finals in all models.
+'''
+
+[[end]]
+finals = [
+  '\and{SortS{}}(Lblc{}(\dv{SortB{}}("true")), \ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lblk{}(Lblu{}(), Lblv{}()), Lblk{}(Lblx{}(), Lbly{}()))))',
+  '\and{SortS{}}(Lblc{}(\dv{SortB{}}("false")), \not{SortS{}}(\ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lblk{}(Lblu{}(), Lblv{}()), Lblk{}(Lblx{}(), Lbly{}())))))',
+]
