@@ -1,8 +1,21 @@
 module = "COMM-RESULT"
 argument = '''
-Here the commutative operation has a separate result sort U. Its written one-value sentence and commutativity (kk:t406-ctor-algebraic-attribute (5)) give the repeated variable the same element at both positions.
-There is no injective mark at k. The only rule takes the start to d, which the written apartness makes final by kk:t06-final-configuration.
+The result sort U differs from the input sort. The comm mark alone leaves the law open
+at this signature (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)(ii)).
+For a countermodel take S = {a,b}, U its ordered pairs, k ordered pairing, g tagged
+pairing on U and d a distinct tag. Interpret SortT separately by tagged pairs on S
+and the additional constant Lbld, satisfying its written cover. Give exactly the
+diagonal g terms a step to d. The start is final. A constant k instead gives d.
+The written facts make the start T and d singletons and part d from every g term.
+Let L be the union of g(x,x) over U, using one shared x by kk:t17-nonlinear.
+At a meet of T and L the rule reaches d alone, which is final. The part of T
+outside L remains final (kk:t02-step-successors and kk:t06-final-configuration).
+This tests the whole left side, so it needs neither commutativity of k nor
+injectivity of g. Unlike c8711, the latter is not a written axiom here.
 '''
 
 [[end]]
-finals = ['d{}()']
+finals = [
+  '\and{V{}}(d{}(), \ceil{V{}, V{}}(\and{V{}}(g{}(k{}(Lbla{}(), Lblb{}()), k{}(Lblb{}(), Lbla{}())), \exists{V{}}(X:U{}, g{}(X:U{}, X:U{})))))',
+  '\and{V{}}(g{}(k{}(Lbla{}(), Lblb{}()), k{}(Lblb{}(), Lbla{}())), \not{V{}}(\exists{V{}}(X:U{}, g{}(X:U{}, X:U{}))))',
+]

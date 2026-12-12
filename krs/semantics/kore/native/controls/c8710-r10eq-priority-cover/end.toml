@@ -1,0 +1,28 @@
+module = "COVER"
+argument = '''
+R10EQ-01. The written facts make a and b distinct singletons covering D, h a singleton of D
+and go a singleton of P. Read the priority restriction A_p of kk:t12-eq-priority-owise
+[ruling.kore] at each equation's own argument. Membership means nonempty intersection
+(kk:t746-definedness-equality-membership (1)).
+At 10, f(a) is empty. At 20 the argument is top, so the 10 witness X = a disables the
+whole equation. At 50 the argument b meets top and 20's WRITTEN premise is true. Hence 50
+is disabled at b even though 20 was disabled. The explanation in t12 about substituting
+restricted premises would require a to meet b here. Intersection is not transitive.
+The formula for A_p explicitly uses written premises. No equation constrains f(b).
+Under rest (kk:t13-fn-no-equation), take D = {a,b}, h = b, P = {go,p}, f(a) empty and
+f(b) = {p}. With just go -> p this is a model and p is final, refuting empty finals.
+Changing f(b) to empty gives a model with no edge and, under applied-blocks, no final.
+Closure-none would remove the first possibility. When the result is empty,
+undefined-rhs-does-not-block would instead leave go final (kk:t03-applied-rule-blocks).
+Under the defaults go always applies. Every element of f(h()) is reached. A return to go
+adds no state and go is never final. Every other reached element is final because there
+is no other rule (kk:t02-step-successors and kk:t06-final-configuration).
+Thus the set difference below is exact even when h = a or f(b) = {go}.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
+
+[default_end]
+finals = ['\and{SortP{}}(Lblf{}(Lblh{}()), \not{SortP{}}(Lblgo{}()))']
+defaults = { rule-blocks-with-undefined-result = "applied-blocks", function-application-without-equation = "rest" }
