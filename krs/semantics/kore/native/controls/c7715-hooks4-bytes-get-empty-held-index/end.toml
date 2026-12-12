@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c7715-hooks4-bytes-get-empty-held-index (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKS4, Astra's R4SB-5); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "EMPTY"
+argument = '''
+The text: SortKItem hooked INT.Int, B BYTES.Bytes, P BOOL.Bool, T a SET of KItems; byte BYTES.get and
+member SET.in. The start is member(byte(.Bytes, \dv{SortKItem}("x")), .Set).
+"x" is no Int literal, so the index is a \dv the text gives no literal sentence (kk:t405-hook-attribute
+(11)): it denotes some set of integers. A valid index of a Bytes of length 0 is an i with 0 <= i < 0
+(kk:t177-bytes-valid-index), and there is none, so byte(.Bytes, D) is empty at every element of D, and
+the union is empty whatever D denotes. member is strict (kk:t30-hooks-strict), so the start denotes
+nothing, and there is no initial element and no final (kk:t07-undefined-initial-term (2)-(3)).
+What kore.k answers. Before DEFDROP it answered {false}; DEFDROP made it the silent ticket. Since HOOKS4
+[t177-get-empty-any-index] reads a held index too (hargsHeld): get's stated no value, so {}.
+What this control tells. A Boolean or a ticket again (the empty Bytes' absence not read at a held index).
+'''
+
+[[end]]
+finals = []

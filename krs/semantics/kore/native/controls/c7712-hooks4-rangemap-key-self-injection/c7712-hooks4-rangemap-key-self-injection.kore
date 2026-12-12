@@ -1,0 +1,10 @@
+[]
+module ORDER
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  sort SortRange{} []
+  hooked-sort SortR{} [element{}(el{}()), hook{}("RANGEMAP.RangeMap")]
+  symbol inj{From,To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{},SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  hooked-symbol el{}(SortRange{},SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+  hooked-symbol get{}(SortR{},SortKItem{},SortKItem{}) : SortKItem{} [function{}(), functional{}(), total{}(), hook{}("RANGEMAP.lookupOrDefault")]
+endmodule []

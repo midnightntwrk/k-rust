@@ -547,6 +547,9 @@ pub(crate) fn retain_new_sentences<'a>(
     existing: impl IntoIterator<Item = &'a Sentence>,
     candidates: Vec<Sentence>,
 ) -> Vec<Sentence> {
+    if candidates.is_empty() {
+        return candidates;
+    }
     let mut existing_by_key = BTreeMap::<SentenceKey<'a>, Vec<&'a Sentence>>::new();
     for sentence in existing {
         existing_by_key
@@ -808,6 +811,12 @@ mod tests {
 
     use super::*;
     use crate::kast::{Label, Sort};
+
+    #[test]
+    fn empty_candidates_do_not_index_existing_sentences() {
+        let existing = std::iter::from_fn(|| panic!("unexpected sentence scan"));
+        assert!(retain_new_sentences(existing, Vec::new()).is_empty());
+    }
 
     fn production((label, sort, first, second): (u8, u8, u8, u8)) -> Sentence {
         Sentence::Production {

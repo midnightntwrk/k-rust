@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 867.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 877.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -761,7 +761,17 @@ programs = [
   "native/controls/c7706-eqprio2-param-instance-hook-sentence-withdrawn/kore-k.toml",
   "native/controls/c7707-eqprio2-witness-under-negation-sibling/kore-k.toml",
   "native/controls/c771-strslice-t173-string2base-signed/kore-k.toml",
+  "native/controls/c7710-hooks4-length-mint-past-width-undeclared/kore-k.toml",
+  "native/controls/c7711-hooks4-length-mint-past-width-functional/kore-k.toml",
+  "native/controls/c7712-hooks4-rangemap-key-self-injection/kore-k.toml",
+  "native/controls/c7714-hooks4-ite-float-no-format-branch/kore-k.toml",
+  "native/controls/c7715-hooks4-bytes-get-empty-held-index/kore-k.toml",
+  "native/controls/c7716-hooks4-int-pow-past-host-box/kore-k.toml",
+  "native/controls/c7717-hooks4-int-shl-past-host-box/kore-k.toml",
+  "native/controls/c7718-hooks4-powmod-huge-exponent/kore-k.toml",
+  "native/controls/c7719-hooks4-bytes-pad-right-past-host-box/kore-k.toml",
   "native/controls/c772-strslice-t466-string2int-off-syntax/kore-k.toml",
+  "native/controls/c7720-hooks4-lookup-default-string2base-empty/kore-k.toml",
   "native/controls/c773-strslice-t466-base2string-radix/kore-k.toml",
   "native/controls/c774-strslice-t173-string2base-radix/kore-k.toml",
   "native/controls/c775-strslice-t466-string2base-off-digits/kore-k.toml",

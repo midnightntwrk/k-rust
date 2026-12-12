@@ -1,0 +1,9 @@
+[]
+module HIT
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  hooked-sort SortS{} [hook{}("STRING.String")]
+  hooked-sort SortM{} [element{}(pair{}()), hook{}("MAP.Map")]
+  hooked-symbol pair{}(SortKItem{},SortKItem{}) : SortM{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol get{}(SortM{},SortKItem{},SortKItem{}) : SortKItem{} [function{}(), hook{}("MAP.lookupOrDefault")]
+  hooked-symbol parse{}(SortS{},SortKItem{}) : SortKItem{} [function{}(), hook{}("STRING.string2base")]
+endmodule []
