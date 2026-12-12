@@ -1,4 +1,4 @@
-// COUNTOPEN (STRICTSWEEP, DEEPREVIEW K021, K095, K104): the ids an owed control's strict end must name
+// COUNTOPEN (STRICTSWEEP, DEEPREVIEW K021, K095, K104): the ids a control's strict end must name
 // where a constructor term's count, or its being one element, decides the end.
 //
 //   node native/tools/countopen.ts --binding BINDING [--check] [--json] [--naming-parts] [--count-unwritten] [ID...]
@@ -104,12 +104,17 @@
 //     E5-SCHEMA-EXACT-STRICT-DEFAULT the form settled). --check fails a held control whose strict block
 //     states the values with no [default_end] beside it.
 //   - Exemptions (EXEMPT below): none at the sweep; c403 since K177 (a set variable in the right side
-//     makes the step reach every element of the written term, so the count parts no end).
+//     makes the step reach every element of the written term, so the count parts no end); c402 since
+//     RECFIX2 (t411's readings give undetermined or no model, each under both readings of t400).
 // What the criterion does not reach: a start-written counted term whose being one element a rule's
 // left side or condition asks of two occurrences after a step. It is no syntactic fact of the text,
 // and stays the argument's.
 //
-// Output: one line per owed control the criterion names, `<id> <kind> strict=<form> missing=<ids>
+// Every control under native/controls is read, owed or not (RECFIX2, 2026-12-12): an unowed control's
+// end is a record all the same, and a wrong one counts (BLIND-2's ruling that the T400 criterion
+// applies to unowed controls); before, --check read OWED.toml's controls only, and the unowed ones the
+// criterion names went unchecked (RECFIX (2), a1f94abc21).
+// Output: one line per control the criterion names, `<id> <kind> strict=<form> missing=<ids>
 // terms=<symbols>`; kind `count` (rules 1, 1b) or `held` (rule 2); a control with a [[count_release]]
 // record is listed with `released=<ids>` (or `release-fault=`) whatever its kind, and the summary line
 // counts and names those controls. --check fails a release-fault. --check exits 1 where a `count`
@@ -126,7 +131,6 @@ import { fileURLToPath } from "node:url";
 
 const nativeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONTROLS = path.join(nativeDir, "controls");
-const OWED = path.join(nativeDir, "OWED.toml");
 
 export const T397 = "kk:t397-functional-attribute-alone";
 export const T400 = "kk:t400-ctor-functional";
@@ -136,6 +140,8 @@ export const T03 = "kk:t03-applied-rule-blocks";
 // Controls the criterion names whose argument rules the count out, each with the reason. Keyed by
 // the control's directory name.
 export const EXEMPT: Record<string, string> = {
+  "c402-setvar-rhs-both-sides":
+    "RECFIX2 (2026-12-12; flagged for a8): kk:t411-rewrite-free-set-variable's two readings give an end the count does not move. Under model-condition the argument's two models keep every a-term and b-term one element, so they satisfy t400's one-value as well as at-least-one, and the end is undetermined under both; under outside-step r still holds and asks a(z)'s element, at least one under either reading, for a successor that no rule gives, so no model under both (end.toml's argument, \"The strict end.\"). so at each reading of t411 every reading of t400 gives the same end, and the count parts nothing",
   "c403-setvar-rhs-only":
     "K177: r = a => \\and(b, @X) under t411's model-condition asks, at each valuation {e} with e an element of b, every element of a for a successor in {e}, so every element of a steps to every element of b and the finals are all of b's elements in every model, whatever a's and b's counts (end.toml's argument)",
 };
@@ -705,11 +711,8 @@ function main(): void {
   if (bindingPath === undefined) usage("--binding is required");
   const binding = createRequire(import.meta.url)(path.resolve(bindingPath));
   if (selfTestOnly) process.exit(selfTest(binding));
-  const owed = (readTomlMany([OWED])[OWED].programs as string[])
-    .map((p) => p.split("/"))
-    .filter((parts) => parts[0] === "native" && parts[1] === "controls")
-    .map((parts) => parts[2]);
-  const ids = only.length > 0 ? owed.filter((id) => only.some((o) => id === o || id.startsWith(o + "-"))) : owed;
+  const all = fs.readdirSync(CONTROLS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  const ids = only.length > 0 ? all.filter((id) => only.some((o) => id === o || id.startsWith(o + "-"))) : all;
   const ends = readTomlMany(ids.map((id) => path.join(CONTROLS, id, "end.toml")));
   const out: Verdict[] = [];
   let failed = 0;
@@ -732,7 +735,7 @@ function main(): void {
   }
   if (json) process.stdout.write(JSON.stringify(out, null, 1) + "\n");
   const rel = out.filter((v) => v.released.length > 0 && v.releaseFault === undefined).map((v) => v.id);
-  process.stderr.write(`countopen.ts: ${ids.length} owed controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held; ${rel.length} released by [[count_release]]${rel.length ? ` (${rel.join(", ")})` : ""}; ${failed} fail\n`);
+  process.stderr.write(`countopen.ts: ${ids.length} controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held; ${rel.length} released by [[count_release]]${rel.length ? ` (${rel.join(", ")})` : ""}; ${failed} fail\n`);
   if (check && failed > 0) process.exit(1);
 }
 
