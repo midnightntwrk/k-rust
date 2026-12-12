@@ -1,0 +1,12 @@
+# The end the native kore.k must give the control c7325-readord2-exists-two-ceils-nested (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7325-READORD2-EXISTS-TWO-CEILS-NESTED"
+argument = '''
+The text is c7324-readord2-exists-two-ceils-flat's, with each D(U, Y) written nested, \ceil(\and(U, \and(\in(U, Y), \top))). \and is associative (kk:t745-propositional-connectives-quantifiers (2)), so the two texts state one theory, and the end is c7324's, argued in its end.toml: {}.
+What this control tells (READORD2, READORD-01). Before EQWIT main read the nested \and as a term and one predicate, \and(\in(U, Y), \top), judged as a conjunction whose binding pass gave Y a value inside each \ceil apart: it answered {a}, which no model gives (OBLIGATIONS.md T3), and READORD kept it. Since EQWIT (wShut) kore.k answers [exists-witness]'s ticket at both texts, a sound non-answer; an expectation waiver in FLOW.toml records it.
+'''
+
+[[end]]
+finals = []

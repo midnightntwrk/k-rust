@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7324-readord2-exists-two-ceils-flat.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: one sort S; constants a and b, each with its one-value sentence, and a apart from b; f(S, S) : S a function with the one equation f(X, Z) = \and(X, \exists Y. \and(D(X, Y), D(Z, Y))), where D(U, Y) is \ceil(\and(U, \in(U, Y), \top)) written as one three-operand \and. No rewrite axiom. Start f(a, b).
+#   D(U, Y) holds exactly where U and Y denote one element (kk:t750-element-variable (2), (4); kk:t746-definedness-equality-membership (1); \top is the unit of \and). \exists Y. P is the union over each element y of P's set at Y = y (kk:t745-propositional-connectives-quantifiers (2)), one y for both conjuncts, so the body holds at X = a, Z = b only at a y equal to both a and b, and a is apart from b: it holds nowhere. The one equation applies (kk:t11-eq-applies) and states f(a, b) empty (kk:t15-eq-ensures (2)), so the start has no initial configuration (kk:t07-undefined-initial-term): the end is {}. A model: two elements, f(x, x) = {x} and f(x, z) empty for x /= z, which meets function{}()'s bound (kk:t244-eq-many-valued-no-functional (5)).
+#   What this control tells (READORD2, READORD-01). READORD's ev reads the flat three-operand \and as its term and its predicates, judged as one conjunction whose binding pass gave Y a value inside each \ceil apart, a for one and b for the other: it answered {a}, which no model gives (OBLIGATIONS.md T3). Main before READORD answered KK-WAVE0-S2-CONNECTIVE. Since EQWIT a subpattern judged for its verdict alone has the enclosing binder's variables closed (wShut), so no binding inside a \ceil gives Y a value, and kore.k answers [exists-witness]'s ticket, a sound non-answer; an expectation waiver in FLOW.toml records it.
+
+[inputs]
+DEF = { "$file" = "c7324-readord2-exists-two-ceils-flat.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7324-READORD2-EXISTS-TWO-CEILS-FLAT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
