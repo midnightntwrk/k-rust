@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7120-keeps2-parametric-instance-result-collapse-over-make.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KEEPS2 (ASTRAVERIFY3 REV2-01, probe /artifacts/astra/probes/REV2-01):
+#   native/controls/c6293-k224e-hooked-total-facts-free-over-make's text with a sort O, a parametric
+#   symbol p{X}(X) : T carrying function{}(), and the axiom p{O}(Y:O). N with INT.Int's sort hook, L with
+#   LIST.List's; el, mk and size by hooks LIST.element, LIST.make and LIST.size; k, c, a, g, go and d
+#   unhooked with their written one-value sentences, g's one-way sentence, go apart from every d-term. The
+#   one rewrite axiom is go => d(c(mk(0, k(0)))), and the start is go.
+#   What p's axiom states. A pattern written as an axiom holds at every valuation: it denotes the whole
+#   carrier (kk:t753-sentence-kinds-definition (3)). So p{O}(y) is all of T at every element y of O. The
+#   attribute function{}() states that p's interpretation gives at most one element at each argument
+#   (kk:t244-eq-many-valued-no-functional [ruling.kore] (1), (5)), at each instance, since a parametric
+#   symbol is interpreted at each instance of its sort parameters. O is not empty (every sort has an
+#   element in every model), so T has exactly one element in every model.
+#   The value. mk(0, k(0)) is the empty list w, one element of L in every model (kk:t356-list-off-range
+#   [ruling.kore] (1), kk:t405-hook-attribute [ruling.kore] (2)), and c(w) is one element of T (c's
+#   one-value sentence), so c(w) = a, T's one element.
+#   The end. go's rule applies at go, and d(c(mk(0, k(0)))) = d(a) is its one successor; no rule applies
+#   at d(a), since go is apart from every d-term (kk:t02-step-successors, kk:t06-final-configuration).
+#   So the end is {d(a)}, which d(a) writes. A model: O and T one element each, p{O} the constant function
+#   onto T's element, every other instance of p empty, KItem the free terms k(n) and g(t), U = {go, d(a)},
+#   N the integers and L the finite sequences over KItem. unwritable(SortL{}, kk:t356-list-off-range (1))
+#   claims a value of L in the end, which no model has (OBLIGATIONS.md T3).
+#   What this control tells. A sentence applying an instance of a parametric declaration holds the
+#   instance's argument and result sorts, the declaration's with each sort parameter replaced (kore.k
+#   section 7, keptPatSorts' rule [keeps2-kept-instance-sorts]); p{O}(Y) holds T and so meets c's
+#   component, and keepsStop refuses c (row R7). Before, only the written sort argument O was read, and
+#   kore.k answered unwritable. kore.k now answers the writer's unwritten ticket
+#   KK-WAVE0-S2-LIST-UNWRITTEN, which claims nothing.
+
+[inputs]
+DEF = { "$file" = "c7120-keeps2-parametric-instance-result-collapse-over-make.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7120-KEEPS2-PARAMETRIC-INSTANCE-RESULT-COLLAPSE-OVER-MAKE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

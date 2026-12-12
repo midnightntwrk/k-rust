@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c7122-keeps2-push-empty-tail-writes-element
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C7122-KEEPS2-PUSH-EMPTY-TAIL-WRITES-ELEMENT"
+argument = '''
+Lane KEEPS2 (ASTRAVERIFY3 REV2-05, probe /artifacts/astra/probes/REV2-05):
+native/controls/c6293-k224e-hooked-total-facts-free-over-make's text with nil() : L by hook LIST.unit
+and push at (KItem, L) : L by hook LIST.push, each carrying function{}() alone; no symbol is hooked
+LIST.concat. The one rewrite axiom is go => d(c(push(k(0), nil()))), and the start is go.
+The value. nil() is the empty list (kk:t405-hook-attribute [ruling.kore] (2), kk:t34-collection-
+values [ruling] (3), kk:t794-collection-sort-keys (3)), and push(V, L) is V followed by L's items
+(kk:t564-list-push [ruling]: pushList(1, .List) = ListItem(1)), push being LIST.push's operation at
+its library signature (KItem, List) : List. k(0) is one element of KItem (k's one-value sentence). So
+push(k(0), nil()) is ListItem(k(0)) in every model, which el(k(0)) is too (el is LIST.element's
+operation, functional and total).
+The end. go's rule applies at go, and d(c(push(k(0), nil()))) is its one successor, which
+d(c(el(k(0)))) writes; no rule applies there, since go is apart from every d-term
+(kk:t02-step-successors, kk:t06-final-configuration). So the end is {d(c(el(k(0))))}.
+unwritable(SortL{}, kk:t564-list-push) would claim that no term writes the value, which el(k(0)) does.
+What this control tells. LIST.push's result is written from the decoded items: at a tail of no item it
+is the one-item list, written by the element alone (kore.k section 12, rule
+[keeps2-push-empty-tail]); a concatenation symbol is asked only at a tail of one item or more. Before,
+kore.k asked for one at every tail and answered unwritable here.
+'''
+
+[[end]]
+finals = ['Lbld{}(Lblc{}(Lblel{}(Lblk{}(\dv{SortN{}}("0")))))']

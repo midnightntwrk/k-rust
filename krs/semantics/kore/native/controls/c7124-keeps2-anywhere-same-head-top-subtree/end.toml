@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c7124-keeps2-anywhere-same-head-top-subtree
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C7124-KEEPS2-ANYWHERE-SAME-HEAD-TOP-SUBTREE"
+argument = '''
+Lane KEEPS2 (ASTRAVERIFY3 REV2-02, probe /artifacts/astra/probes/REV2-02). Sorts A and T; a and b at
+A, written apart; done at T; k at (A) : T carrying anywhere{}(), functional{}() and injective{}(); no
+constructor attribute. Each symbol has its written one-value sentence; done is apart from every
+k-term. One sentence with the axiom attribute anywhere{}(): \equals(k(a), \and(k(b), \and(\top, \top))).
+The one rewrite axiom is k(a) => done, and the start is k(b).
+What the sentence states. \top{T} denotes T's whole carrier and \and the meet, so \and(k(b),
+\and(\top, \top)) denotes what k(b) does at every valuation (introduction-to-matching-logic.tex
+732-736): every model makes k(a) and k(b) one element.
+k's injectivity. kk:t493-injective-attribute-alone as amended (k-rust-a8, 2026-12-12) reads an anywhere
+equation's sides through \and with \top removed, at any nesting: here k heads both sides, so the
+sentence is rule 5's pattern (b), and under the default injectivity-unless-equated the attribute
+states nothing of k. The text has a model: A = {a, b}, T = {v, done}, k constant v, done apart from v.
+Under t493's other reading (the attribute states injectivity) k(a) = k(b) gives a = b against the
+written apartness, and the text has no model, where any list holds vacuously.
+The run. In every model the start k(b) is k(a)'s element, so k(a)'s rule applies at it
+(kk:t02-step-successors) and done is its one successor; done is apart from every k-term, so no rule
+applies there (kk:t06-final-configuration). The end is {done}, strict and default, as at
+native/controls/c6900-t493probe-anywhere-equation-second.
+What this control tells. The anywhere exception reads a side's head through andTop, the one
+top-stripping reader the equation readers use (kore.k section 3, spineHead): before, its own reader
+dropped only the outer \and's \top operands, read k(b) beside \and(\top, \top) as two operands and no
+head, kept k's injectivity, lifted a apart b to k(a) apart k(b), and answered {k(b)}, the start as final.
+'''
+
+[[end]]
+finals = ['Lbldone{}()']

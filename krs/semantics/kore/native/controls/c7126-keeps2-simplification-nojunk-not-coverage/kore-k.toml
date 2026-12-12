@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7126-keeps2-simplification-nojunk-not-coverage.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KEEPS2 (ASTRAVERIFY3 REV2-06, probe /artifacts/astra/probes/REV2-06; k-rust-a8's Q65 of
+#   2026-12-11): native/controls/c2137-t332fix-odd-rest-splits's text with Exp's no-junk \or carrying
+#   simplification{}() in place of constructor{}(), and one more symbol, e() : Exp carrying constructor{}()
+#   and functional{}(). Write Q for dblExp. The overload axiom Q(inj(K0)) = inj(dblInt(K0)), dblInt's
+#   equation dblInt(I) = 2 *Int I, Q's one-way and one-value sentences and the two rewrite axioms at Pgm,
+#   (1) run(Q(V)) => done(0) and (2) run(W) => done(1) with owise{}(), are c2137's. The start is
+#   run(inj(3)).
+#   The claim. A sentence carrying simplification{}() is a claim, no sentence of the theory
+#   (kk:t217-simp-ens [ruling] (4); Q65: whatever its form), so the text states no no junk at Exp by it.
+#   The end turns on whether some element v of Exp has Q(v) = inj(3) (kk:t332-ovl-fun-lhs-int (2);
+#   kk:t04-rule-priority-owise: (2) is tried only where (1) does not apply). No injected integer has:
+#   Q(inj(i)) = inj(2 *Int i) (t332 (1); kk:t11-eq-applies), never inj(3). Another element may, in a model
+#   of every reading: e's constructor{}() makes e a generator of Exp beside Q (an overload member) and the
+#   injection (kk:t396-ctor-attribute-alone [ruling.kore] (14)), so under t396's no junk, t710's generated
+#   and t332's terms-only alike the models include Exp = the injected integers and e, Q(inj(i)) =
+#   inj(2 *Int i) with Q(e) = inj(3) in one (Q one-valued and one-to-one, odd against even images; e a
+#   finite term), Q(e) = inj(5) in another. kk:t407-overload-uncovered's subject excludes a family with a
+#   function member (dblInt), so it states nothing here. In the first model run(inj(3)) = run(Q(e)) steps
+#   to done(0), in the second to done(1); both are final (run is apart from done).
+#   The end. One list, conditioned on what each model decides, holds in every model of every reading
+#   (kk:t423-unstated-fact-conditional-end (6)(ii); ../SCHEMA.md 2.3's W1 and W2; k-rust-a8's Q64 of
+#   2026-12-11): done(0) where run(inj(3)) meets some run(Q(V)), done(1) where it meets none, as c2137's
+#   rest list writes it. done({done(1)}), unconditioned, is false in the first model (OBLIGATIONS.md T3).
+#   What this control tells. The coverage premise of [t332-terms-only] is read from sentences of the
+#   theory only (kore.k section 3b, ovlGenIn excludes simplification{}()). Before, the claim was read as
+#   coverage and kore.k answered {done(1)}. kore.k now keeps the unstated fact's ticket, which claims
+#   nothing.
+
+[inputs]
+DEF = { "$file" = "c7126-keeps2-simplification-nojunk-not-coverage.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7126-KEEPS2-SIMPLIFICATION-NOJUNK-NOT-COVERAGE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LbldblExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LbldblExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

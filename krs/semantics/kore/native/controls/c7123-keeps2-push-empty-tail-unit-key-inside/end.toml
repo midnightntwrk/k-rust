@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c7123-keeps2-push-empty-tail-unit-key-inside
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C7123-KEEPS2-PUSH-EMPTY-TAIL-UNIT-KEY-INSIDE"
+argument = '''
+Lane KEEPS2 (ASTRAVERIFY3 REV5-05, probe /artifacts/astra/probes/REV5-05; k-rust-a8's note to KEEPS2,
+2026-12-12: REV2-05's cause in a text of kompile's form). S with go and q(L) : S, constructors with
+their one-value, apart and one-way sentences; KItem with INT.Int's sort hook; L with LIST.List's,
+element{}(el) and unit{}(nil); el at (KItem) : L by hook LIST.element, nil at () : L by hook
+LIST.unit, push at (KItem, L) : L by hook LIST.push, each carrying function{}(). No symbol is hooked
+LIST.concat. The one rewrite axiom is go => q(push(1, nil())), and the start is go.
+The value. nil() is the empty list and el(1) is ListItem(1), each its hook's operation at its library
+signature (kk:t405-hook-attribute [ruling.kore] (2), kk:t34-collection-values [ruling] (3),
+kk:t794-collection-sort-keys (3)); push(1, nil()) is 1 followed by no item, ListItem(1)
+(kk:t564-list-push [ruling]: pushList(1, .List) = ListItem(1)). So push(1, nil()) = el(1) in every
+model, and q(push(1, nil())) = q(el(1)) (q's one-value sentence).
+The end. go's rule applies at go, and q(el(1)) is its one successor; no rule applies there, since go
+is apart from every q-term (kk:t02-step-successors, kk:t06-final-configuration). So the end is
+{q(el(1))}. unwritable(SortL{}, kk:t564-list-push) would claim that no term writes the list, which
+el(1) does.
+What this control tells. LIST.push's result is written from the decoded items (kore.k section 12, rule
+[keeps2-push-empty-tail]), as at native/controls/c7122-keeps2-push-empty-tail-writes-element. Before,
+kore.k answered unwritable here (a measured wrong answer inside the boundary, REV5-05).
+'''
+
+[[end]]
+finals = ['Lblq{}(Lblel{}(\dv{SortKItem{}}("1")))']

@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7125-keeps2-held-dv-sort-instance-stated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KEEPS2 (ASTRAVERIFY3 REV2-03, probe /artifacts/astra/probes/REV2-03):
+#   native/controls/c30-h0-int-not-literal's text (N with INT.Int's sort hook, plus at INT.add's
+#   signature, go and c(N) constructors of S with their facts and S's no-junk sentence; the rule
+#   go => c(plus(1, D)), D = \dv{SortN{}}("7.0"), which is no literal of N's domain) and one more axiom,
+#   axiom{Z} \equals{Z, Z}(\dv{Z}("7.0"), \dv{Z}("1")). The start is go.
+#   What the new axiom states. An axiom is stated at every assignment of its sort variables
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (3)); its instances are at N and at S. At Z = N
+#   it states D = \dv{SortN{}}("1"), the integer 1 (kk:t405-hook-attribute [ruling.kore] (2), (3)), so D
+#   is that one element in every model; t405 (11) leaves a non-literal \dv constrained by the written
+#   sentences only, and this one constrains it. At Z = S the two \dv are of a sort with neither hook nor
+#   hasDomainValues{}(): under kk:t815-dv-outside-domain's no-sentence (the registry's decided default,
+#   DEFAULTS.toml) such a \dv is valid and held as written, constrained by the text's sentences alone, so
+#   both may denote one element and the instance has a model (S = {go, c(n)}, the two \dv one c-term). Under
+#   t815's other reading, not-valid, \dv{S}("7.0") is no valid pattern and the text is refused naming t815.
+#   The end under the default. plus(1, D) = 2, go's rule applies at go and c(2) is its one successor; go
+#   is apart from every c-term, so no rule applies there (kk:t02-step-successors,
+#   kk:t06-final-configuration). The end is {c(2)}. Strict: open on t815, its readings parting the end
+#   (finals against refused).
+#   What this control tells. The test that a held \dv is constrained by no sentence (kore.k section 5a,
+#   heldFree) reads a sentence's \dv at every instance of its sort variables (sameDv, sortInstOf). Before,
+#   it compared sorts as written, missed this axiom, and answered undetermined(t423 (7)), whose two models
+#   do not exist here. kore.k now keeps the unstated fact's ticket, which claims nothing.
+
+[inputs]
+DEF = { "$file" = "c7125-keeps2-held-dv-sort-instance-stated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7125-KEEPS2-HELD-DV-SORT-INSTANCE-STATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
