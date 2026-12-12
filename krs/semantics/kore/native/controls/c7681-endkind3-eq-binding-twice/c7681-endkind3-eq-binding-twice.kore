@@ -1,0 +1,9 @@
+[]
+module C7681-ENDKIND3-EQ-BINDING-TWICE
+  sort SortK{} []
+  sort SortS{} []
+  symbol Lblz{}() : SortK{} []
+  symbol Lblc{}(SortK{}) : SortS{} []
+  symbol Lbld{}(SortK{},SortK{}) : SortS{} []
+  axiom{R} \equals{SortS{},R}(Lblc{}(X:SortK{}),Lbld{}(X:SortK{},X:SortK{})) []
+endmodule []

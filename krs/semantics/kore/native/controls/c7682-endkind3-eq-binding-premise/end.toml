@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c7682-endkind3-eq-binding-premise (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND3, Astra ENDKIND2-02, /artifacts/astra/vlanded2/findings.toml); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C7682-ENDKIND3-EQ-BINDING-PREMISE"
+argument = '''
+c7676's text with z : K total{}() alone, b : S one-valued, c : K -> S plain, and \implies(X = z(), c(X) = b);
+start c(z()). total gives z at least one element, not one (kk:t464-total-attribute-alone (5)-(6)), and SortK
+is outside kk:t400-ctor-functional [ruling.kore] (3)'s default. At an element x the premise x = z() holds only
+where z is {x} (kk:t746-definedness-equality-membership (1), kk:t750-element-variable (2)-(3)). Model: K = {0, 1},
+z = {0, 1}, S = {p, q}, c(0) = c(1) = {p}, b = {q}: the premise fails at every element, the start denotes {p}
+and is final (kk:t30-hooks-strict (1), kk:t06-final-configuration (1)). Where z is one element the premise holds
+and c(z) = b; so the end as written, c(z()), holds in every model.
+Since ENDKIND3 (manyAcc) a premise reading a variable bound to a value not shown one element stops with that
+fact's ticket (outside the boundary).
+What this control tells. A premise judged at a several-element binding as at one element (T3: [b]).
+'''
+
+[[end]]
+finals = ["Lblc{}(Lblz{}())"]

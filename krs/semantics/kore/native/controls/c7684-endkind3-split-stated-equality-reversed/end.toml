@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c7684-endkind3-split-stated-equality-reversed (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND3, Astra VENDKIND-04, /artifacts/astra/vendkind/findings.toml); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C7684-ENDKIND3-SPLIT-STATED-EQUALITY-REVERSED"
+argument = '''
+c44-h1-bool-not-literal with go's one-value axiom written \exists Val. \equals(go(), Val). Equality of sets is
+symmetric (kk:t746-definedness-equality-membership (1)), so this is c44's theory and c44's pair stands: S holds
+go, c(true), c(false) distinct, D both Booleans (kk:t405-hook-attribute reason (13)), and the models differ only
+in which c-element go steps to (kk:t02-step-successors [ruling.kore] (2)-(3), kk:t06-final-configuration):
+undetermined by kk:t423-unstated-fact-conditional-end (7).
+Since ENDKIND3 heldSplitStated reads a one-value axiom in either orientation.
+What this control tells. The two orientations answer alike (K-DET, VENDKIND-04).
+'''
+
+[[end]]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }

@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7681-endkind3-eq-binding-twice.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   z : K and c : K -> S, d : K K -> S are plain, with the bare equality c(X) = d(X, X); start c(z()). SortK is
+#   outside kk:t400-ctor-functional [ruling.kore] (3)'s default, so z may denote several elements. The equality
+#   holds at each valuation of X (kk:t12-eq-priority-owise [ruling.kore], kk:t750-element-variable (2)-(3)), so it
+#   states c(x) = d(x, x) on the diagonal only. c(z) is the union of c(x) over z's elements (kk:t30-hooks-strict (1)).
+#   Model: K = {0, 1}, z = {0, 1}, S = {p, q}, c(i) = d(i, i) = {p}, d(i, j) = {q} for i different from j; the start
+#   denotes {p}, the relation is empty, and the finals are [c(z)] (kk:t06-final-configuration (1)), while d(z, z)
+#   denotes {p, q}. In every model c(z) is reached unchanged, so the end is [c(z())].
+#   Since ENDKIND3 (manyAcc) an equation's variable bound to a value not shown one element, read twice by the
+#   right side, stops with the missing one-value fact's ticket (outside the boundary).
+#   What this control tells. An equation's instance at a binding that may hold several elements (T3: [d(z, z)]).
+
+[inputs]
+DEF = { "$file" = "c7681-endkind3-eq-binding-twice.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7681-ENDKIND3-EQ-BINDING-TWICE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

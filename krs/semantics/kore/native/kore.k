@@ -10022,7 +10022,24 @@ module KORE-NATIVE
   rule stepsByRules(.List, ListItem(heldRule(_, _, L:KorePattern, R:KorePattern, _)) AR)
     => notBool (modalIn(L) orBool modalIn(R)) andThenBool stepsByRules(.List, AR)
   rule stepsByRules(_, _) => false [owise]
-  rule modalIn(\next { _:KoreSort } ( _:KorePattern )) => true
+  // ENDKIND3 (Astra VENDKIND-07, VENDKIND-08): \next(P) where P is empty in every model (emptyAll:
+  // \bottom, a conjunction with such an operand, a disjunction of such, a \next of one; an application is
+  // not read, an alias's body not being strict)
+  // denotes nothing under every transition relation: no element has a successor in the empty set
+  // (kk:t421-next-control (4)). So it speaks of no transition and is no modal occurrence.
+  rule modalIn(\next { _:KoreSort } ( P:KorePattern )) => notBool emptyAll(P)
+  syntax Bool ::= emptyAll(KorePattern)      [function, total, symbol(emptyAll)]
+                | emptyAny(KorePatterns)     [function, total, symbol(emptyAny)]
+                | emptyEvery(KorePatterns)   [function, total, symbol(emptyEvery)]
+  rule emptyAll(\bottom { _:KoreSort } ( )) => true
+  rule emptyAll(\and { _:KoreSort } ( Ps:KorePatterns )) => emptyAny(Ps)
+  rule emptyAll(\or { _:KoreSort } ( Ps:KorePatterns )) => emptyEvery(Ps)
+  rule emptyAll(\next { _:KoreSort } ( P:KorePattern )) => emptyAll(P)
+  rule emptyAll(_) => false [owise]
+  rule emptyAny(.KorePatterns) => false
+  rule emptyAny(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => emptyAll(P) orBool emptyAny(Ps)
+  rule emptyEvery(.KorePatterns) => true
+  rule emptyEvery(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => emptyAll(P) andBool emptyEvery(Ps)
   rule modalIn(\rewrites { _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
   rule modalIn(\mu { } ( _:KoreSetVar , _:KorePattern )) => true
   rule modalIn(\nu { } ( _:KoreSetVar , _:KorePattern )) => true
@@ -10203,11 +10220,24 @@ module KORE-NATIVE
     requires F in_keys(cxSy(Cx))
   rule heldSplitShown(_, _, _, _) => false [owise]
   rule heldSplitStated(.List) => true
-  rule heldSplitStated(ListItem(stated(_, \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ) ), _)) L)
-    => (appTerm(A, true) andBool appTerm(B, true)) andThenBool heldSplitStated(L)
+  // ENDKIND3 (Astra VENDKIND-03, VENDKIND-04): the argument above holds of any apart axiom
+  // \not(\and(A1, .., An)), n >= 1, its conjunction nested in any way (kk:t745 (2), (3)(a): a one-operand
+  // conjunction is its operand), and of a one-value axiom in either orientation (equality of sets is
+  // symmetric, kk:t746 (1)). Collapsing e onto x maps each term's set in M' into its set in M, so
+  // operands with no common element in M have none in M', and a singleton stays one.
+  rule heldSplitStated(ListItem(stated(_, \not { _:KoreSort } ( \and { _:KoreSort } ( Ps:KorePatterns ) ), _)) L)
+    => (Ps =/=K .KorePatterns andBool appConj(Ps)) andThenBool heldSplitStated(L)
   rule heldSplitStated(ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , T:KorePattern ) ), _)) L)
     => appTerm(T, true) andThenBool heldSplitStated(L)
+  rule heldSplitStated(ListItem(stated(_, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( T:KorePattern , `kore'ElemVar`(V, S) ) ), _)) L)
+    => appTerm(T, true) andThenBool heldSplitStated(L)
+    requires T =/=K `kore'ElemVar`(V, S)
   rule heldSplitStated(_) => false [owise]
+  syntax Bool ::= appConj(KorePatterns) [function, total, symbol(appConj)]
+  rule appConj(.KorePatterns) => true
+  rule appConj(`kore'Patterns`(\and { _:KoreSort } ( Qs:KorePatterns ), Ps:KorePatterns))
+    => (Qs =/=K .KorePatterns andBool appConj(Qs)) andThenBool appConj(Ps)
+  rule appConj(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => appTerm(P, true) andThenBool appConj(Ps) [owise]
   rule heldLawFree(At, `kore'App`(G:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => appLawFree(At, G) andBool heldLawFreeAll(At, Ps)
   rule heldLawFree(_, _) => true [owise]
   rule heldLawFreeAll(_, .KorePatterns) => true
@@ -10366,7 +10396,22 @@ module KORE-NATIVE
   rule appAloneDecl(_, _, _, _, _, _, _) => false [owise]
   rule appOther(At, G:KoreSymbolId, S:KoreSort, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _))
     => notBool sortIn(S, As) andBool (R =/=K S orBool notBool symHas(At, G, #token("constructor", "KoreId")))
-  rule appOther(_, _, _, _) => false [owise]   // sort parameters, an alias
+  // ENDKIND3 (c1583, Astra VENDKIND-11): a symbol with sort parameters stands for its instances
+  // (kk:t454 [ruling.kore] (2)). S is a sort application with no argument (appSortFree), so an instance's
+  // argument or result is S only where the declaration writes S there or a bare sort variable; a sort
+  // application over a variable (SortM{W}) is never S. Where no argument can be S and the result can be S
+  // only on a symbol without constructor{}(), no instance reads S or builds it, as for G without
+  // parameters (uv{W}(SortM{W}) : SortInt).
+  rule appOther(At, G:KoreSymbolId, S:KoreSort, sym(Vs:KoreSortVars, As:KoreSorts, R:KoreSort, _))
+    => notBool sortCanIn(S, As) andBool (notBool sortCan(S, R) orBool notBool symHas(At, G, #token("constructor", "KoreId")))
+    requires Vs =/=K .KoreSortVars
+  rule appOther(_, _, _, _) => false [owise]   // an alias
+  syntax Bool ::= sortCan(KoreSort, KoreSort)    [function, total, symbol(sortCan)]   // S, a declared sort: some instance is S
+                | sortCanIn(KoreSort, KoreSorts) [function, total, symbol(sortCanIn)]
+  rule sortCan(S:KoreSort, `kore'Sort'App`(N:KoreId, Ss:KoreSorts)) => S ==K `kore'Sort'App`(N, Ss)
+  rule sortCan(_, _) => true [owise]   // a sort variable
+  rule sortCanIn(_, .KoreSorts) => false
+  rule sortCanIn(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => sortCan(S, A) orBool sortCanIn(S, As)
   rule sortIn(_, .KoreSorts) => false
   rule sortIn(S:KoreSort, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => S ==K A orBool sortIn(S, As)
   rule appStated(_, .List) => true
@@ -17172,8 +17217,37 @@ module KORE-NATIVE
   rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _), Vs:KorePatterns)
     => topJd(topInAll(Ts) andBool notBool rhsNothing(Q),
          someJd(cxFa(Cx), droppedVars(varsOfAll(Ts, .List), freeVars(Q, .Set)),
-           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))))
+           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P,
+             manyAcc(cxFa(Cx), varsOfAll(Ts, .List), P, Q, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy))))))))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  // ENDKIND3 (Astra ENDKIND2-01, ENDKIND2-02): the equation states f(x) = Q at each element x, and at
+  // an argument value V, f(V) is the union over V's elements. The matcher binds X to V whole. Where V
+  // is one element (valuesIn: its heads' one-value facts) the instance is exact. Where it may hold
+  // several, Q[V] is that union only where Q reads X once, under applications alone (appTerm), each
+  // strict: d(X, X) at V = z() is d(z, z), which holds d(0, 1) beside the diagonal the equation states
+  // (ENDKIND2-01), and a premise read at V judges V against itself, not each element (X = z() holds of
+  // z() as a set where no element of z() is all of it, ENDKIND2-02). There the binding's missing fact
+  // is the answer (its Why), never Q's value or the premise's verdict. A variable Q does not read is
+  // someJd's (below).
+  syntax Acc ::= manyAcc(Facts, List, KorePattern, KorePattern, Acc) [function, total, symbol(manyAcc)]   // facts, the argument variables, P, Q, the matching
+  syntax Why ::= manyWhy(Facts, Map, List, KorePattern, KorePattern)  [function, total, symbol(manyWhy)]
+               | manyOne(Facts, KorePattern, KItem, KorePattern, KorePattern) [function, total, symbol(manyOne)]
+  syntax Int ::= occCount(KorePattern, KorePattern) [function, total, symbol(occCount)]
+               | occCountList(KorePattern, List)    [function, total, symbol(occCountList)]
+  rule manyAcc(Fa, Xs, P:KorePattern, Q:KorePattern, acc(Th, false, false, noWhy)) => acc(Th, false, false, manyWhy(Fa, Th, Xs, P, Q))
+  rule manyAcc(_, _, _, _, A) => A [owise]
+  rule manyWhy(_, _, .List, _, _) => noWhy
+  rule manyWhy(Fa, Th, ListItem(X:KorePattern) Xs, P:KorePattern, Q:KorePattern)
+    => worse(manyOne(Fa, X, Th [ X ] orDefault noValuation(), P, Q), manyWhy(Fa, Th, Xs, P, Q))
+  rule manyWhy(Fa, Th, ListItem(_) Xs, P:KorePattern, Q:KorePattern) => manyWhy(Fa, Th, Xs, P, Q) [owise]
+  rule manyOne(Fa, X:KorePattern, V:KorePattern, P:KorePattern, Q:KorePattern)
+    => #if occursIn(X, P) orBool occCount(X, Q) >=Int 2 orBool (occCount(X, Q) ==Int 1 andBool notBool appTerm(Q, true))
+       #then valuesIn(Fa, V) #else noWhy #fi
+  rule manyOne(_, _, _, _, _) => noWhy [owise]
+  rule occCount(X:KorePattern, P:KorePattern) => #if X ==K P #then 1 #else occCountList(X, subPatterns(P)) #fi
+  rule occCountList(_, .List) => 0
+  rule occCountList(X:KorePattern, ListItem(P:KorePattern) L) => occCount(X, P) +Int occCountList(X, L)
+  rule occCountList(X:KorePattern, ListItem(_) L) => occCountList(X, L) [owise]
   // An argument pattern holding \top (ENDKIND2, Astra NOMODEL-01 and NOMODEL-02). \top denotes the
   // whole carrier of its sort (kk:t124-rule-lhs-top (2)), and an application to a set is the union
   // of its applications at the set's elements (introduction-to-matching-logic.tex:704-715). So
