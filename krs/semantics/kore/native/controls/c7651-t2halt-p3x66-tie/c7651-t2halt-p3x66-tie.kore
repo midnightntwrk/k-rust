@@ -1,0 +1,5 @@
+[]
+module C-T2HALT
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+endmodule []

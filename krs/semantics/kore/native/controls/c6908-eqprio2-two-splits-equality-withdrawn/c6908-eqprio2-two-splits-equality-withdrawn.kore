@@ -1,0 +1,20 @@
+[]
+module C6908-EQPRIO2-TWO-SPLITS-EQUALITY-WITHDRAWN
+  // KItem is Int's domain by its sort hook; M is Map's
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
+  hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblelem{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  // d: INT.tdiv, no totality or one-value sentence written
+  hooked-symbol Lbld{}(SortKItem{}, SortKItem{}) : SortKItem{} [function{}(), hook{}("INT.tdiv")]
+  // g: a function of maps, unhooked
+  symbol Lblg{}(SortM{}) : SortKItem{} [function{}()]
+  // d's two equation axioms at (-7, 0): no value at 40; g(X) at 50 where X has an entry, withdrawn wherever the 40 one applies
+  axiom{R} \implies{R} (\top{R}(), \equals{SortKItem{}, R} (Lbld{}(\dv{SortKItem{}}("-7"), \dv{SortKItem{}}("0")), \bottom{SortKItem{}}())) [priority{}("40")]
+  axiom{R} \implies{R} (\in{SortM{}, R} (X:SortM{}, Lblconcat{}(Lblelem{}(K:SortKItem{}, V:SortKItem{}), Rest:SortM{})), \equals{SortKItem{}, R} (Lbld{}(\dv{SortKItem{}}("-7"), \dv{SortKItem{}}("0")), Lblg{}(X:SortM{}))) []
+  // g's one equation axiom
+  axiom{R} \implies{R} (\top{R}(), \equals{SortKItem{}, R} (Lblg{}(X:SortM{}), \dv{SortKItem{}}("9"))) []
+endmodule []

@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c7707-eqprio2-witness-under-negation-sibling
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO2, Astra EQPRIO-03: a smaller sibling's premise whose
+# existential witness was chosen inside a negation was judged false); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C7707-EQPRIO2-WITNESS-UNDER-NEGATION-SIBLING"
+argument = '''
+The text: I hooked INT.Int; d : I, I -> I hooked INT.tdiv; g : -> I a function, unhooked.
+d(X, 0) = \bottom at priority 40 under \exists Y. \not(\and(Y = X, X = X)); d(-7, 0) = g() unmarked
+(50); g() = 9; the start g(). At every X take Y an integer other than X: the conjunction is false,
+its negation holds, so the premise holds (kk:t745-propositional-connectives-quantifiers (2),
+kk:t750-element-variable (4), kk:t746-definedness-equality-membership (1)). So A_50 holds at X = -7
+(\in(-7, X), \in(0, 0) and the 40 premise), and the 50 axiom states nothing
+(kk:t12-eq-priority-owise [ruling.kore]). The 40 axiom agrees with the hook at every X
+(kk:t31-int-division (3)). The integers with the partial quotient and g := 9 are a model; every
+model gives g() = 9, and no rewrite axiom applies: {9} (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']

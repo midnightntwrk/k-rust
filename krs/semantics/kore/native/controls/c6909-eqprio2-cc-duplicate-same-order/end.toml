@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c6909-eqprio2-cc-duplicate-same-order
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO2, Astra EQPRIO-04: duplicates of one equation axiom were grouped by their written right sides, not by what the closure reads; both copies written (a, top)); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6909-EQPRIO2-CC-DUPLICATE-SAME-ORDER"
+argument = '''
+The text: S with constants a, b, c, d, each one element; a apart from c; the bare equality d = a;
+f : S -> S a function, unhooked, with f(a) = \and(a, \top) at 40 and f(a) = a conjoined with \top
+(in either order) at 50; the rule a => c; the start b. \and{S}(a, \top{S}) and \and{S}(\top{S}, a)
+both denote what a does (\top is the whole carrier), so both f axioms state f(a) = a, and the 50 one
+is withdrawn where the 40 one applies (kk:t12-eq-priority-owise [ruling.kore], A_50 \in(a, a), which
+holds); its order of conjuncts changes nothing. Nothing states a = b or a apart from b. The finals
+are those of kk:t423-unstated-fact-conditional-end (3)-(5) and [ruling.kore]: b where b is not a,
+and c where a and b are one element (the step a => c). Every model of the a, b, c theory extends
+with d := a and f the identity.
+'''
+
+[[end]]
+finals = ['\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))', '\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))']
