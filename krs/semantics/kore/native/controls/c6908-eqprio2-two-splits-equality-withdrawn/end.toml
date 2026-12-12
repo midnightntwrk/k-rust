@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c6908-eqprio2-two-splits-equality-withdrawn
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO2, Astra EQPRIO-02: a premise held at two map splits gave several valuations, and the restriction was not read at them); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6908-EQPRIO2-TWO-SPLITS-EQUALITY-WITHDRAWN"
+argument = '''
+The text: KItem hooked INT.Int, M hooked MAP.Map with unit, elem and concat and their written
+one-value axioms; d : KItem, KItem -> KItem hooked INT.tdiv; g : M -> KItem a function, unhooked.
+d(-7, 0) = \bottom at priority 40; \in(X, concat(elem(K, V), Rest)) -> d(-7, 0) = g(X) unmarked
+(50); g(X) = 9. The start g(concat(elem(1, 2), elem(3, 4))).
+Both d axioms are equation axioms of d (kk:t12-eq-priority-owise [ruling.kore], the key). The 50
+axiom's A_50 is \in(-7, -7), \in(0, 0) with the 40 axiom's \top premise, which holds at every
+valuation, whatever X and whichever split of the map binds K, V and Rest
+(kk:t38-collection-patterns (3), [ruling.kore] (2)). So the 50 axiom states nothing at any
+valuation. d at a zero divisor has no value (kk:t31-int-division (3)), as the 40 axiom states, and
+A_p reads the arguments alone (kk:t746-definedness-equality-membership (1)). Finite maps with
+disjoint union (kk:t36-map-concat), the partial quotient and g := 9 everywhere are a model, and
+every model gives the start 9 (kk:t11-eq-applies); no rewrite axiom: {9}
+(kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['\dv{SortKItem{}}("9")']

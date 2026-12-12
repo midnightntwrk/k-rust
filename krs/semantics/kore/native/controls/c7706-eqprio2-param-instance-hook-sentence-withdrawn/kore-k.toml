@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7706-eqprio2-param-instance-hook-sentence-withdrawn.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N hooked INT.Int, B hooked BOOL.Bool, ite{Sort} hooked KEQUAL.ite. ite{N}(true, 1, 2) = 1
+#   at priority 40 and ite{N}(true, 1, 2) = 2 at priority 50. Both are equation axioms of the instance
+#   ite{N} (kk:t454-sort-parametric-hook-signature (1), [ruling.kore] (2)) and siblings under
+#   kk:t12-eq-priority-owise [ruling.kore]: the 50 axiom's A_50 is \in(true, true), \in(1, 1), \in(2, 2)
+#   with the 40 axiom's \top premise, which holds (each \dv one element, kk:t405-hook-attribute (B)),
+#   so the 50 axiom states nothing. The 40 axiom is true of the hook (kk:t32-keq-ite [ruling]). The
+#   booleans and integers with ite as KEQUAL.ite are a model, and the start ite{N}(true, 1, 2) denotes 1
+#   in every model; no rewrite axiom: {1} (kk:t06-final-configuration).
+#   Taken without the restriction, the 50 axiom is false of the hook: no model.
+
+[inputs]
+DEF = { "$file" = "c7706-eqprio2-param-instance-hook-sentence-withdrawn.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7706-EQPRIO2-PARAM-INSTANCE-HOOK-SENTENCE-WITHDRAWN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\"))))" } }]

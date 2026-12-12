@@ -1,0 +1,13 @@
+[]
+module C7705-EQPRIO2-ARG-EMPTY-INTERSECTION
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  // d: INT.tdiv, no totality or one-value sentence written
+  hooked-symbol Lbld{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.tdiv")]
+  // g: a nullary function, unhooked
+  symbol Lblg{}() : SortI{} [function{}()]
+  // d's two equation axioms: no value at (X, 0) at 40; g() at 50 at the empty argument 1 and 2, not withdrawn
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(X:SortI{}, \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("40")]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(\and{SortI{}} (\dv{SortI{}}("1"), \dv{SortI{}}("2")), \dv{SortI{}}("0")), Lblg{}())) []
+  // g's one equation axiom
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblg{}(), \dv{SortI{}}("9"))) []
+endmodule []

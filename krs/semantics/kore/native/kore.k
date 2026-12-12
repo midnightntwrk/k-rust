@@ -11960,7 +11960,7 @@ module KORE-NATIVE
   rule ccRestrOf(.List, _, _, _, R) => R
   rule ccRestrOf(ListItem(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As)) L, Es, Ws:KorePatterns, W:KorePattern, R)
     => ccRestrOf(L, Es, Ws, W, joinRestr(R, eqRestrStatic(hbRankBy(eqn(I, F, Ts, P, Q, As), Es))))
-    requires Ts ==K Ws andBool Q ==K W andBool ccTopPrem(P)
+    requires Ts ==K Ws andBool andTop(Q) ==K andTop(W) andBool ccTopPrem(P)   // Q read as the closure reads it (ccEqnOf's andTop; EQPRIO2, Astra EQPRIO-04)
   rule ccRestrOf(ListItem(_) L, Es, Ws:KorePatterns, W:KorePattern, R) => ccRestrOf(L, Es, Ws, W, R) [owise]
   syntax Bool ::= ccTopPrem(KorePattern) [function, total, symbol(ccTopPrem)]
   rule ccTopPrem(\top { _:KoreSort } ( )) => true
@@ -14614,7 +14614,7 @@ module KORE-NATIVE
   // gate's unread sentences followed by its read ones.
   syntax Ctx ::= ctxCls(Facts, Map, Map, SenCls) [function, total, symbol(ctxCls)]   // the facts, the equation axioms, the equalities, the classes
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ctxCls(exFa(Fa, Ex), keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))
+    => ctxCls(exFa(Fa, Ex, eqOffOf(St, 0, At, .Set)), keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))
   rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks, .Set)
   rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List, .Set) [owise]   // not reached: senClass gives a cls
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
@@ -14636,9 +14636,33 @@ module KORE-NATIVE
   // siblings: A_p reads every smaller sibling's written premise (kk:t12-eq-priority-owise
   // [ruling.kore]), so the priority restriction's reader (section 9) reads this map.
   syntax KItem ::= "eqAxKey" [symbol(eqAxKey)]
-  syntax Facts ::= exFa(Facts, Map) [function, total, symbol(exFa)]   // the facts, the equation axioms
-  rule exFa(facts(Fu, Di, In, At, Sy), Ex) => facts(Fu, Di, In, At:Map [ eqAxKey <- Ex ], Sy)
-  rule exFa(Fa, _) => Fa [owise]   // not reached: ctxRead's facts are facts(..)
+  syntax Facts ::= exFa(Facts, Map, Set) [function, total, symbol(exFa)]   // the facts, the equation axioms, the places eqsOf leaves out
+  rule exFa(facts(Fu, Di, In, At, Sy), Ex, Off:Set) => facts(Fu, Di, In, At:Map [ eqAxKey <- Ex ] [ eqOffKey <- Off ], Sy)
+  rule exFa(Fa, _, _) => Fa [owise]   // not reached: ctxRead's facts are facts(..)
+  // EQPRIO2 (Astra EQPRIO-01): the places of the equation axioms eqsOf does not index. An axiom
+  // \implies(P, \equals(f{S1..Sk}(T1..Tn), Q)), f a function symbol at an instance of its sort
+  // parameters, is an equation axiom of that instance, one symbol per instance
+  // (kk:t454-sort-parametric-hook-signature (1), [ruling.kore] (2)), so it carries the priority
+  // restriction of kk:t12-eq-priority-owise [ruling.kore] among the instance's equation axioms.
+  // eqsOf keys equation axioms by symbol name alone and takes none of these, so its index holds no
+  // rank for them. A place missing from the index is no proof that the sentence there has no
+  // smaller sibling; for these places the restriction is unread (hbRankOpen), never "restricted by
+  // nothing", which only a sentence that is no equation axiom gets (t12, its 3rd bullet).
+  syntax KItem ::= "eqOffKey" [symbol(eqOffKey)]
+  syntax Set ::= eqOffOf(List, Int, Map, Set) [function, total, symbol(eqOffOf)]   // stated, the next place, attributes, so far
+               | cxEqOff(Ctx)                 [function, total, symbol(cxEqOff)]
+  rule eqOffOf(.List, _, _, S) => S
+  rule eqOffOf(ListItem(stated(_, \implies { _:KoreSort } ( _:KorePattern ,
+                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) , _:KorePattern ) ), As)) L, I, At, S)
+    => eqOffOf(L, I +Int 1, At, S SetItem(I))
+    requires Ss =/=K .KoreSorts andBool fnAttr(At, F)
+             andBool notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule eqOffOf(ListItem(_) L, I, At, S) => eqOffOf(L, I +Int 1, At, S) [owise]
+  rule cxEqOff(ectx(facts(_, _, _, At, _), _, _, _, _, _)) => eqOffSet(At:Map [ eqOffKey ] orDefault .Set)
+  rule cxEqOff(_) => .Set [owise]   // not reached: every ectx holds facts
+  syntax Set ::= eqOffSet(KItem) [function, total, symbol(eqOffSet)]
+  rule eqOffSet(S:Set) => S
+  rule eqOffSet(_) => .Set [owise]
   rule cxEqs(ectx(_, E, _, _, _, _), F:KoreSymbolId) => eqsAt(E, F)
   rule cxEqualities(ectx(_, _, Q, _, _, _), F:KoreSymbolId) => eqsAt(Q, F)
   rule cxUnread(ectx(_, _, _, U, _, _), F:KoreSymbolId) => F in U
@@ -19319,30 +19343,83 @@ module KORE-NATIVE
                 | rankedBy(Ctx, Map, List, Map, KorePattern, HbRk)       [function, total, symbol(rankedBy)]   // .., Th, f(T1..Tn), its rank
                 | rankedArgs(Ctx, Map, List, Map, KorePatterns, List)    [function, total, symbol(rankedArgs)]   // .., f's arguments at Th, the siblings
                 | rankedSibs(Ctx, Map, List, Map, KorePatterns, List, EqJd) [function, total, symbol(rankedSibs)]   // .., the arguments' values, the siblings left, a stop met
-  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqHolds(Th)) => rankedBy(Cx, Sg, Stk, Th, Q, eqRankAt(cxEx(Cx), Q, I))
+  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqHolds(Th)) => rankedBy(Cx, Sg, Stk, Th, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)))
+  // EQPRIO2 (Astra EQPRIO-02): a written premise that holds at several valuations (eqAll: two or
+  // more splits of a collection pattern, eqJoin) is restricted at each of them, as at one: A_p reads
+  // f's arguments under that valuation, and the splits may bind them differently. Each valuation is
+  // judged as eqHolds is above, and the verdicts are joined as the splits' are (eqJoin): the
+  // valuations where A_p fails stay, those where it holds go, and a stop at any is the join's stop.
+  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqAll(L))
+    => eqJoin(rankedEach(Cx, Sg, Stk, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)), L), .List)
   rule rankedJd(_, _, _, _, J) => J [owise]
+  syntax List ::= rankedEach(Ctx, Map, List, KorePattern, HbRk, List) [function, total, symbol(rankedEach)]   // .., f(T1..Tn), its rank, the valuations
+  rule rankedEach(_, _, _, _, _, .List) => .List
+  rule rankedEach(Cx, Sg, Stk, Q:KorePattern, Rk, ListItem(Th:Map) L) => ListItem(rankedBy(Cx, Sg, Stk, Th, Q, Rk)) rankedEach(Cx, Sg, Stk, Q, Rk, L)
+  rule rankedEach(_, _, _, _, _, ListItem(_) _) => ListItem(eqStop(evStop(unsupported(ticketHookEq())))) [owise]   // not reached: eqAll holds valuations
+  // A place eqsOf leaves out though an equation axiom stands there (eqOffOf, section 6): unread.
+  syntax HbRk ::= eqRankOff(Set, Int, HbRk) [function, total, symbol(eqRankOff)]
+  rule eqRankOff(Off:Set, I:Int, Rk) => #if I in Off #then hbRankOpen #else Rk #fi
   rule rankedBy(_, _, _, Th, _, hbBelow(_, .List)) => eqHolds(Th)
   rule rankedBy(Cx, Sg, Stk, Th, `kore'App`(_:KoreSymbolId, .KoreSorts, Ts:KorePatterns), hbBelow(_, Ss:List))
     => rankedArgs(Cx, Sg, Stk, Th, substAll(Th, Ts), Ss)
     requires Ss =/=K .List
   rule rankedBy(_, _, _, _, _, _) => eqStop(evStop(unsupported(ticketHookEq()))) [owise]
   // f's arguments at Th are read as the siblings' argument patterns are matched: ground terms of the
-  // forms an equation's argument patterns take (ctorTerms: constructor terms, domain values), each
-  // denoting what it is, with no evaluation. Any other argument (an application of a function, a
-  // variable Th does not bind) leaves A_p open here.
+  // forms an equation's argument patterns take (ctorTerms: constructor terms, domain values), with
+  // no evaluation. The matcher takes each as one element (A_p's \in(Ti, Ti') holds at a valuation
+  // only where Ti denotes an element), so each must denote one (EQPRIO2, Astra EQPRIO-07: a ground
+  // \and(1, 2) is no element, its \in fails at every valuation, kk:t746-definedness-equality-
+  // membership (1)): valuesIn, the closure's test of a ground term's one element (section 5b), holds
+  // of it. An argument \and{S}(t, \top{S}(), ..), its \top conjuncts in any order or nesting
+  // (oneConj, ACREAD), denotes what t does (\top{S} is the whole carrier) and is read as t
+  // (rankedArg; EQPRIO2, Astra EQPRIO-05: before, a binary tree was read and a flat conjunction
+  // not). Any other argument (an application of a function, a variable Th does not bind, a term no
+  // one-value fact makes one element) leaves A_p open here.
   rule rankedArgs(Cx, Sg, Stk, Th, Ws:KorePatterns, Ss)
-    => #if ctorTerms(cxSy(Cx), cxAt(Cx), Ws, true) andBool varsOfAll(Ws, .List) ==K .List
+    => rankedArgsBy(Cx, Sg, Stk, Th, rankedArgAll(Ws), Ss)
+  syntax EqJd ::= rankedArgsBy(Ctx, Map, List, Map, KorePatterns, List) [function, total, symbol(rankedArgsBy)]
+  rule rankedArgsBy(Cx, Sg, Stk, Th, Ws:KorePatterns, Ss)
+    => #if ctorTerms(cxSy(Cx), cxAt(Cx), Ws, true) andBool varsOfAll(Ws, .List) ==K .List andBool rankedElems(cxFa(Cx), Ws)
        #then rankedSibs(Cx, Sg, Stk, Th, Ws, Ss, eqHolds(Th))
        #else eqStop(evStop(unsupported(ticketHookEq()))) #fi
+  syntax KorePatterns ::= rankedArgAll(KorePatterns) [function, total, symbol(rankedArgAll)]
+  syntax KorePattern  ::= rankedArg(KorePattern)     [function, total, symbol(rankedArg)]
+  syntax Bool ::= rankedElems(Facts, KorePatterns)   [function, total, symbol(rankedElems)]
+  rule rankedArgAll(.KorePatterns) => .KorePatterns
+  rule rankedArgAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(rankedArg(P), rankedArgAll(Ps))
+  rule rankedArg(\and { S:KoreSort } ( Ps:KorePatterns )) => oneConj(\and { S } ( Ps )) requires oneConjOk(\and { S } ( Ps ))
+  rule rankedArg(P:KorePattern) => P [owise]
+  rule rankedElems(_, .KorePatterns) => true
+  rule rankedElems(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rankedNoAnd(P) andBool valuesIn(Fa, P) ==K noWhy andBool rankedElems(Fa, Ps)
+  // A conjunction left after rankedArg's reading (two conjuncts neither of which is \top, at the
+  // argument or below a symbol) is the intersection of what they denote, which may be empty
+  // (\and(1, 2)); no reader here decides that it is one element, so it is not taken as one.
+  syntax Bool ::= rankedNoAnd(KorePattern)         [function, total, symbol(rankedNoAnd)]
+                | rankedNoAnds(KorePatterns)       [function, total, symbol(rankedNoAnds)]
+  rule rankedNoAnd(\and { _:KoreSort } ( _:KorePatterns )) => false
+  rule rankedNoAnd(\top { _:KoreSort } ( )) => false   // the whole carrier, no one element
+  rule rankedNoAnd(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => rankedNoAnds(Ps)
+  rule rankedNoAnd(_) => true [owise]
+  rule rankedNoAnds(.KorePatterns) => true
+  rule rankedNoAnds(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => rankedNoAnd(rankedArg(P)) andBool rankedNoAnds(Ps)
   rule rankedSibs(_, _, _, _, _, .List, J) => J
   rule rankedSibs(Cx, Sg, Stk, Th, Ws:KorePatterns, ListItem(S:EqAx) L, J)
     => rankedSib(jdgEq(Cx, Sg, Stk, S, Ws), rankedSibs(Cx, Sg, Stk, Th, Ws, L, J))
   rule rankedSibs(_, _, _, _, _, ListItem(_) _, _) => eqStop(evStop(unsupported(ticketHookEq()))) [owise]   // not reached: siblings are eqns
   syntax EqJd ::= rankedSib(EqJd, EqJd) [function, total, symbol(rankedSib)]   // this sibling's verdict, the rest's
+  // A sibling that applies at one valuation or at several (eqAll, Astra EQPRIO-L1) makes A_p hold.
+  // Two siblings with no verdict and none that applies leave A_p open; the stop kept is the worse of
+  // the two (worseEv, its ticket order ticketBefore at two tickets), so it does not depend on the
+  // order the siblings are written in (EQPRIO2, Astra EQPRIO-06: before, the first written).
   rule rankedSib(eqHolds(_), _) => eqFails
+  rule rankedSib(eqAll(_), _) => eqFails
   rule rankedSib(eqFails, R) => R
   rule rankedSib(eqStop(_), eqFails) => eqFails
-  rule rankedSib(eqStop(X), R) => eqStop(X) requires R =/=K eqFails
+  rule rankedSib(eqStop(X), eqStop(Y)) => eqStop(worseEv(X, Y))
+  rule rankedSib(eqStop(X), R) => eqStop(X) requires R =/=K eqFails andBool notBool rankedStop(R)
+  syntax Bool ::= rankedStop(EqJd) [function, total, symbol(rankedStop)]
+  rule rankedStop(eqStop(_)) => true
+  rule rankedStop(_) => false [owise]
   // Several axioms of one written form (one sentence written twice, with different marks): the
   // sentence holds as written where one of them is unrestricted, states nothing where each is
   // withdrawn, and is open otherwise.

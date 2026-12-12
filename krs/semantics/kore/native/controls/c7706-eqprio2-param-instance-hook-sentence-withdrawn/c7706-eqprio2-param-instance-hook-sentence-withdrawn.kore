@@ -1,0 +1,9 @@
+[]
+module C7706-EQPRIO2-PARAM-INSTANCE-HOOK-SENTENCE-WITHDRAWN
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-symbol Lblite{SortSort}(SortB{}, SortSort, SortSort) : SortSort [function{}(), total{}(), hook{}("KEQUAL.ite"), functional{}()]
+  // ite{N}(true, 1, 2) = 1 at 40 (true of the hook); = 2 at 50 (false of the hook), withdrawn wherever the 40 one applies
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblite{SortN{}}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), \dv{SortN{}}("1"))) [priority{}("40")]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lblite{SortN{}}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), \dv{SortN{}}("2"))) [priority{}("50")]
+endmodule []
