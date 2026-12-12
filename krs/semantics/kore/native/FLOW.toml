@@ -3370,14 +3370,6 @@ reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-01): c1940's text with a third sort Aux b
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c7141-keeps4-nojunk-nullary-base-q-relational/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t332-ovl-fun-lhs-int"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-03): c1940's text with a constant c() : Exp and no one-value sentence of dblExp, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (ovlGensOnly: a nullary symbol of Exp, whose finite-base argument needs one value of dblExp and of c), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c7142-keeps4-nojunk-parametric-nullary-instances/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t332-ovl-fun-lhs-int"
