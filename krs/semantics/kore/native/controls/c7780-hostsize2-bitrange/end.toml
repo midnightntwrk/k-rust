@@ -1,0 +1,8 @@
+module = "HOSTSIZE2"
+argument = '''
+T2HALT-06. By kk:t201-int-bitrange (1),(3), the unsigned slice starting at bit zero is the nonnegative residue of -1 modulo 2^16777217.
+Every selected bit is set, so the result has 16777217 bits even though the argument has magnitude one.
+No rule rewrites anything, so the start itself denotes the single final by kk:t06-final-configuration (1).
+'''
+[[end]]
+finals = ['bits{}(\dv{SortN{}}("-1"), \dv{SortN{}}("0"), \dv{SortN{}}("16777217"))']

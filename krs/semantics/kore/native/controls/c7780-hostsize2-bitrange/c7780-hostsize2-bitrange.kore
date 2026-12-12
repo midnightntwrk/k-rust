@@ -1,0 +1,5 @@
+[]
+module HOSTSIZE2
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-symbol bits{}(SortN{}, SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.bitRange")]
+endmodule []

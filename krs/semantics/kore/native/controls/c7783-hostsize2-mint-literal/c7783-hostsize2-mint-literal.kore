@@ -1,0 +1,5 @@
+[]
+module HOSTSIZE2
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort16777216{} [nat{}("16777216")]
+endmodule []
