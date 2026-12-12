@@ -17580,12 +17580,22 @@ module KORE-NATIVE
   // is the same at every such valuation: the loose one is fixed too, and its mark is taken off. The
   // conjunct is judged after with the rest, as the witness rules leave it. Without this, which of a
   // loose match and an exact equality came first decided whether a later failure was definitive.
+  // JOINFIX: the rule asks only that both operands be valued, and fixEq asks the rest (one value,
+  // one mark). Where fixEq's guard fails it leaves Th as it is, and the rule's result is then
+  // bindIns(.., Th, Cs, Rest ListItem(C), J), the result the owise rule below gives the same term,
+  // so no run's result changes. Its guard is then the complement, conjunct for conjunct, of the
+  // witness rules' notBool Y in_keys(Th) (Y their unvalued operand), and the overlap of the rules
+  // is refuted as written: with the value and mark tests in the requires the check left the two
+  // pairs open (KINK-BASELINE-FINDINGS), and every mutation was unknown (baseline-findings).
   rule [eqwit2-exact-fixes-loose]: bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(A:KoreId, S:KoreSort) , `kore'ElemVar`(B:KoreId, S) )) Cs, Rest, J)
-    => bindIns(Cx, Sg, Stk, fixLoose(fixLoose(Th, `kore'ElemVar`(A, S), `kore'ElemVar`(B, S)), `kore'ElemVar`(B, S), `kore'ElemVar`(A, S)), Cs,
+    => bindIns(Cx, Sg, Stk, fixEq(Th, `kore'ElemVar`(A, S), `kore'ElemVar`(B, S)), Cs,
                Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(A, S) , `kore'ElemVar`(B, S) )), J)
     requires `kore'ElemVar`(A, S) in_keys(Th) andBool `kore'ElemVar`(B, S) in_keys(Th)
-     andBool (Th:Map [ `kore'ElemVar`(A, S) ] orDefault noValuation()) ==K (Th:Map [ `kore'ElemVar`(B, S) ] orDefault noValuation())
-     andBool (looseOf(Th, `kore'ElemVar`(A, S)) ==K noWhy) =/=Bool (looseOf(Th, `kore'ElemVar`(B, S)) ==K noWhy)
+  syntax Map ::= fixEq(Map, KItem, KItem) [function, total, symbol(fixEq)]   // Th, the two operands of the \equals
+  rule fixEq(Th, V:KItem, W:KItem) => fixLoose(fixLoose(Th, V, W), W, V)
+    requires (Th:Map [ V ] orDefault noValuation()) ==K (Th:Map [ W ] orDefault noValuation())
+     andBool (looseOf(Th, V) ==K noWhy) =/=Bool (looseOf(Th, W) ==K noWhy)
+  rule fixEq(Th, _, _) => Th [owise]
   syntax Map ::= fixLoose(Map, KItem, KItem) [function, total, symbol(fixLoose)]   // Th, the variable fixed, the one fixing it
   rule fixLoose(Th, V:KItem, W:KItem) => removeAll(Th, SetItem(loose(V))) requires looseOf(Th, W) ==K noWhy
   rule fixLoose(Th, _, _) => Th [owise]
