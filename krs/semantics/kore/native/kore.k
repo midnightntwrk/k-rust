@@ -4325,7 +4325,8 @@ module KORE-NATIVE
   // as on an unstated apart fact (kk:t423-unstated-fact-conditional-end (6)(ii)), except at a
   // hooked symbol, whose hook convention's equations may state it and are not read here
   // ([t423-condnf-read]: the ticket stands).
-  rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
+  rule oneWayWhy(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => #if ovlLeaf(facts(Fu, Di, In, At, Sy), F) #then noWhy #else why(unsupported(ticketUnstated())) #fi
     requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool injFunctionOneWay(Fu, At, F) orBool ctorOneWayAt(Fu, At, F))
 
   // ---------------------------------------------------------------- 3b. overload families (OVLSLICE, increment 1)
@@ -4375,9 +4376,8 @@ module KORE-NATIVE
   // there, overload-equal-covered-only states nothing. Increment 2 reads overload-equal where the
   // case is a P-pattern against a Q-term an overload axiom links (rule
   // [t407-overload-equal-uncovered], below, with the meet test); two members no axiom links
-  // directly, of one family or of two, are never apart by a fact here (rule
-  // [t407-family-apart-uncovered], ticket KK-OVL-UNCOVERED): their terms may meet at a third
-  // member's, and no rule reads which member's term a written one is.
+  // directly have no head-only verdict here. Section 4 reads a pair through
+  // a common general member where the two written restrictions give one.
   //
   // kk:t197-overload-ctor's own point is decided too (registry row overload-covered-arguments,
   // default overload-equal: the restriction holds at covered arguments), and t407's picks rest on
@@ -4489,7 +4489,7 @@ module KORE-NATIVE
   // match's first rule; a linked pair takes section 4's three rules): no fact states them apart
   // here. At covered arguments the decided default denies it (both picks); at uncovered ones
   // overload-equal states it of a meet-closed family's members at their most specific productions,
-  // and which production's term a written one is kore.k does not read here (KK-OVL-UNCOVERED). Two
+  // and only the matcher sees the arguments (ovlSibling below). Two
   // members of different families are read so too, which can only leave a verdict undecided.
   rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketOvlUncovered()))
     requires ovlBoth(Di, F, G)
@@ -5459,6 +5459,31 @@ module KORE-NATIVE
   rule linvIsUseOf(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), F:KoreSymbolId, Q:KorePattern)
     => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F) andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
   rule linvIsUseOf(_, _, _) => false [owise]
+  // kk:t407#overload-equal states both injectivity and separation from
+  // strict injections directly at arguments no more specific member covers.
+  // Prove this for every argument of M by excluding every other named
+  // production at some argument sort. Use subAsk so a schema cannot be
+  // mistaken for a missing edge. Require one result sort and one fully
+  // read constructor family. No descent through covered arguments is
+  // needed here. A further equation cannot withdraw either fact. If it
+  // contradicts one, existence of a model is P3 (T3, Q23).
+  syntax Bool ::= ovlLeaf(Facts, KoreSymbolId) [function, total, symbol(ovlLeaf)]
+                | ovlLeafAll(Facts, KoreSymbolId, List, List) [function, total, symbol(ovlLeafAll)]
+                | ovlNotBelow(Set, KoreSorts, KoreSorts) [function, total, symbol(ovlNotBelow)]
+  rule ovlLeaf(facts(Fu, Di, In, At, Sy), M:KoreSymbolId)
+    => ovlFamClosed(facts(Fu, Di, In, At, Sy), M)
+       andThenBool ovlLeafAll(facts(Fu, Di, In, At, Sy), M, ovlFamOf(facts(Fu, Di, In, At, Sy), M), symIds(At))
+    requires ovlMember(M) in Di
+  rule ovlLeaf(_, _) => false [owise]
+  rule ovlLeafAll(_, _, _, .List) => true
+  rule ovlLeafAll(facts(Fu, Di, In, At, Sy), M:KoreSymbolId, Fam, ListItem(X:KoreSymbolId) L)
+    => (notBool overloadNamed(X) in Fu orBool X ==K M
+        orBool (X in Fam andBool sameResult(Sy, M, X) andBool ovlNotBelow(Fu, ovlSorts(Sy, X), ovlSorts(Sy, M))))
+       andBool ovlLeafAll(facts(Fu, Di, In, At, Sy), M, Fam, L)
+  rule ovlLeafAll(_, _, _, _) => false [owise]
+  rule ovlNotBelow(Fu, `kore'Sorts`(A:KoreSort, As:KoreSorts), `kore'Sorts`(B:KoreSort, Bs:KoreSorts))
+    => (A =/=K B andBool subAsk(Fu, A, B) ==K subNo) orBool ovlNotBelow(Fu, As, Bs)
+  rule ovlNotBelow(_, _, _) => false [owise]
   // A member against an injection into its sort (OVLFIX2, Finding B; a8's ruling 2026-12-04, fix
   // (2)). t407's reading overload-equal states it: P(x), x covered by no overload more specific than
   // P, shares no element "with inj{S',S}(v) for S' below S and S not below or equal to S'"
@@ -5499,7 +5524,8 @@ module KORE-NATIVE
     => injCtorStrict(injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool S =/=K A
        andBool overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
        andBool M in_keys(Sy) andBool t401Decl(Sy:Map [ M ] orDefault M, S), Fu, S, A)
-       andBool ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)
+       andThenBool (ovlLeaf(facts(Fu, Di, In, At, Sy), M)
+         orElseBool (ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)))
   rule injOvlApart(_, _, _, _, _) => false [owise]
   rule ovlFamOf(Fa, M:KoreSymbolId) => ovlFamily(Fa, ListItem(M), SetItem(M), ListItem(M))
   rule ovlFamClosed(facts(Fu, Di, In, At, Sy), M:KoreSymbolId)
@@ -5981,11 +6007,9 @@ module KORE-NATIVE
   // section 3b links to them, step by step (ovlFamily). For every two members, a common lower bound
   // of their argument sorts is read where each position's two sorts are one sort or one below the
   // other in the closed subsort relation (subBelow, section 18): the meet is then the lower sort at
-  // each position, and the family must have a member declared at exactly those sorts. Two members
-  // with a position whose sorts are neither may or may not have a lower bound: not decided, so the
-  // family is not read as meet-closed (the ticket), except where the two sorts have no sort at or
-  // below both, which decides that the pair has no meet and needs no member (noMeet, rule
-  // [t407-meet-none], below; OVLFIX2). The test is on sorts alone, as the policy's is.
+  // each position, and the family must have a member declared at exactly those sorts.
+  // For incomparable sorts use their greatest common lower sort where unique.
+  // No lower bound needs no member (noMeet). The test is on sorts alone.
   syntax Bool ::= ovlMeetClosed(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlMeetClosed)]
                 | ovlAllMeet(Facts, List, List)                     [function, total, symbol(ovlAllMeet)]
                 | ovlMeetsWith(Facts, List, KoreSymbolId, List)     [function, total, symbol(ovlMeetsWith)]
@@ -5995,7 +6019,7 @@ module KORE-NATIVE
                 | ovlScan(Facts, KoreSymbolId, List, List, Set, List) [function, total, symbol(ovlScan)]   // .., a member, the symbols left, ..
   syntax MaybeSorts ::= someSorts(KoreSorts) [symbol(someSorts)]
                       | "noSorts"            [symbol(noSorts)]
-  syntax MaybeSorts ::= ovlMeet(Set, KoreSorts, KoreSorts)          [function, total, symbol(ovlMeet)]
+  syntax MaybeSorts ::= ovlMeet(Set, List, KoreSorts, KoreSorts)    [function, total, symbol(ovlMeet)]
                       | ovlMeetCons(KoreSort, MaybeSorts)           [function, total, symbol(ovlMeetCons)]
   rule ovlMeetClosed(Fa, Q:KoreSymbolId, P:KoreSymbolId)
     => ovlAllMeet(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)),
@@ -6021,7 +6045,7 @@ module KORE-NATIVE
   rule ovlAllDecided(_, _) => false [owise]
   rule ovlDecidedWith(_, _, .List) => true
   rule ovlDecidedWith(Fa, A:KoreSymbolId, ListItem(B:KoreSymbolId) L)
-    => ovlMeet(cxFuOf(Fa), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B)) =/=K noSorts andBool ovlDecidedWith(Fa, A, L)
+    => ovlMeet(cxFuOf(Fa), theoryPairs(cxAtOf(Fa)), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B)) =/=K noSorts andBool ovlDecidedWith(Fa, A, L)
   rule ovlDecidedWith(_, _, _) => false [owise]
   // A family's members are every argument of a symbol-overload{}() attribute (t407 [ruling.kore]
   // (2)), whatever its axiom's form; ovlFamily sees only those section 3b's axioms link (an overload
@@ -6053,7 +6077,7 @@ module KORE-NATIVE
   rule ovlAllMeet(_, _, _) => false [owise]
   rule ovlMeetsWith(_, _, _, .List) => true
   rule ovlMeetsWith(Fa, Fam, A:KoreSymbolId, ListItem(B:KoreSymbolId) L)
-    => ovlPairMeets(Fa, Fam, ovlMeet(cxFuOf(Fa), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B))) andBool ovlMeetsWith(Fa, Fam, A, L)
+    => ovlPairMeets(Fa, Fam, ovlMeet(cxFuOf(Fa), theoryPairs(cxAtOf(Fa)), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B))) andBool ovlMeetsWith(Fa, Fam, A, L)
   rule ovlMeetsWith(_, _, _, _) => false [owise]
   rule ovlPairMeets(Fa, Fam, someSorts(Ss:KoreSorts)) => ovlHasAt(Fa, Fam, Ss)
   rule ovlPairMeets(_, _, noSorts) => false
@@ -6061,10 +6085,10 @@ module KORE-NATIVE
   rule ovlHasAt(_, .List, _) => false
   rule ovlHasAt(Fa, ListItem(M:KoreSymbolId) L, Ss:KoreSorts) => ovlSorts(cxSyOf(Fa), M) ==K Ss orBool ovlHasAt(Fa, L, Ss)
   rule ovlHasAt(Fa, ListItem(_) L, Ss:KoreSorts) => ovlHasAt(Fa, L, Ss) [owise]
-  rule ovlMeet(_, .KoreSorts, .KoreSorts) => someSorts(.KoreSorts)
-  rule ovlMeet(Fu, `kore'Sorts`(A:KoreSort, As:KoreSorts), `kore'Sorts`(B:KoreSort, Bs:KoreSorts)) => ovlMeetCons(A, ovlMeet(Fu, As, Bs))
+  rule ovlMeet(_, _, .KoreSorts, .KoreSorts) => someSorts(.KoreSorts)
+  rule ovlMeet(Fu, Ps, `kore'Sorts`(A:KoreSort, As:KoreSorts), `kore'Sorts`(B:KoreSort, Bs:KoreSorts)) => ovlMeetCons(A, ovlMeet(Fu, Ps, As, Bs))
     requires A ==K B orBool subBelow(A, B) in Fu
-  rule ovlMeet(Fu, `kore'Sorts`(A:KoreSort, As:KoreSorts), `kore'Sorts`(B:KoreSort, Bs:KoreSorts)) => ovlMeetCons(B, ovlMeet(Fu, As, Bs))
+  rule ovlMeet(Fu, Ps, `kore'Sorts`(A:KoreSort, As:KoreSorts), `kore'Sorts`(B:KoreSort, Bs:KoreSorts)) => ovlMeetCons(B, ovlMeet(Fu, Ps, As, Bs))
     requires notBool (A ==K B orBool subBelow(A, B) in Fu) andBool subBelow(B, A) in Fu
   // Two sorts at a position, neither the other nor below it, with no sort at or below both
   // (OVLFIX2; a8's ruling of 2026-12-04): no argument tuple is covered by both members, so the pair
@@ -6080,19 +6104,46 @@ module KORE-NATIVE
   // "no common lower sort" is read off written subsort items and not off a sort the relation never
   // names. A sort with nothing above it has no injection out of it, so no member's argument at it is
   // covered by another member's at a different sort; dropping the condition would still be sound by
-  // the definition (no lower bound, no meet), and it only narrows the rule. Two sorts with a common
-  // lower sort, neither below the other, stay noSorts (the greatest one is not read).
+  // the definition (no lower bound, no meet), and it only narrows the rule.
   // Alternative (MUTATIONS.toml ovlfix2-no-meet-unread): rule [t407-meet-none] requires false, the
   // pair noSorts as before OVLFIX2.
   syntax MaybeSorts ::= "noMeet" [symbol(noMeet)]
   syntax Bool ::= ovlNoLower(Set, KoreSort, KoreSort) [function, total, symbol(ovlNoLower)]
-  rule [t407-meet-none]: ovlMeet(Fu, `kore'Sorts`(A:KoreSort, _:KoreSorts), `kore'Sorts`(B:KoreSort, _:KoreSorts)) => noMeet
+  rule [t407-meet-none]: ovlMeet(Fu, _, `kore'Sorts`(A:KoreSort, _:KoreSorts), `kore'Sorts`(B:KoreSort, _:KoreSorts)) => noMeet
     requires ovlNoLower(Fu, A, B)
   rule ovlNoLower(Fu, A:KoreSort, B:KoreSort)
     => A =/=K B andBool notBool subBelow(A, B) in Fu andBool notBool subBelow(B, A) in Fu andBool notBool commonBelow(A, B) in Fu
        andBool notBool subOpen(Fu, A) andBool notBool subOpen(Fu, B)   // NAMING2 (V01): the missing items are no lower sort only off a schema (section 18)
        andBool sortHasAbove(A) in Fu andBool sortHasAbove(B) in Fu
-  rule ovlMeet(_, _, _) => noSorts [owise]
+  // Below two incomparable sorts every lower bound starts a written
+  // path to each, hence occurs in pairLows. Require the closure complete
+  // at both targets (Q71). Select a bound above every bound, never the
+  // first maximal one. Multiple greatest names in a cycle stay undecided.
+  rule ovlMeet(Fu, Ps, `kore'Sorts`(A:KoreSort, As:KoreSorts), `kore'Sorts`(B:KoreSort, Bs:KoreSorts))
+    => ovlMeetBound(Fu, ovlBounds(Fu, A, B, pairLows(Ps, .Set)), ovlMeet(Fu, Ps, As, Bs))
+    requires A =/=K B andBool notBool subBelow(A, B) in Fu andBool notBool subBelow(B, A) in Fu andBool commonBelow(A, B) in Fu
+             andBool notBool subOpen(Fu, A) andBool notBool subOpen(Fu, B)
+  rule ovlMeet(_, _, _, _) => noSorts [owise]
+  syntax List ::= ovlBounds(Set, KoreSort, KoreSort, List) [function, total, symbol(ovlBounds)]
+                | ovlGreatest(Set, List, List) [function, total, symbol(ovlGreatest)]
+  syntax Bool ::= ovlAboveAll(Set, KoreSort, List) [function, total, symbol(ovlAboveAll)]
+  syntax MaybeSorts ::= ovlMeetBound(Set, List, MaybeSorts) [function, total, symbol(ovlMeetBound)]
+                      | ovlUniqueBound(List, MaybeSorts) [function, total, symbol(ovlUniqueBound)]
+  rule ovlBounds(_, _, _, .List) => .List
+  rule ovlBounds(Fu, A:KoreSort, B:KoreSort, ListItem(X:KoreSort) L)
+    => ListItem(X) ovlBounds(Fu, A, B, L)
+    requires subBelow(X, A) in Fu andBool subBelow(X, B) in Fu
+  rule ovlBounds(Fu, A:KoreSort, B:KoreSort, ListItem(_) L) => ovlBounds(Fu, A, B, L) [owise]
+  rule ovlMeetBound(Fu, L, R) => ovlUniqueBound(ovlGreatest(Fu, L, L), R)
+  rule ovlGreatest(_, .List, _) => .List
+  rule ovlGreatest(Fu, ListItem(X:KoreSort) L, All) => ListItem(X) ovlGreatest(Fu, L, All)
+    requires ovlAboveAll(Fu, X, All)
+  rule ovlGreatest(Fu, ListItem(_) L, All) => ovlGreatest(Fu, L, All) [owise]
+  rule ovlAboveAll(_, _, .List) => true
+  rule ovlAboveAll(Fu, X:KoreSort, ListItem(Y:KoreSort) L) => (Y ==K X orBool subBelow(Y, X) in Fu) andBool ovlAboveAll(Fu, X, L)
+  rule ovlAboveAll(_, _, _) => false [owise]
+  rule ovlUniqueBound(ListItem(X:KoreSort), R) => ovlMeetCons(X, R)
+  rule ovlUniqueBound(_, _) => noSorts [owise]
   rule ovlMeetCons(S:KoreSort, someSorts(Ss:KoreSorts)) => someSorts(`kore'Sorts`(S, Ss))
   rule ovlMeetCons(_, noSorts) => noSorts
   rule ovlMeetCons(_, noMeet) => noMeet
@@ -7163,7 +7214,8 @@ module KORE-NATIVE
 
   rule match(_, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => matched(`kore'ElemVar`(X, S) |-> T)
   rule match(Fa, `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns))
-    => injWitness(Fa, G, Gs, Gp, `kore'App`(F, Fs, Ts), headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartAt(Fa, F, Fs, G, Gs)))
+    => ovlSibling(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts),
+                  injWitness(Fa, G, Gs, Gp, `kore'App`(F, Fs, Ts), headsAt(unnamedSym(Fa, F), unnamedSym(Fa, G), apartAt(Fa, F, Fs, G, Gs))))
     requires F =/=K G andBool notBool unitOpen(Fa, `kore'App`(G, Gs, Gp)) andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
              andBool ovlCase(Fa, `kore'App`(G, Gs, Gp), `kore'App`(F, Fs, Ts)) ==K invOff
   // R8B-03 (c8113). At two total links j : A -> B and k : B -> A,
@@ -7259,6 +7311,40 @@ module KORE-NATIVE
   // its negation, so exactly one applies at two heads whatever the facts hold.
   syntax Bool ::= ovlLinked(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlLinked)]
   rule ovlLinked(facts(_, Di, _, _, _), Q:KoreSymbolId, P:KoreSymbolId) => ovlPair(Q, P) in Di
+  // Two written restrictions through Q (kk:t407 (2), (7)). Lift the subject
+  // F(ts) to Q, then read G's restriction there with its own injection.
+  // At a syntactic preimage this gives exactly the G term, even where
+  // (as at c4901) the family has no member at the meet. Otherwise the
+  // ordinary uncovered test can prove separation in a closed family.
+  // Under covered-only the question is still membership in the original
+  // left side, so leave that question to W1 and W2. Require a unique Q
+  // to keep the choice independent of declaration order.
+  syntax Match ::= ovlSibling(Facts, KorePattern, KorePattern, Match) [function, total, symbol(ovlSibling)]
+                 | ovlVia(Facts, KorePattern, KoreSymbolId, KorePatterns, MaybeSym) [function, total, symbol(ovlVia)]
+                 | ovlLifted(Facts, KorePattern, KoreSymbolId, KoreSymbolId, KorePatterns, MaybeSym) [function, total, symbol(ovlLifted)]
+                 | ovlSiblingResult(Facts, KoreSymbolId, Match) [function, total, symbol(ovlSiblingResult)]
+  syntax List ::= ovlParents(Facts, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(ovlParents)]
+  rule ovlSibling(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns),
+                  `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), undecided(unsupported(T:String)))
+    => ovlVia(facts(Fu, Di, In, At, Sy), `kore'App`(G, .KoreSorts, Ps), F, Ts,
+              injSymOne(ovlParents(facts(Fu, Di, In, At, Sy), G, F, symIds(At))))
+    requires T ==String ticketOvlUncovered() andBool ovlBoth(Di, G, F)
+  rule ovlSibling(_, _, _, M) => M [owise]
+  rule ovlParents(_, _, _, .List) => .List
+  rule ovlParents(Fa, G:KoreSymbolId, F:KoreSymbolId, ListItem(Q:KoreSymbolId) L)
+    => ListItem(Q) ovlParents(Fa, G, F, L)
+    requires ovlLinked(Fa, Q, G) andBool ovlLinked(Fa, Q, F) andBool notBool ovlLinked(Fa, G, Q)
+  rule ovlParents(Fa, G:KoreSymbolId, F:KoreSymbolId, ListItem(_) L) => ovlParents(Fa, G, F, L) [owise]
+  rule ovlVia(Fa, L:KorePattern, F:KoreSymbolId, Ts:KorePatterns, someSym(Q:KoreSymbolId))
+    => ovlLifted(Fa, L, F, Q, Ts, ovlInjOf(Fa, Q, F))
+  rule ovlVia(_, _, _, _, _) => undecided(unsupported(ticketOvlUncovered())) [owise]
+  rule ovlLifted(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), F:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, someSym(I:KoreSymbolId))
+    => ovlSiblingResult(Fa, G, match(Fa, `kore'App`(G, .KoreSorts, Ps),
+         `kore'App`(Q, .KoreSorts, ovlUp(I, ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), Q), Ts))))
+  rule ovlLifted(_, _, _, _, _, _) => undecided(unsupported(ticketOvlUncovered())) [owise]
+  rule ovlSiblingResult(Fa, G:KoreSymbolId, undecided(unsupported(T:String))) => undecided(unsupported(ticketUnstated()))
+    requires T ==String ticketOvlUncovered() andBool ovlFamOpen(Fa, G)
+  rule ovlSiblingResult(_, _, M) => M [owise]
   syntax Map ::= cxAtOf(Facts) [function, total, symbol(cxAtOf)]
                | cxSyOf(Facts) [function, total, symbol(cxSyOf)]
   rule cxAtOf(facts(_, _, _, At, _)) => At
@@ -11201,8 +11287,30 @@ module KORE-NATIVE
   rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
     requires (condTaken(L) andBool condRhsOk(L, R))
      andThenBool splitRead(Cx, lhsTerm(L), T)
-     andThenBool gatePass(Cx, lhsTerm(L), T)
+     andThenBool (ovlResidual(cxFa(Cx), lhsTerm(L), T) orElseBool gatePass(Cx, lhsTerm(L), T))
   rule splitWhere(_, _, _, _, _) => noSplit [owise]
+  // kk:t332 (2)-(3). Without the induction of [t332-terms-only], c not dividing n
+  // rules out only injected preimages. Even a written cover by Q and I allows
+  // an infinite chain ending at I(n) when further generators name its elements.
+  // Keep the exact question whether T meets some instance of L. The overload,
+  // multiplication and cover sentences can restrict which condition holds,
+  // but the successor here reads no witness (condRhsOk). In each model W2
+  // selects that successor exactly on a match and its complement permits
+  // the lower priorities. This reads no new apart fact or coverage premise.
+  syntax Bool ::= ovlResidual(Facts, KorePattern, KorePattern) [function, total, symbol(ovlResidual)]
+                | ovlResidualAt(InvHit, KoreSymbolId, KoreSort, KoreSort, DvLit) [function, total, symbol(ovlResidualAt)]
+  rule ovlResidual(Fa, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(L:KorePattern, .KorePatterns)),
+                       `kore'App`(F, .KoreSorts, `kore'Patterns`(T:KorePattern, .KorePatterns)))
+    => ovlResidual(Fa, L, T)
+  rule ovlResidual(facts(_, Di, _, At, _),
+                   `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, S:KoreSort), .KorePatterns)),
+                   `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(\dv { A } ( N:KoreString ), .KorePatterns)))
+    => ovlResidualAt(ovlInvAt(At, Q), I, A, S, litOf(At, A, N))
+    requires ovlFnHead(Q) in Di
+  rule ovlResidual(_, _, _) => false [owise]
+  rule ovlResidualAt(invHit(_, I:KoreSymbolId, A:KoreSort, S:KoreSort, C:Int, false), I, A, S, dvLitInt(N:Int))
+    => N %Int C =/=Int 0
+  rule ovlResidualAt(_, _, _, _, _) => false [owise]
   // The split's ground is a fact the theory does not decide (kk:t423-unstated-fact-conditional-end
   // (6)(ii)); a verdict undecided because kore.k does not read a sentence that states the fact is
   // not that ground, and keeps its ticket. The source this test gates is the hook: at a hooked

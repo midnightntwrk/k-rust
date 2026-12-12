@@ -9691,8 +9691,9 @@ id = "ovlfix2-injection-unread"
 misunderstanding = "A member of a meet-closed overload family against an injection inj{A,S}(v), A strictly below S, is read as if nothing were stated of the pair, as under overload-equal-covered-only. Against kk:t407-overload-uncovered's reading overload-equal, the decided pick at a meet-closed family (registry row overload-uncovered-arguments): P(x), x covered by no overload more specific than P, shares no element with inj{S',S}(v) for S' below S and S not below or equal to S' (its statement; reason (5)), and every member's term reaches such a P(x) through the overload axioms. The edit makes rule [t407-overload-equal-injection]'s right side false (its last conjuncts replaced by false), as before OVLFIX2. Expected killer: native/controls/c4952-ovlfix2-meetclosed-least-injection-apart (the family g(Exp), p(Int), Key below Exp, r = top(p(X)) => fin, the start top(inj{Key,Exp}(key()))): its default end is the finals of the start; under the mutant p against the injection is the unstated fact and kore.k writes t423's conditioned finals list. Measured once (OVLFIX2, kink-flow d3137a3b2b run --only this --full --program c4952): killed by c4952."
   [[mutation.edit]]
   file = "kore.k"
-  find = "andBool ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)"
-  replace = "andBool false"
+  find = """andThenBool (ovlLeaf(facts(Fu, Di, In, At, Sy), M)
+         orElseBool (ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)))"""
+  replace = "andThenBool false"
 
 # OVLFIX2 (2026-12-04): rule [t407-meet-none] requires false (kore.k section 3b), two argument sorts with no common lower sort a meet not decided.
 [[mutation]]
@@ -9772,6 +9773,13 @@ misunderstanding = "A member of an overload family closed under meets but not cl
   file = "kore.k"
   find = "rule [t407-overload-equal-injection-unclean]: ovlInjUndecided(Fa, F:KoreSymbolId, G:KoreSymbolId) => ovlInjUnclean(Fa, F, G) orBool ovlInjUnclean(Fa, G, F)"
   replace = "rule [t407-overload-equal-injection-unclean]: ovlInjUndecided(_, _:KoreSymbolId, _:KoreSymbolId) => false"
+  # The same mistaken reading must also withhold the direct projection
+  # at an uncovered member. Otherwise c5020 never reaches the fallback.
+  [[mutation.edit]]
+  file = "kore.k"
+  find = """andThenBool (ovlLeaf(facts(Fu, Di, In, At, Sy), M)
+         orElseBool (ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)))"""
+  replace = "andThenBool (ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M))"
 
 # OVLFIX7 (2026-12-04): rule [t407-overload-equal-clean-variable-side-and-top] requires false (kore.k section 3b), a side \and{S}(V, \top) not read as a variable side.
 [[mutation]]
