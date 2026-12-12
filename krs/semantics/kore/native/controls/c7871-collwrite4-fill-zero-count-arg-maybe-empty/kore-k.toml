@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7871-collwrite4-fill-zero-count-arg-maybe-empty.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane COLLWRITE4 (round 7 review B, R7B-02). A list sort L (LIST.List) with its element el and unit nil, fill : L x I x I x
+#   KItem -> L hooked LIST.fill, and z : KItem declared with anywhere{}() alone, under no axiom. No rewrite axiom. The start
+#   is fill(nil(), 0, 0, z()).
+#   z. anywhere{}() states no sentence, neither that z has a value nor that it has at most one, so z() is any subset of
+#   KItem's carrier, the empty set included (kk:t490-anywhere-symbol-attribute); kk:t400-ctor-functional's test leaves
+#   out a symbol carrying anywhere{}().
+#   The value. fillList is the hook's operation applied to one element of each argument's set (kk:t30-hooks-strict (1)).
+#   In a model where z() denotes an element v, fillList([], 0, 0, v) is [] (zero places from index 0, within the list:
+#   kk:t356-list-off-range (1)); in a model where z() denotes nothing, the application denotes nothing. So nil() is no
+#   writing of the value: it denotes one element where the start denotes none.
+#   The end. No rewrite axiom is written, so the finals are what the start denotes in every model
+#   (kk:t06-final-configuration), the start as written (kk:t423-unstated-fact-conditional-end (5)). kore.k answered
+#   [nil()] before COLLWRITE4; it now holds the application where the written value drops the fourth argument and that
+#   argument's value is not shown (fillDrop).
+
+[inputs]
+DEF = { "$file" = "c7871-collwrite4-fill-zero-count-arg-maybe-empty.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"fill\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"nil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"I\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"z\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))))" } }, { cells = { answer = "unsupported(_)" } }]

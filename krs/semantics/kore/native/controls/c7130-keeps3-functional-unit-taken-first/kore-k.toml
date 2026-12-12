@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7130-keeps3-functional-unit-taken-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KEEPS3 (V-KEEPS2 SUMMARY.md, "Previously correct answers now ticketed"):
+#   native/controls/c7121-keeps2-twohook-unit-writes-empty's text with one more symbol, zunit() : L
+#   carrying function{}(), functional{}() and hook{}("LIST.unit"), applied nowhere. The rule is
+#   go => d(c(mk(0, k(0)))) and the start go.
+#   The units. nil() (LIST.unit and NOSUCH.hook) and zunit() (LIST.unit) are each the empty list in every
+#   model (kk:t405-hook-attribute [ruling.kore] (2), K224E-B; kk:t34-collection-values (3)), so both
+#   write mk(0, k(0)) (kk:t356-list-off-range [ruling.kore] (1)), and c(mk(0, k(0))) = c(zunit()) by c's
+#   one-value sentence; zunit's functional{}() states its one value (kk:t397-functional-attribute-alone).
+#   The end. go steps to d(c(mk(0, k(0)))), where no rule applies (go apart from every d-term;
+#   kk:t02-step-successors, kk:t06-final-configuration). So the end is {d(c(zunit()))}, which
+#   d(c(nil())) denotes too.
+#   What this control tells. Among the role's symbols the writer takes one of one hook (hookOf names it)
+#   before one of several, then the least by name (kore.k section 12, roleLeast, roleBefore, NAMING), so
+#   zunit is taken over the two-hook nil. 5ac74ce822 (before KEEPS2) answered {d(c(zunit()))}; main
+#   4d05c742bb took nil and answered the ticket KK-WAVE0-L3-UNSTATED; main since NAMING gives this end
+#   (measured, COLLWRITE3).
+
+[inputs]
+DEF = { "$file" = "c7130-keeps3-functional-unit-taken-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7130-KEEPS3-FUNCTIONAL-UNIT-TAKEN-FIRST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblzunit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

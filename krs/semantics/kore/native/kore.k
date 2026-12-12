@@ -18580,7 +18580,7 @@ module KORE-NATIVE
   // 1), so signedIntOf's "+" case is not reached under t409-as-integer-taken; it is kept so that
   // asIntOf states as-integer's whole reading.
   rule asIntOf(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L)
-    => signedInt(unquote(kstring(S))) asIntOf(L)
+    => signedInt(attrText(S)) asIntOf(L)   // the decoded argument (attrText; COLLWRITE4)
     requires F ==K #token("priority", "KoreId")
   rule asIntOf(ListItem(_) L) => asIntOf(L) [owise]
   rule asIntOf(.List) => .List
@@ -20992,8 +20992,9 @@ module KORE-NATIVE
   // of one string, "BYTES.int2bytes" and "BYTES.int2byte\x73", are one text and name one hook, one
   // keyword. attrText is that text, decoded by the one decoder kore.k reads every \dv's text with
   // (decodeLit, section 11); every reader of a hook name (hookCand, and so hookOf and the
-  // attribute index hookPut; hookAttrIs) and of a symbol'Kywd' keyword (kwCand) compares it, never
-  // the spelling. A text that is no escape of KORE's (decBad) keeps its spelling, whose backslash
+  // attribute index hookPut; hookAttrIs) and of a symbol'Kywd' keyword (kwCand, kwEnumsIn) compares
+  // it, never the spelling; so do the readers of a priority's and a nat attribute's numeral (asIntOf,
+  // natAttrPart) and of a READINGS hypothesis (hypsUnread, hypsClash, hypsMap; COLLWRITE4). A text that is no escape of KORE's (decBad) keeps its spelling, whose backslash
   // names no hook (foreignHook); kore-syntax.k's KoreString token lets no such text through.
   syntax String ::= attrText(KoreString)    [function, total, symbol(attrText)]
                   | decText(DecLit, String) [function, total, symbol(decText)]
@@ -21784,7 +21785,7 @@ module KORE-NATIVE
   rule natMarksPart(ListItem(A:KoreApp) L, N) => natAttrPart(A, N) orBool natMarksPart(L, N)
   rule natMarksPart(_, _) => false [owise]   // attrList's items are KoreApp: none reaches it
   rule natAttrPart(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(M:KoreString, .KorePatterns)), N)
-    => unquote(kstring(M)) =/=String Int2String(N)
+    => attrText(M) =/=String Int2String(N)   // the decoded numeral (attrText; COLLWRITE4)
     requires F ==K #token("nat", "KoreId")
   rule natAttrPart(_, _) => false [owise]
   // A hook whose MInt is its result and which no MInt argument carries the width of (lengthMInt,
@@ -25315,8 +25316,8 @@ module KORE-NATIVE
                | kwEnumsOf(Map, KoreSymbolId) [function, total, symbol(kwEnumsOf)]
   rule kwEnumsIn(.List) => .Set
   rule kwEnumsIn(ListItem(`kore'App`(N:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L)
-    => SetItem(unquote(kstring(S))) |Set kwEnumsIn(L)
-    requires N ==K #token("symbol'Kywd'", "KoreId") andBool isEnumKw(unquote(kstring(S)))
+    => SetItem(attrText(S)) |Set kwEnumsIn(L)   // the decoded keyword, as kwCand reads it (COLLWRITE attrText; COLLWRITE4, R7B-05)
+    requires N ==K #token("symbol'Kywd'", "KoreId") andBool isEnumKw(attrText(S))
   rule kwEnumsIn(ListItem(_) L) => kwEnumsIn(L) [owise]
   rule kwEnumsOf(At, F:KoreSymbolId) => kwEnumsIn(attrsAt(At, F)) requires F in_keys(At)
   rule kwEnumsOf(At, F:KoreSymbolId) => .Set requires notBool F in_keys(At)
@@ -27842,8 +27843,27 @@ module KORE-NATIVE
     => evStop(unsupported(ticketHook()))   // a result sort other than the list's
     requires notBool (F in_keys(cxSy(Cx)) andBool sameAsFirst(cxSy(Cx)::Map [ F ] orDefault F))
   rule listVal("LIST.range", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => rangeAt(idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B), size(Es)::Int, Cx, resultAt(cxSy(Cx), F), standTerm(collList, Cx, Sg, Stk, Th, L))
+    => rangeSorted(Cx, resultAt(cxSy(Cx), F), Es, idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B),   // the kept part's sort (rangeSorted, below; COLLWRITE4)
+         rangeAt(idxOf(cxAt(Cx), "LIST.range", A), idxOf(cxAt(Cx), "LIST.range", B), size(Es)::Int, Cx, resultAt(cxSy(Cx), F), standTerm(collList, Cx, Sg, Stk, Th, L)))
     requires sameFirstAt(cxSy(Cx), F)
+  // COLLWRITE4 (R7B-03): rangeAt keeps the part of L's term that writes the items A to N - B - 1, and
+  // that part is a pattern of its own head's sort. A concatenation whose operands are of another
+  // list sort (cat : B x B -> A, hooked LIST.concat) has parts of that other sort, so the kept part
+  // eb(k) of B is no pattern of the result sort A, and the final denotes a set of another carrier
+  // (COLLWRITE2's root check answers KK-END-ILL-FORMED-FINAL there). The value itself is stated by
+  // kk:t356-list-off-range (1): the list of exactly those items, which dec read as Es. So where the
+  // kept part's head has another result sort than S, the value is written from those items at S
+  // (collOut, by the role symbols of S's own hooks), and where S has no writer of the roles it needs,
+  // the unwritable end that entry states (unwrAt, as at rangeOut's empty range). Every other answer
+  // passes unchanged.
+  syntax EvRes ::= rangeSorted(Ctx, KoreSort, List, IdxOf, IdxOf, EvRes) [function, total, symbol(rangeSorted)]
+  syntax Bool ::= termAtSort(Map, KorePattern, KoreSort)                [function, total, symbol(termAtSort)]
+  rule [collwrite4-range-resorted]: rangeSorted(Cx, S:KoreSort, Es, idx(A), idx(B), vals(ListItem(P:KorePattern)))
+    => unwrAt("kk:t356-list-off-range (1)", S, collOut(Cx, collList, S, range(Es, A, B)))
+    requires notBool termAtSort(cxSy(Cx), P, S) andBool 0 <=Int A andBool 0 <=Int B andBool A +Int B <=Int size(Es)
+  rule rangeSorted(_, _, _, _, _, E) => E [owise]
+  rule termAtSort(Sy, `kore'App`(G:KoreSymbolId, _:KoreSorts, _:KorePatterns), S:KoreSort) => resultAt(Sy, G) ==K S requires G in_keys(Sy)
+  rule termAtSort(_, _, _) => false [owise]
   rule listVal("LIST.range", Cx, _, _, _, F:KoreSymbolId, _, _, `kore'Patterns`(_:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)))
     => evStop(unsupported(ticketHook()))   // a result sort other than the list's, as at LIST.update
     requires notBool sameFirstAt(cxSy(Cx), F)
@@ -28122,6 +28142,12 @@ module KORE-NATIVE
   syntax EvRes ::= pushOutAt(List, ElemOf, ElemOf, KorePattern, KorePattern) [function, total, symbol(pushOutAt)]   // L's decoded items, the concatenation, the element, V, L's term
   rule [keeps2-push-empty-tail]: pushOutAt(.List, noElem, elemIs(E:KoreSymbolId), V:KorePattern, _)
     => vals(ListItem(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns))))
+  // COLLWRITE3/COLLWRITE4 (KEEPS3 P02): the same holds where the concatenation found is mistyped
+  // (elemMistyped: a LIST.concat symbol whose signature is not the result sort's). At a tail of no
+  // item the value is ListItem(V), which the element writer writes alone; a concatenation that is no
+  // writer of the sort is never applied, so it needs no writing and blocks none (control c7128).
+  rule [collwrite3-push-empty-tail-mistyped]: pushOutAt(.List, elemMistyped, elemIs(E:KoreSymbolId), V:KorePattern, _)
+    => vals(ListItem(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns))))
   rule pushOutAt(_, C, E, V:KorePattern, T:KorePattern) => pushOut(C, E, V, T) [owise]
   rule pushOut(elemIs(C:KoreSymbolId), elemIs(E:KoreSymbolId), V:KorePattern, T:KorePattern)
     => vals(ListItem(`kore'App`(C, .KoreSorts, `kore'Patterns`(`kore'App`(E, .KoreSorts, `kore'Patterns`(V, .KorePatterns)), `kore'Patterns`(T, .KorePatterns)))))
@@ -28270,9 +28296,24 @@ module KORE-NATIVE
     => updAllAt(idxOf(cxAt(Cx), "LIST.updateAll", I), Es, dec(collList, Cx, Sg, Stk, Th, S), cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L))
     requires sameFirstAt(cxSy(Cx), F)
   rule listVal("LIST.fill", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(I:KorePattern, `kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
-    => copyHeld(copyValuesIn(cxFa(Cx), Sg, V), idxOf(cxAt(Cx), "LIST.fill", N),   // V's copies (copyHeld, above; COLLWRITE)
-                fillAt(idxOf(cxAt(Cx), "LIST.fill", I), idxOf(cxAt(Cx), "LIST.fill", N), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V))
+    => fillDrop(stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V), V,   // V dropped at no copy (fillDrop, below; COLLWRITE4)
+         copyHeld(copyValuesIn(cxFa(Cx), Sg, V), idxOf(cxAt(Cx), "LIST.fill", N),   // V's copies (copyHeld, above; COLLWRITE)
+                fillAt(idxOf(cxAt(Cx), "LIST.fill", I), idxOf(cxAt(Cx), "LIST.fill", N), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V)))
     requires sameFirstAt(cxSy(Cx), F)
+  // COLLWRITE4 (R7B-02): fillList(l, i, n, v) is the hook's operation at one element v of V's set, and
+  // an application to the empty set is empty (kk:t30-hooks-strict). At n = 0 within the list the
+  // written value is l's term alone: it holds no copy of V, so where V may denote nothing (an anywhere
+  // symbol's application, kk:t490, or any argument whose definedness the step does not show,
+  // stepValuesIn) the written list denotes one element where the application denotes none, and is no
+  // writing of the value. copyHeld guards two copies or more (one value of V); this guards none (a
+  // value of V at all). Where the written value does not hold V (dropsArg, as makeFacts reads it at
+  // LIST.make) and V's fact is missing, the run holds the application itself (evCollHeld,
+  // collRestOf), which denotes the value in every model. A value that holds V, or no value
+  // (vals(.List), off range or a negative count, empty in every model), passes unchanged; a marked
+  // residual passes the walk (pBlocks) and is keptIn's, as at listBy.
+  syntax EvRes ::= fillDrop(Why, KorePattern, EvRes) [function, total, symbol(fillDrop)]
+  rule [collwrite4-fill-drop-held]: fillDrop(W, V:KorePattern, E) => evCollHeld requires W =/=K noWhy andBool dropsArg(V, E)
+  rule fillDrop(_, _, E) => E [owise]
   // A result sort other than the list's, as at LIST.update: the gate's ticket.
   rule listVal("LIST.updateAll", Cx, _, _, _, F:KoreSymbolId, _, _, _) => evStop(unsupported(ticketHook())) requires notBool sameFirstAt(cxSy(Cx), F)
   rule listVal("LIST.fill", Cx, _, _, _, F:KoreSymbolId, _, _, _) => evStop(unsupported(ticketHook())) requires notBool sameFirstAt(cxSy(Cx), F)
@@ -30431,11 +30472,14 @@ module KORE-NATIVE
   rule hypsCheck(true, _) => rdStop(ticketReadingsUnread())
   rule hypsCheck(false, L) => #if hypsClash(L, .Map) #then rdStop(ticketReadingsInadmissible()) #else rdPass #fi
   rule hypsUnread(.List) => false
-  rule hypsUnread(ListItem(S:KoreString) L) => notBool hypRead(unquote(kstring(S))) orBool hypsUnread(L)
+  // COLLWRITE4 (the decoder audit beside R7B-05): a hypothesis is a KORE string literal, whose escapes
+  // write characters (kore-syntax.md:31-77), so each reader below compares its decoded text
+  // (attrText), never its spelling: two spellings of one hypothesis are one hypothesis.
+  rule hypsUnread(ListItem(S:KoreString) L) => notBool hypRead(attrText(S)) orBool hypsUnread(L)
   rule hypsUnread(ListItem(_) _) => true [owise]
   // Over readings read only (hypsCheck): a second reading of a parameter already fixed otherwise.
   rule hypsClash(.List, _) => false
-  rule hypsClash(ListItem(S:KoreString) L, Sg) => hypClashAt(unquote(kstring(S)), L, Sg)
+  rule hypsClash(ListItem(S:KoreString) L, Sg) => hypClashAt(attrText(S), L, Sg)
   rule hypClashAt(T, _, Sg) => true
     requires hypParam(T) in_keys(Sg) andBool (Sg[hypParam(T)] orDefault 0) =/=K hypReading(T)
   rule hypClashAt(T, L, Sg) => hypsClash(L, Sg:Map [ hypParam(T) <- hypReading(T) ]) [owise]
@@ -30453,7 +30497,7 @@ module KORE-NATIVE
                | hypsMap(List, Map)       [function, symbol(hypsMap)]
   rule readingsMap(`kore'App`(_:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => hypsMap(patList(Ps), .Map)
   rule hypsMap(.List, Sg) => Sg
-  rule hypsMap(ListItem(S:KoreString) L, Sg) => hypsMap(L, withParam(Sg, hypParam(unquote(kstring(S))), hypReading(unquote(kstring(S)))))
+  rule hypsMap(ListItem(S:KoreString) L, Sg) => hypsMap(L, withParam(Sg, hypParam(attrText(S)), hypReading(attrText(S))))
 
   // ================================================================ 15. aliases, read by their meaning (KK-ALIAS; its section 12 on its own branch)
   //

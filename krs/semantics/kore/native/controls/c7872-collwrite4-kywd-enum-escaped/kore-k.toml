@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7872-collwrite4-kywd-enum-escaped.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane COLLWRITE4 (round 7, R7A-05 = R7B-05, K-DET). The text of the probe R7B-05-A, a functional constant le of a sort
+#   SortEndianness carrying symbol'Kywd'{}("littleEndianBytes"), and f hooked BYTES.int2bytes, with the keyword's first
+#   character written as the escape \x6c. The start is f(1, 65, le()).
+#   One theory. The string an attribute holds is a KORE string literal, whose escapes write characters
+#   (kore-syntax.md:31-77; kk:t405-hook-attribute (11)), and \x6c writes l: the two spellings are one string, so this text
+#   and R7B-05-A's state one theory and have one end.
+#   The value. le() is the constant the keyword littleEndianBytes names (kk:t790-hook-constant-recognition, by its symbol'Kywd' mark), so f(1, 65, le()) is
+#   int2bytes at length 1, the integer 65, little-endian: the one byte 0x41, the Bytes literal "A" (BYTES.int2bytes).
+#   The end. No rewrite axiom is written, so the finals are what the start denotes in every model
+#   (kk:t06-final-configuration): [\dv{B{}}("A")]. Before COLLWRITE4 kwEnumsIn compared the keyword's spelling, so this
+#   spelling answered KK-WAVE0-S2-BYTES-ENUM where R7B-05-A's gave "A": one theory, two answers.
+
+[inputs]
+DEF = { "$file" = "c7872-collwrite4-kywd-enum-escaped.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"B\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"A\\\"\",\"KoreString\"))))" } }]

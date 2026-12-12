@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c7129-keeps3-param-unit-not-unwritable (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7129-KEEPS3-PARAM-UNIT-NOT-UNWRITABLE"
+argument = '''
+Lane KEEPS3 (V-KEEPS2 KEEPS2-03, /artifacts/astra/vkeeps2/findings.toml):
+native/controls/c7121-keeps2-twohook-unit-writes-empty's text with nil declared with one unused sort
+parameter, nil{Z}() : L, carrying function{}(), hook{}("LIST.unit") and hook{}("NOSUCH.hook"), applied
+nowhere. The rule is go => d(c(mk(0, k(0)))) and the start go.
+nil's value. At every ground instance, nil{S}() is declared at LIST.unit's signature () : List, so it
+is the empty list in every model (kk:t454-sort-parametric-hook-signature [ruling.kore] (2);
+kk:t405-hook-attribute [ruling.kore] (2); K224E-B: the unknown hook adds nothing). mk(0, k(0)) is the
+empty list (kk:t356-list-off-range [ruling.kore] (1)), so c(mk(0, k(0))) = c(nil{N}()) for the sort N
+of the text (c's one-value sentence).
+The end. go steps to d(c(mk(0, k(0)))), where no rule applies (go apart from every d-term;
+kk:t02-step-successors, kk:t06-final-configuration). So the end is {d(c(nil{N}()))}. c6293's model,
+with every instance of nil the empty list, is a model of the text. unwritable(SortL{}, t356 (1))
+would claim that no term of the text writes the empty list, which nil{N}() does (OBLIGATIONS.md T3).
+What this control tells. An unwritable answer is shown only where no hooked symbol with sort
+parameters has the value's sort, or a sort variable, as its result (kore.k section 5, writerShown,
+ENDKIND), never where such a symbol writes the value. Main 4d05c742bb and 5ac74ce822 answered
+unwritable(SortL{}, "kk:t356-list-off-range (1)"), a false claim that no term writes the empty list
+(OBLIGATIONS.md T3); 791186c0b4 answered KK-WAVE0-S2-COLL-UNWRITTEN (measured, COLLWRITE3); main
+ae2e8a2cc8 gives this end (measured, COLLWRITE4).
+'''
+
+[[end]]
+finals = ['Lbld{}(Lblc{}(Lblnil{SortN{}}()))']

@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c7870-collwrite4-range-concat-other-sort (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "M"
+argument = '''
+Lane COLLWRITE4 (round 7 review B, R7B-03). Two list sorts A and B (LIST.List), each with its element symbol (ea at A,
+eb at B, LIST.element), a concatenation cat : B x B -> A hooked LIST.concat, and slice : A x I x I -> A hooked
+LIST.range; k is functional. No rewrite axiom. The start is slice(cat(eb(k), eb(k)), 0, 1).
+The value. eb(k) is the list [k] (LIST.element) and cat(eb(k), eb(k)) the list [k, k] of A (LIST.concat; k is one
+element, so each operand is one list). range(L, 0, 1) keeps the items of L but the last, at 0 + 1 <= 2 within the list
+(kk:t356-list-off-range (1)), so the start denotes [k] at A in every model. ea(k) is that list at A (LIST.element at
+A's element symbol), one element in every model.
+The end. No rewrite axiom is written, so the finals are what the start denotes in every model
+(kk:t06-final-configuration): [ea(k())]. eb(k()) denotes the same items but is a pattern of B, another carrier, so it
+is no final of a run at A (COLLWRITE2's root check answered KK-END-ILL-FORMED-FINAL at it). kore.k writes the kept
+items at the result sort where the kept part of the term has another sort (rangeSorted).
+'''
+
+[[end]]
+finals = ['''ea{}(k{}())''']

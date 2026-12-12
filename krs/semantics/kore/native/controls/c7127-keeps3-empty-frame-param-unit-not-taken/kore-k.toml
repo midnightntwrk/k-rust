@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7127-keeps3-empty-frame-param-unit-not-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KEEPS3 (V-KEEPS2 KEEPS2-01, /artifacts/astra/vkeeps2/findings.toml):
+#   native/controls/c1906-kdlistpat-t38-list-empty-frame's text with one more symbol,
+#   Aunit{Z}() : T carrying function{}(), functional{}(), hook{}("LIST.unit") and hook{}("NOSUCH.hook"),
+#   applied nowhere. The rule is a(concat(elem(X), F)) => b(X, F) and the start a(elem(1)).
+#   The frame. The one element pattern takes the list's one item and the frame F the items left, none,
+#   so F is the empty list (kk:t38-collection-patterns, reason (4); kk:t34-collection-values [ruling.kore]
+#   (2)-(3)), which unit() writes (its one hook LIST.unit at the library signature () : List).
+#   The added symbol. Each ground instance Aunit{S}() is the empty list (kk:t454-sort-parametric-hook-
+#   signature [ruling.kore] (2); kk:t405-hook-attribute [ruling.kore] (2), the unknown hook adding
+#   nothing, k-rust-a8's K224E-B), but Aunit{}(), with no sort argument, is no pattern
+#   (kk:t412-ill-sorted-application (3), condition 1a), so it writes nothing.
+#   The end. a(elem(1)) steps to b(1, unit()), where no rule applies (a is apart from b;
+#   kk:t02-step-successors, kk:t06-final-configuration). So the end is {b(1, unit())}, c1906's.
+#   What this control tells. The frame's unit is a role writer taken with no sort parameter and at the
+#   hook's arity (kore.k section 12, roleShape and roleKept, COLLWRITE), whatever the caller tests of the
+#   domain. Main 4d05c742bb (after KEEPS2) answered {b(1, LblAunit{}())}, an ill-sorted final
+#   (OBLIGATIONS.md T3); 5ac74ce822, before KEEPS2, and main since COLLWRITE give this end (measured,
+#   COLLWRITE3).
+
+[inputs]
+DEF = { "$file" = "c7127-keeps3-empty-frame-param-unit-not-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7127-KEEPS3-EMPTY-FRAME-PARAM-UNIT-NOT-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblunit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

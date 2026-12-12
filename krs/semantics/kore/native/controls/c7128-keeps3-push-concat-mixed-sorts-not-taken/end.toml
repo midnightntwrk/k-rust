@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c7128-keeps3-push-concat-mixed-sorts-not-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C7128-KEEPS3-PUSH-CONCAT-MIXED-SORTS-NOT-TAKEN"
+argument = '''
+Lane KEEPS3 (V-KEEPS2 KEEPS2-02, /artifacts/astra/vkeeps2/findings.toml):
+native/controls/c7123-keeps2-push-empty-tail-unit-key-inside's text with functional{}() on el and nil,
+and a second list sort M (hook{}("LIST.List"), element mel), mel(KItem) : M with LIST.element, and
+cat(M, M) : L carrying function{}(), functional{}(), hook{}("LIST.concat") and hook{}("NOSUCH.hook"),
+applied nowhere. The rule is go => q(push(1, nil())) and the start go.
+The value. push(1, nil()) is ListItem(1) (kk:t564-list-push [ruling]; nil() the empty list,
+kk:t34-collection-values (3)), which el(1) writes (its one hook LIST.element at (KItem) : List).
+cat is no concatenation at L: cat(el(1), nil()) applies it to two arguments of sort L where its
+declaration takes M, so it is no pattern (kk:t412-ill-sorted-application (3), condition 1b), whatever
+the domain M shares with L.
+The end. go steps to q(push(1, nil())) = q(el(1)), where no rule applies (go apart from every q-term;
+kk:t02-step-successors, kk:t06-final-configuration). So the end is {q(el(1))}. A model: both carriers
+finite sequences of integers, cat sequence concatenation, go and q free.
+What this control tells. A concatenation writer's two places are of the result sort itself, not only
+of a sort of the same domain (kore.k section 12, roleShape), and a push at a tail of no item needs no
+concatenation (pushOutAt, [collwrite3-push-empty-tail-mistyped]). Main 4d05c742bb answered
+{q(cat(el(1), nil()))}, an ill-sorted final (OBLIGATIONS.md T3); 5ac74ce822, before KEEPS2, answered
+KK-WAVE0-S2-LIST-UNWRITTEN; main since COLLWRITE answered KK-WAVE0-S2-COLL-WRITER-SHAPE (measured,
+COLLWRITE3).
+'''
+
+[[end]]
+finals = ['Lblq{}(Lblel{}(\dv{SortKItem{}}("1")))']

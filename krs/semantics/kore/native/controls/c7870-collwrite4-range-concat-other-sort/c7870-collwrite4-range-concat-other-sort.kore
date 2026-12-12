@@ -1,0 +1,12 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-sort A{} [hook{}("LIST.List"),element{}(ea{}())]
+  hooked-sort B{} [hook{}("LIST.List"),element{}(eb{}())]
+  symbol k{}() : SortKItem{} [functional{}()]
+  hooked-symbol ea{}(SortKItem{}) : A{} [function{}(),hook{}("LIST.element")]
+  hooked-symbol eb{}(SortKItem{}) : B{} [function{}(),hook{}("LIST.element")]
+  hooked-symbol cat{}(B{},B{}) : A{} [function{}(),hook{}("LIST.concat")]
+  hooked-symbol slice{}(A{},I{},I{}) : A{} [function{}(),hook{}("LIST.range")]
+endmodule []

@@ -3829,11 +3829,17 @@ reason = "HOSTSIZE2 (T2HALT-02). The quotient is exactly one, but each raw opera
 # that each injected collection element is shown to have a value before it is consumed (inj{SortT, SortKItem} of
 # the \dv "Ā" here). Main before COLLWRITE gave the wrong final {cat(le(V), le(V))}, so this is a wrong
 # answer turned into a sound ticket. Whether HOOKS5's premise is needlessly strict at a domain value is queued to
-# COLLWRITE4 (completeness, N3).
+# COLLWRITE4 (completeness, N3). COLLWRITE4 judged it: the premise is not too strict there. The pair
+# (SortT, SortKItem) is written with its one-value axiom, so the injection gives one element per element
+# (t399 (2); kk:t413-inj-no-subsort-pair speaks of unwritten pairs only and adds nothing here); what is
+# missing is the \dv's own fact: "Ā" is no Bytes literal (kk:t405-hook-attribute (12)), so D may denote two
+# byte sequences, and its injection two elements. A twin with D = \dv{SortT{}}("A"), a literal, writes
+# the value (measured, COLLWRITE4 on main ae2e8a2cc8). The end [start] stays owed until the lookup holds
+# its application at a key with no fact instead of answering the ticket.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c7506-collwrite2-t806-lookup-default-copies/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
 cites = "kk:t399-inj-coherence-convention"
 ticket = "KK-WAVE0-S2-RANGE-ARG"
-reason = "COLLWRITE3 (COLLWRITE-01) beside HOOKS5: the end is [start] (end.toml). HOOKS5's valued-injection premise is not shown for inj{SortT, SortKItem} at a domain value, so the lookup's default copy is not consumed and the ticket stands. It closes when a domain value's injection counts as valued (t413), queued to COLLWRITE4."
+reason = "COLLWRITE3 (COLLWRITE-01) beside HOOKS5: the end is [start] (end.toml). HOOKS5's valued-injection premise is not shown for inj{SortT, SortKItem} at a domain value, so the lookup's default copy is not consumed and the ticket stands. COLLWRITE4: the injection at the written pair is valued; D itself, no Bytes literal (t405 (12)), has no one-value fact, so t413 gives nothing here (a twin at a literal D writes the value). It closes when the lookup holds its application at a key with no fact (evCollHeld, as LIST's copies do) instead of the ticket."
