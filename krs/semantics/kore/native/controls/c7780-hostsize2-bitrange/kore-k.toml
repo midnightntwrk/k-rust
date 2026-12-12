@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7780-hostsize2-bitrange.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T2HALT-06. By kk:t201-int-bitrange (1),(3), the unsigned slice starting at bit zero is the nonnegative residue of -1 modulo 2^16777217.
+#   Every selected bit is set, so the result has 16777217 bits even though the argument has magnitude one.
+#   No rule rewrites anything, so the start itself denotes the single final by kk:t06-final-configuration (1).
+
+[inputs]
+DEF = { "$file" = "c7780-hostsize2-bitrange.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "HOSTSIZE2"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"bits\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"16777217\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

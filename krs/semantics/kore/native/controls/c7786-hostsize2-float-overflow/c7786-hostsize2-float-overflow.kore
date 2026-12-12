@@ -1,0 +1,4 @@
+[]
+module HOSTSIZE2
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+endmodule []

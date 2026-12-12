@@ -1,0 +1,9 @@
+module = "HOSTSIZE2"
+argument = '''
+T2HALT-02. Both shifts give 2^1048576 by kk:t200-int-shift-log2 (1),(5), so the denominator is positive.
+The unreduced pair has quotient one by kk:t827-rat2float-nonpositive-denominator (1)-(4).
+One is exactly representable in binary32, so kk:t537-rat2float-nearest (3)-(4) gives 1.0p24x8 regardless of the operand lengths.
+There are no rewrite axioms, so this is the single final by kk:t06-final-configuration (1).
+'''
+[[end]]
+finals = ['\dv{SortF{}}("1.0p24x8")']

@@ -1,0 +1,8 @@
+module = "HOSTSIZE2"
+argument = '''
+T2HALT-10. The suffix, sort name and nat agree at width 16777216 by kk:t800-mint-kore-width (4).
+Zero belongs to both signed and unsigned ranges at that width by kk:t427-mint-literal-width (1)-(3).
+The literal denotes that machine integer alone and no rule steps, so the start is the single final by kk:t06-final-configuration (1).
+'''
+[[end]]
+finals = ['\dv{SortM{Sort16777216{}}}("0p16777216")']

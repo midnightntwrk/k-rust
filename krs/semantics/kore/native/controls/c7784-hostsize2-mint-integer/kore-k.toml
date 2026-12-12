@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7784-hostsize2-mint-integer.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T2HALT-11. The instance has signature Int to MInt at width 16777216 by kk:t454-sort-parametric-hook-signature (1)-(4) and kk:t800-mint-kore-width (4).
+#   The result sort supplies this width independently of any literal.
+#   By kk:t526-int-to-mint (2)-(3),(5) the result is congruent to 5 modulo 2^16777216.
+#   Five fits both ranges, hence 5p16777216 by kk:t427-mint-literal-width (2).
+#   No rewrite applies, so this is the only final by kk:t06-final-configuration (1).
+
+[inputs]
+DEF = { "$file" = "c7784-hostsize2-mint-integer.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "HOSTSIZE2"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16777216\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p16777216\\\"\",\"KoreString\"))))" } }]

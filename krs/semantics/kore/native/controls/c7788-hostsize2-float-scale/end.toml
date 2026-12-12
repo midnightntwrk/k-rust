@@ -1,0 +1,11 @@
+module = "HOSTSIZE2"
+argument = '''
+T2HALT-14. This small control separates cancellation from an extreme negative decimal scale so it needs no six-million-digit input.
+By kk:t470-string2float-off-syntax (2) and kk:t90-float-literal-forms (1)-(3) both strings describe binary64 numbers.
+In the first, the 32 fractional zeros cancel the factor 10^-32 exactly, yielding one.
+In the second the digits are 10 and the scale is -6000000, making the magnitude smaller than 2^-1075, half the least subnormal.
+It rounds to zero, and either sign of that zero gives the exact sum one by kk:t804-float-inexact-arithmetic.
+No rewrite applies, hence this is the sole final by kk:t06-final-configuration (1).
+'''
+[[end]]
+finals = ['\dv{SortF{}}("1.0p53x11")']

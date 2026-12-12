@@ -1,0 +1,13 @@
+[]
+module HOSTSIZE2
+  sort SortKItem{} []
+  hooked-sort SortL{} [concat{}(cat{}()), element{}(el{}()), hook{}("LIST.List"), unit{}(nil{}())]
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort16777216{} [nat{}("16777216")]
+  symbol k{}() : SortKItem{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortKItem{}, \equals{SortKItem{},R}(V:SortKItem{}, k{}())) [functional{}()]
+  hooked-symbol cat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol el{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol nil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol sz{}(SortL{}) : SortM{Sort16777216{}} [function{}(), hook{}("LIST.sizeMInt")]
+endmodule []

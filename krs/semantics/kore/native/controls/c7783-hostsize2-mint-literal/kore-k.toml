@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7783-hostsize2-mint-literal.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T2HALT-10. The suffix, sort name and nat agree at width 16777216 by kk:t800-mint-kore-width (4).
+#   Zero belongs to both signed and unsigned ranges at that width by kk:t427-mint-literal-width (1)-(3).
+#   The literal denotes that machine integer alone and no rule steps, so the start is the single final by kk:t06-final-configuration (1).
+
+[inputs]
+DEF = { "$file" = "c7783-hostsize2-mint-literal.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "HOSTSIZE2"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16777216\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"0p16777216\\\"\",\"KoreString\"))))" } }]
