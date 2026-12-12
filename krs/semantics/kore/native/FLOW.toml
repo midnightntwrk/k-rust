@@ -3460,3 +3460,31 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\
 cites = "kk:t801-injective-function-symbol"
 ticket = "KK-EQ-SILENT"
 reason = "N3 debt (lane CTLLAND, 2026-12-12), Astra's control for the survivor t801-injective-word-taken: the end is open on t801, its default end at injectivity-unless-equated (k a law cell); kore.k stops at the silent comparison's ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k answers the end."
+
+# ENDKIND (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c7602, c7604 and c7605. ENDKIND's
+# guards withhold undetermined and refused where kore.k has not shown two differing models (VERIFIED-6 UND-03,
+# UND-04c, R3-REF-01); the argued ends are end.toml's. c7604 is inside the boundary, so its ticket is N3 debt; c7602
+# and c7605 are unjudged. Measured with kink-flow run --baselines-only on main 9db6ec9928 and 8af1d81199.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7602-endkind-und-held-dv-no-successor/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane ENDKIND (UND-03): the end is [] (end.toml's argument); the held-\\dv pair is withheld because a stated sentence speaks of the transitions (stepsByRules), and the missing fact's ticket stands. It closes when kore.k derives the empty carrier of D from the \\next sentence."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7604-endkind-und-held-dv-bool-carrier/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane ENDKIND (UND-04c, inside: N3 debt): the end is finals [c(\\dv True)] (end.toml's argument); heldSplitShown withholds undetermined where no copy-element model is built, and the missing fact's ticket stands. It closes when kore.k reads the Bool carrier the hook fixes."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7605-endkind-ref-t409-next-sentence/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-ENDS-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t409-priority-not-numeral"
+ticket = "KK-EQ-ENDS-UNDECIDED"
+reason = "Lane ENDKIND (R3-REF-01): the end is [b] (end.toml's argument); t409's refusal is withheld where a \\not\\next\\next sentence leaves the interpretations' ends equal (orderShown), and kore.k answers the undecided-ends ticket. It closes when kore.k compares the interpretations' ends."
