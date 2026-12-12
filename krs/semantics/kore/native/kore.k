@@ -2023,22 +2023,26 @@ module KORE-NATIVE
        orBool (unitPlace(A, U, Rel) andBool unitSomePlace(As, O, Rel))
        orBool unitTwoPlaces(As, O, U, Rel)
   rule unitTwoPlaces(.KoreSorts, _, _, _) => false
-  rule unitPlace(A:KoreSort, someSort(S:KoreSort), Rel:Set) => A ==K S orBool subBelow(S, A) in Rel
+  // A place fits where S may be below A at some instance (subMay, section 18; NAMING3, R7A-03): the
+  // relation is the instances of the written pairs (DECISIONS F4), so a pair a schema may supply
+  // is no proof that the place does not fit, and the shape is then not read as (i).
+  rule unitPlace(A:KoreSort, someSort(S:KoreSort), Rel:Set) => A ==K S orBool subMay(Rel, S, A)
   rule unitPlace(_, noSort, _) => true
   rule unitSomePlace(`kore'Sorts`(A:KoreSort, As:KoreSorts), X:MaybeSort, Rel:Set) => unitPlace(A, X, Rel) orBool unitSomePlace(As, X, Rel)
   rule unitSomePlace(.KoreSorts, _, _) => false
   // Some argument sort is S or above S. A unit whose sort is not read (noSort: e declared with
   // sort parameters or arguments, or by no symbol sentence) fits, so it decides nothing.
   rule unitArgFits(`kore'Sorts`(A:KoreSort, As:KoreSorts), someSort(S:KoreSort), Rel)
-    => A ==K S orBool subBelow(S, A) in Rel orBool unitArgFits(As, someSort(S), Rel)
+    => A ==K S orBool subMay(Rel, S, A) orBool unitArgFits(As, someSort(S), Rel)
   rule unitArgFits(.KoreSorts, someSort(_), _) => false
   rule unitArgFits(_, noSort, _) => true
   rule unitSortOf(sym(.KoreSortVars, .KoreSorts, S:KoreSort, _)) => someSort(S)
   rule unitSortOf(_) => noSort [owise]
   // The closed subsort relation of the scope's axioms, as convWith reads it (section 18), written
   // into the attribute map at theoryHeld so that every reader of unitOf, those that run before
-  // convCtx (equatedOf, attrMentionedOf) among them, reads one relation.
-  rule unitSubOf(Hs) => subClosure(supersOf(subPairs(Hs), .Map), subPairs(Hs))
+  // convCtx (equatedOf, attrMentionedOf) among them, reads one relation. With the closure go its
+  // schema items (schemaItems, section 18), so that subAsk reads it up to instances (NAMING3).
+  rule unitSubOf(Hs) => subClosure(supersOf(subPairs(Hs), .Map), subPairs(Hs)) |Set schemaItems(supersOf(subPairs(Hs), .Map), subPairs(Hs))
   rule unitAttrs(.List) => .List
   rule unitAttrs(ListItem(A:KoreApp) L) => ListItem(A) unitAttrs(L) requires attrNamed(A, #token("unit", "KoreId"))
   rule unitAttrs(ListItem(_) L) => unitAttrs(L) [owise]
@@ -2730,9 +2734,10 @@ module KORE-NATIVE
   // its variables' and binders' sorts included (expand, section 15, with no alias and no
   // argument: kk:t480-alias-sort-instance's replacement), and that instance is the rule at T.
   // A sort variable of the axiom that S does not hold is not replaced, as at an axiom whose sort
-  // holds none (rule t02-sort-same, below). Rule labels: t02-sort-same, t02-sort-instance,
-  // t02-sort-no-instance. Before KDCOREA any such axiom in scope, of whatever sort, answered
-  // unsupported("KK-WAVE0-S2-SORTVAR") (ticketSortVar, now produced by no rule; TICKETS.toml).
+  // holds none (rule t02-sort-same, below); where a rule at T still writes one, prepare answers
+  // unsupported("KK-WAVE0-S2-SORTVAR") (rule t02-sort-residual, residSortVarIn, NAMING3). Rule labels:
+  // t02-sort-same, t02-sort-instance, t02-sort-no-instance. Before KDCOREA any such axiom in scope,
+  // of whatever sort, answered that ticket; from KDCOREA until NAMING3 no rule produced it.
 
   syntax NRule ::= nrule(Num, KorePattern, KorePattern) [symbol(nrule)]  // number, left, right
   syntax StepRule ::= rl(Int, KorePattern, KorePattern) [symbol(rl)]
@@ -2796,6 +2801,26 @@ module KORE-NATIVE
     => notBool (expBuilt(expand(.Map, .Set, Th, .Map, .Set, L)) andBool expBuilt(expand(.Map, .Set, Th, .Map, .Set, R)))
   rule expBuilt(expd(_)) => true
   rule expBuilt(_) => false [owise]
+
+  // Whether a rule at T still writes a sort variable once its sort is T (NAMING3, review R7A-01).
+  // Such a variable is one the axiom's sort does not hold (rule t02-sort-same keeps the axiom as
+  // written, t02-sort-instance replaces only its sort's variables), so it stands at an operand. The
+  // axiom is a schema: each instance at T replaces that variable by some ground sort, each instance
+  // on its own and each axiom's variables on their own (kk:t02-step-successors [ruling], instance by
+  // instance; DECISIONS F4). The rule read with the variable kept is not any one of them: its
+  // successor holds the variable as one sort, which is a family of terms, and a later step or
+  // requires that writes a variable of the same name (NAMING's place names make one axiom's first
+  // variable and another's both SortVarBound0) reads two independent instances as one term, and
+  // judges them equal by their spelling (sameTerms). Measured: c7840's finals {finish}, where every
+  // box state has a priority-50 successor and the end is []. No reader here reads the instances one
+  // by one, so prepare answers KK-WAVE0-S2-SORTVAR there, the ticket of the sort-variable rule
+  // (TICKETS.toml), before any rule of the step is read. No text of the corpus writes such a rule
+  // (measured by a binding scan of every program's text, NAMING3).
+  syntax Bool ::= residSortVarIn(List) [function, total, symbol(residSortVarIn)]   // nrule items
+  rule residSortVarIn(.List) => false
+  rule residSortVarIn(ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
+    => (patSortVars(L) |Set patSortVars(R)) =/=K .Set orBool residSortVarIn(Rs)
+  rule residSortVarIn(ListItem(_) Rs) => residSortVarIn(Rs) [owise]
 
   syntax Bool ::= anyNum(List, Num)  [function, total, symbol(anyNum)]
                 | anySetVar(List)    [function, total, symbol(anySetVar)]
@@ -3716,7 +3741,10 @@ module KORE-NATIVE
   syntax Prep ::= prepare(Map, Map, List, List, KoreSort) [function, total, symbol(prepare)]   // symbols, attributes, held rules, stated axioms, the start's sort
                 | prepareAt(Map, Map, List)         [function, total, symbol(prepareAt)]
   rule prepare(_, _, Hs, _, S:KoreSort) => stopWith(unsupported(ticketUnbuilt())) requires instStopIn(Hs, S)
-  rule prepare(Sy, At, Hs, St, S:KoreSort) => prepareAt(Sy, At, rhsOnlyRules(St, Sy, setVarRules(rulesAt(Hs, S)))) requires notBool instStopIn(Hs, S)
+  rule [t02-sort-residual]: prepare(_, _, Hs, _, S:KoreSort) => stopWith(unsupported(ticketSortVar()))
+    requires notBool instStopIn(Hs, S) andBool residSortVarIn(rulesAt(Hs, S))
+  rule prepare(Sy, At, Hs, St, S:KoreSort) => prepareAt(Sy, At, rhsOnlyRules(St, Sy, setVarRules(rulesAt(Hs, S))))
+    requires notBool instStopIn(Hs, S) andBool notBool residSortVarIn(rulesAt(Hs, S))
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketAttr()))
     requires anyNum(Rs, unreadNum)
   rule prepareAt(_, _, Rs) => setVarStop(Rs)
@@ -6412,7 +6440,7 @@ module KORE-NATIVE
   rule convBelowAll(ListItem(D:KoreSort) Ds, Xs, Rel) => convAtOrBelow(D, Xs, Rel) orBool convBelowAll(Ds, Xs, Rel)
   rule convBelowAll(ListItem(_) Ds, Xs, Rel) => convBelowAll(Ds, Xs, Rel) [owise]
   rule convAtOrBelow(_, .List, _) => true
-  rule convAtOrBelow(D:KoreSort, ListItem(X:KoreSort) Xs, Rel) => (D ==K X orBool subBelow(D, X) in Rel) andBool convAtOrBelow(D, Xs, Rel)
+  rule convAtOrBelow(D:KoreSort, ListItem(X:KoreSort) Xs, Rel) => (D ==K X orBool subMay(Rel, D, X)) andBool convAtOrBelow(D, Xs, Rel)   // up to instances (subMay, section 18; NAMING3)
   rule convAtOrBelow(_, ListItem(_) _, _) => false [owise]
   rule convSortList(.KoreSorts) => .List
   rule convSortList(`kore'Sorts`(A:KoreSort, As:KoreSorts)) => ListItem(A) convSortList(As)
@@ -20597,7 +20625,7 @@ module KORE-NATIVE
                   | ticketString()    [function, total, symbol(ticketString)]     // a string literal as a pattern
                   | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias at the head of assoc sugar, but one operand at a binary alias (KK-ALIAS: section 15, with -REC and -CAPTURE)
                   | ticketClaim()     [function, total, symbol(ticketClaim)]      // retired by CLAIM: no rule produces it (readSentence, t692-claim-no-axiom)
-                  | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // retired by KDCOREA: no rule produces it (section 2, t02-sort-instance)
+                  | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // a rule at the start's sort that still writes a sort variable (section 2, t02-sort-residual; NAMING3)
                   | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rewrite or equation axiom's mark not read (unreadNum, section 1; prepareAt, applyEqs)
                   | ticketPrioPair()  [function, total, symbol(ticketPrioPair)]   // two forms whose candidates order each other
                   | ticketDv()        [function, total, symbol(ticketDv)]         // a \dv not read: another sort, or an escape
@@ -35846,6 +35874,36 @@ module KORE-NATIVE
   rule schemaAboves(ListItem(_) L:List) => schemaAboves(L) [owise]
   rule subOpen(Fu:Set, S:KoreSort) => schemaOpen in Fu orBool schemaAbove(S) in Fu orBool sortVarsOf(S) =/=K .Set
 
+  // ---- one reader of the relation up to instances (NAMING3, review R7A-02, R7A-03)
+  //
+  // subAsk(Fu, A, B): whether A is below B (strictly, as subBelow reads it) in the relation whose pairs
+  // are the instances of the written pairs (DECISIONS F4, Q71), with three answers. subYes where the
+  // closure holds subBelow(A, B): each step of its chain is a written pair, which holds at every
+  // instance of its axiom's variables, so the chain holds at every replacement of the names it
+  // writes, and at A, B themselves. subNo where it does not, and subOpen(Fu, B) fails, and A holds
+  // no variable: by subOpen's argument above, every sort below the ground B in the instance relation
+  // is below it in the closure, so the ground A is not. subMaybe otherwise: a schema may supply the
+  // pair, and a missing item is no answer. subMay is "not subNo", the reading of a test that a
+  // missing pair would otherwise fail. Every reader that concludes from the absence of a pair reads
+  // subNo, and never a missing item alone: injCtorApart (rule t401-inj-ctor-apart, below), the unit
+  // law's shape test (unitPlace, section 1, kk:t100-ctor-unit (2)) and the convention laws' shape
+  // tests (unitArgFits, convAtOrBelow, kk:t406). Before NAMING3 these read a missing subBelow item as
+  // no pair: a schematic reverse edge B < P{X} left B < P{B} out, and injCtorApart read the pair
+  // P{B} < B as strict (R7A-02, c7842; its ground twin c7843 wrote B < P{B} and was read soundly);
+  // T < U{X} left T < U{T} out, and the unit law's two places were read as one (R7A-03, c7844, c7845).
+  // Without a schematic pair (schemaItems empty) and at ground sorts subAsk is the closure's own
+  // answer, so no text without a schema reads otherwise.
+  syntax SubAns ::= "subYes"   [symbol(subYes)]
+                  | "subNo"    [symbol(subNo)]
+                  | "subMaybe" [symbol(subMaybe)]
+                  | subAsk(Set, KoreSort, KoreSort) [function, total, symbol(subAsk)]   // the closure's items, A, B
+  syntax Bool ::= subMay(Set, KoreSort, KoreSort)   [function, total, symbol(subMay)]
+  rule subAsk(Fu:Set, A:KoreSort, B:KoreSort) => subYes requires subBelow(A, B) in Fu
+  rule subAsk(Fu:Set, A:KoreSort, B:KoreSort) => subNo
+    requires notBool subBelow(A, B) in Fu andBool notBool subOpen(Fu, B) andBool sortVarsOf(A) ==K .Set
+  rule subAsk(_, _, _) => subMaybe [owise]
+  rule subMay(Fu:Set, A:KoreSort, B:KoreSort) => subAsk(Fu, A, B) =/=K subNo
+
   // ---- a cell below its collection (T260)
   //
   // A kompiled text with a cell collection writes the subsort pair of the instance's sort C into the
@@ -36042,9 +36100,11 @@ module KORE-NATIVE
   rule [t401-inj-ctor-apart]: apartInjSym(_, _, _, someSym(_:KoreSymbolId)) => noWhy
   rule [t841-inj-ctor-apart-unstated]: apartInjSym(Fa, F:KoreSymbolId, G:KoreSymbolId, severalSyms) => apartWhy(Fa, F, G)
   rule apartInjSym(Fa, F:KoreSymbolId, G:KoreSymbolId, noSym) => apartWhy(Fa, F, G)
-  // I an injection at S', S; C at no sort argument.
+  // I an injection at S', S; C at no sort argument. S' < S strict is read up to instances (subAsk,
+  // above): S' below S, and S not below S' at any instance (NAMING3, R7A-02; before it the absence of
+  // the closure's subBelow(S, S') item, which a schematic reverse edge leaves out).
   rule injCtorApart(facts(Fu, _, _, At, Sy), I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), C:KoreSymbolId, .KoreSorts)
-    => injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+    => injSym(Sy, At, I) andBool subAsk(Fu, A, S) ==K subYes andBool S =/=K A andBool subAsk(Fu, S, A) ==K subNo
        andBool t401Selected(Sy, At, Fu, C, S)
   rule injCtorApart(_, _, _, _, _) => false [owise]
   // SYMHAS (cost only): t401Excluded asks nine attribute lookups (ctorExcluded's seven, idem and

@@ -1,0 +1,28 @@
+[]
+module M
+  sort B{} []
+  sort P{X} []
+  symbol inj{U,V}(U) : V [sortInjection{}()]
+  symbol a{}() : P{B{}} [functional{}()]
+  symbol c{}() : B{} [functional{}()]
+
+  axiom{R} \exists{R}(
+    V:B{},
+    \equals{B{},R}(
+      V:B{},
+      inj{P{B{}},B{}}(X:P{B{}})))
+    [subsort{P{B{}},B{}}()]
+
+  axiom{R} \exists{R}(
+    V:P{B{}},
+    \equals{P{B{}},R}(
+      V:P{B{}},
+      inj{B{},P{B{}}}(Y:B{})))
+    [subsort{B{},P{B{}}}()]
+
+  axiom{} \equals{B{},B{}}(X:B{},Y:B{}) []
+
+  axiom{} \rewrites{B{}}(
+    inj{P{B{}},B{}}(a{}()),
+    c{}()) []
+endmodule []

@@ -1,0 +1,14 @@
+# The end the native kore.k must give the control c7845-naming3-r7a03-ground-unit-places (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# NAMING3, from Astra's round-7 review finding R7A-03); it has no catalogue entry, and it is the ground twin of native/controls/c7844-naming3-r7a03-schema-unit-places.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "M"
+argument = '''
+The text is c7844's with the schema T < U{X} on axiom{X,R} replaced by its instance at X = T, the ground pair T < U{T} on axiom{R}.
+c : U{T}, U{T} -> T with e : T and T < U{T} is kk:t100's (2)(ii) form, so t100 [ruling.kore] (4)(a) drops the written c/e apartness sentence. The equality X:T = Y:T makes T a singleton; c and e are functional, so c(u, u) is e and e's only step is to itself (kk:t02-step-successors (1)-(2)). No final configuration is reachable (kk:t06-final-configuration (1)). The end is [], as in c7844.
+A model: c7844's.
+What this twin tells (NAMING3, R7A-03): with the pair written ground the shape test sees both places, so a reader that answers c7844 wrongly and this text soundly reads the schema unsoundly.
+'''
+
+[[end]]
+finals = []

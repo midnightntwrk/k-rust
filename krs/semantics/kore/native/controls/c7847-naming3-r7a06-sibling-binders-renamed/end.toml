@@ -1,0 +1,15 @@
+# The end the native kore.k must give the control c7847-naming3-r7a06-sibling-binders-renamed (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# NAMING3, from Astra's round-7 review finding R7A-06); it has no catalogue entry, and c7846 and c7847 are twins, one theory with the second existential binder renamed (DECISIONS F2).
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "M"
+argument = '''
+The text: a sort S, functional a and c, a function f : S -> S, and the one equation f(X) = c under the premise exists Y. ((exists U. U = X and Y = U) and (exists U. U = X)); in c7847 the second binder is V. Start f(a).
+The two existential binders have disjoint scopes, so the second binder's name is bound apart from the first's, and renaming it changes no sentence (DECISIONS F2, alpha-renaming of bound element variables).
+At every X the premise holds: take Y = X and each witness equal to X (kk:t750 (2)-(4), kk:t745 (2), kk:t746 (1)). So f(a) = c by the equation (kk:t11), and c heads no rewrite, so it is final (kk:t06-final-configuration (1)). The end is {c}.
+A model: S = {0}, a = c = 0, f the constant 0.
+What this pair tells (NAMING3, R7A-06): the sibling-binder exclusion read the two binders' shared spelling as one name, so in c7846 neither scope was merged and the premise's Y stayed unvalued (KK-WAVE0-S2-EXISTS-WITNESS), while c7847 gave {c}: one theory, a ticket against a value (DECISIONS F1).
+'''
+
+[[end]]
+finals = ['c{}()']

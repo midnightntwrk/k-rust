@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7841-naming3-r7a01-eq-param-twin.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts S and A, a functional injection symbol inj{U,V}(U) : V (sortInjection) and no subsort axiom, a : A, a function f : A, the constructors go, box(A) and finish of S. Write t_D(z) for inj{D,A}(inj{A,D}(z)). The equation f() = t_X(a) is written on axiom{X,R}. The rewrites at S: go => box(f()), box(V) and V != t_S(a) => go, and box(V) => finish at priority 60. Start go.
+#   The equation axiom's sort variables are bound by its list, so it is a schema: f() = t_D(a) at every ground sort D (DECISIONS F4; kk:t418-variable-binding reason (2)). In particular f() = t_S(a).
+#   go steps to box(f()) (kk:t02-step-successors (1)). There V is f(), which is t_S(a), so the conjunct V != t_S(a) denotes nothing and the second rule does not apply (kk:t234-lhs-and-pred reasons (1)-(2)); nothing of priority 50 applies, so the priority-60 rule steps box(f()) to finish. finish heads no left side, so it is final (kk:t06-final-configuration (1)). The end is {finish}.
+#   A model: A = {0}, a = 0, f = 0, every injection constant at its one target value where the target is A and go where it is S, S = {go, box(0), finish}. Every instance of the equation holds, since A has one element.
+#   What this twin tells (NAMING3, R7A-01): the sort parameter X occurs only in the equation's right side, as the rewrite parameter does in c7840; a reading that keeps t_SortVarBound0(a) as one opaque term would part it from t_S(a) and step back to go.
+
+[inputs]
+DEF = { "$file" = "c7841-naming3-r7a01-eq-param-twin.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"finish\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
