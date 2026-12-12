@@ -1,0 +1,10 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort B{} [hook{}("BOOL.Bool")]
+  hooked-sort T{} [hook{}("SET.Set"), element{}(se{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  hooked-symbol se{}(SortKItem{}) : T{} [function{}(), hook{}("SET.element")]
+  hooked-symbol su{}() : T{} [function{}(), hook{}("SET.unit")]
+  hooked-symbol si{}(SortKItem{}, T{}) : B{} [function{}(), hook{}("SET.in")]
+endmodule []

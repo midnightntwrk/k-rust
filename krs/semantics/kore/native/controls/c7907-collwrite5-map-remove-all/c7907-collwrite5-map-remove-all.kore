@@ -1,0 +1,12 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort T{} [hook{}("SET.Set"), element{}(se{}())]
+  hooked-sort A{} [hook{}("MAP.Map"), element{}(me{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  symbol k{}() : SortKItem{} [functional{}(), constructor{}()]
+  hooked-symbol me{}(SortKItem{}, SortKItem{}) : A{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol mu{}() : A{} [function{}(), hook{}("MAP.unit")]
+  hooked-symbol rem{}(A{}, T{}) : A{} [function{}(), hook{}("MAP.removeAll")]
+  hooked-symbol se{}(SortKItem{}) : T{} [function{}(), hook{}("SET.element")]
+endmodule []

@@ -7050,9 +7050,9 @@ misunderstanding = "E in L is read as true at the empty list, against kk:t504-li
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
-    => keptIn(Sg, itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))'''
+    => collChecked(cxFa(Cx), Sg, Es ListItem(E), itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))'''
   replace = '''rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
-    => keptIn(Sg, itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, E), inclOut(resultAt(cxSy(Cx), F), #if Es ==K .List #then kSame #else crossOne(cxFa(Cx), E, Es) #fi))'''
+    => collChecked(cxFa(Cx), Sg, Es ListItem(E), itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, E), inclOut(resultAt(cxSy(Cx), F), #if Es ==K .List #then kSame #else crossOne(cxFa(Cx), E, Es) #fi))'''
 
 [[mutation]]
 id = "t787-closure-none-taken"
@@ -10866,8 +10866,8 @@ id = "k224b-make-value-facts-unread"
 misunderstanding = '''K224B (kore.k section 12, makeFacts, rule [k224b-make-value-facts]; DEEPREVIEW V-K224, K224R-A's inherited form): LIST.make's value at an Int literal n >= 0 is makeList(n, V) whatever V's facts. Against the pointwise extension of a symbol's interpretation (kk:t30-hooks-strict): where V may denote nothing, mk(0, V) denotes nothing there, so the empty list, which holds no V, is no value of it in every model, and an unwritable end claims a value no such model has. The edit drops the test, so makeBy answers the value written or unwritable as before K224B. Killed by value at native/controls/c6267-k224b-held-dv-make-zero-written (end: the start as written; the mutant answers {r(0)}).'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires W =/=K noWhy andBool dropsArg(V, E)'''
-  replace = '''  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires false andBool W =/=K noWhy andBool dropsArg(V, E)'''
+  find = '''  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires dropWhy(W, V, E) =/=K noWhy'''
+  replace = '''  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires false andBool dropWhy(W, V, E) =/=K noWhy'''
 
 [[mutation]]
 id = "k224b-kept-head-ctor-only"

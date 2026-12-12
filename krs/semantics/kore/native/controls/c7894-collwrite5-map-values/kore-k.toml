@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7894-collwrite5-map-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   COLLWRITE5, K228. By kk:t490-anywhere-symbol-attribute and kk:t400-ctor-functional (3), anywhere alone imposes no existence or uniqueness sentence on z.
+#   Take a model where z denotes nothing and another where it denotes a singleton, interpreting the collection symbols by kk:t34-collection-values.
+#   For every element of z used as key, MAP.values lists only the payload k (kk:t451-collection-member-order (3)).
+#   In the first model the start denotes nothing by kk:t30-hooks-strict (1).
+#   Dropping z would give a nonempty result even in that model.
+#   There is no rewrite axiom, so every initial state is final by kk:t06-final-configuration.
+#   The start itself denotes exactly the finals in every model, including when z has several elements (kk:t423-unstated-fact-conditional-end (5)).
+
+[inputs]
+DEF = { "$file" = "c7894-collwrite5-map-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"vs\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"me\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"z\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"k\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

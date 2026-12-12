@@ -1,0 +1,11 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort A{} [hook{}("MAP.Map"), element{}(me{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  symbol k{}() : SortKItem{} [functional{}(), constructor{}()]
+  symbol j{}() : SortKItem{} [functional{}(), constructor{}()]
+  hooked-symbol me{}(SortKItem{}, SortKItem{}) : A{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol mc{}(A{}, A{}) : A{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol ml{}(A{}, SortKItem{}) : SortKItem{} [function{}(), hook{}("MAP.lookup")]
+endmodule []

@@ -1,0 +1,9 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort T{} [hook{}("SET.Set"), element{}(se{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  hooked-symbol se{}(SortKItem{}) : T{} [function{}(), hook{}("SET.element")]
+  hooked-symbol su{}() : T{} [function{}(), hook{}("SET.unit")]
+  hooked-symbol sn{}(T{}, T{}) : T{} [function{}(), hook{}("SET.intersection")]
+endmodule []

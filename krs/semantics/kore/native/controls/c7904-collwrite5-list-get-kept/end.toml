@@ -1,0 +1,13 @@
+module = "M"
+argument = '''
+COLLWRITE5, K228. By kk:t490-anywhere-symbol-attribute and kk:t400-ctor-functional (3), anywhere alone imposes no existence or uniqueness sentence on z.
+Take a model where z denotes nothing and another where it denotes a singleton, interpreting the collection symbols by kk:t34-collection-values.
+At index zero LIST.get gives the first item for each choice of z (kk:t791-list-get-in-range). The other item k has an element by kk:t400-ctor-functional, so taking the union gives exactly z.
+In the first model the start denotes nothing by kk:t30-hooks-strict (1).
+The result still contains z, so it carries this condition in every model.
+There is no rewrite axiom, so every initial state is final by kk:t06-final-configuration.
+The stated result therefore denotes exactly the finals.
+'''
+
+[[end]]
+finals = ['z{}()']

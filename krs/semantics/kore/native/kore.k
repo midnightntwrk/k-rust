@@ -26446,7 +26446,13 @@ module KORE-NATIVE
   rule [t843-root-nearest-even]: nearBy(false, _, _, evHookNear(V)) => V
   rule [t843-unnamed-or-none-rest]: nearBy(true, F:KoreSymbolId, argVals(Vs:KorePatterns), evHookNear(_)) => residual(F, Vs, resUnknown)
   rule nearBy(_, _, _, E) => E [owise]
-  rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
+  rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
+    => holdColl(collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps), Th, F, .KoreSorts, Ps)
+  // K228. Keep the whole application at this valuation if a projection would lose an
+  // argument's definedness. At a parametric hook the instance includes its sort arguments.
+  syntax EvRes ::= holdColl(EvRes, Map, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(holdColl)]
+  rule holdColl(evCollHeld, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns) => vals(ListItem(`kore'App`(F, Ss, substAll(Th, Ps))))
+  rule holdColl(E, _, _, _, _) => E [owise]
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => choiceAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires choiceOp(H)   // section 12b
@@ -27635,7 +27641,9 @@ module KORE-NATIVE
   rule heldDvBy(noWhy, _) => .List
   rule heldDvBy(why(_), D:KorePattern) => ListItem(D)
   rule heldDvBy(_, _) => .List [owise]   // Why is noWhy or why(_)
-  rule lookupDec(Sg, Fa, R:KoreSort, D, A) => keptIn(Sg, decResids(cxAtOf(Fa), Sg, D) argResids(cxAtOf(Fa), Sg, A), lookupBy(Fa, R, D, A))
+  rule lookupDec(Sg, Fa, R:KoreSort, decItems(Es), argVals(Vs:KorePatterns))
+    => collChecked(Fa, Sg, Es patList(Vs), itemResids(cxAtOf(Fa), Sg, Es) keptResidsAll(cxAtOf(Fa), Sg, Vs), lookupBy(Fa, R, decItems(Es), argVals(Vs)))
+  rule lookupDec(Sg, Fa, R:KoreSort, D, A) => keptIn(Sg, decResids(cxAtOf(Fa), Sg, D) argResids(cxAtOf(Fa), Sg, A), lookupBy(Fa, R, D, A)) [owise]
 
   // M[K] (kk:t37-map-lookup-missing): the value of the pair whose key is one key with K; none where
   // every key is apart from K; an undecided pair's answer otherwise. R is the lookup's result sort.
@@ -27758,10 +27766,20 @@ module KORE-NATIVE
   rule listBy(_, _, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule listBy(_, _, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns))
-    => collRestBy(keptIn(Sg, itemResids(cxAt(Cx), Sg, Es) keptResidsAll(cxAt(Cx), Sg, Vs),
-                         unwrHeld(worse(itemsWhy(cxFa(Cx), Sg [ pBlocks <- true ], Es), stepValuesInAll(cxFa(Cx), Sg [ pBlocks <- true ], Vs)),
-                                  listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))), Cx, Sg, Stk, Th, F, L, Vs)
+    => collChecked(cxFa(Cx), Sg, Es listDropArgs(H, Vs), itemResids(cxAt(Cx), Sg, Es) listArgResids(H, cxAt(Cx), Sg, Vs),
+                   collRestBy(listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs), Cx, Sg, Stk, Th, F, L, Vs))
   rule listBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
+  // updateAll writes every source item once. The source list wrapper itself need not
+  // occur in the result. Only the destination can lose items, and the index is literal.
+  syntax List ::= listDropArgs(String, KorePatterns) [function, total, symbol(listDropArgs)]
+  rule listDropArgs("LIST.updateAll", _) => .List
+  rule listDropArgs(_, Vs:KorePatterns) => patList(Vs) [owise]
+  // As at makeBy, a fill count of zero drops the entire value argument. Its
+  // literal facts belong to the copy and drop tests. Only marked residuals
+  // need a separate condition there. A written fill has literal indices.
+  syntax List ::= listArgResids(String, Map, Map, KorePatterns) [function, total, symbol(listArgResids)]
+  rule listArgResids("LIST.fill", _, Sg, Vs:KorePatterns) => unknownResidsAll(Sg, Vs)
+  rule listArgResids(_, At, Sg, Vs:KorePatterns) => keptResidsAll(At, Sg, Vs) [owise]
   // K224C (DEEPREVIEW V-K224B, K224B-F): the base of the unwritable claim at a collection writer
   // (LIST.range and the list hooks listVal answers, LIST.push, the total MAP and SET queries). An
   // unwritable end claims that the writer's application is, in every model, one element of its sort
@@ -27773,24 +27791,40 @@ module KORE-NATIVE
   // collection of a query) finds no missing fact. Where it finds one (an item k(D) at a held \dv D,
   // kk:t405-hook-attribute (11): r(range(el(k(D)), 1, 0)) is empty where D is), the unwritable end is
   // the missing fact's answer (whyAnswer), which claims nothing, as makeFacts answers at LIST.make. A
-  // marked residual is keptIn's (pBlocks read as applied-blocks, so the walk passes it), and a value
-  // of any other form passes unchanged: a written value holds its items or is read by its readers
-  // (K228's lane: a reader of the items that drops one, size or in, is not guarded here).
-  syntax Why ::= itemsWhy(Facts, Map, List) [function, total, symbol(itemsWhy)]
-               | dsWhy(Facts, Map, DecsV)   [function, total, symbol(dsWhy)]
-  syntax EvRes ::= unwrHeld(Why, EvRes)     [function, total, symbol(unwrHeld)]
-  rule itemsWhy(_, _, .List) => noWhy
-  rule itemsWhy(Fa, Sg, ListItem(P:KorePattern) L) => worse(stepValuesIn(Fa, Sg, P), itemsWhy(Fa, Sg, L))
-  rule itemsWhy(Fa, Sg, ListItem(pr(K:KorePattern, V:KorePattern)) L) => worse(worse(stepValuesIn(Fa, Sg, K), stepValuesIn(Fa, Sg, V)), itemsWhy(Fa, Sg, L))
-  rule itemsWhy(Fa, Sg, ListItem(M:List) L) => worse(itemsWhy(Fa, Sg, M), itemsWhy(Fa, Sg, L))
-  rule itemsWhy(_, _, ListItem(_) _) => why(unsupported(ticketUnbuilt())) [owise]   // an item of no form above: not shown one element, so refused (none reaches it)
-  rule dsWhy(Fa, Sg, dsItems(Ls)) => itemsWhy(Fa, Sg, Ls)
-  rule dsWhy(_, _, _) => noWhy [owise]
+  // marked residual is keptIn's (pBlocks read as applied-blocks, so the walk passes it).
+  //
+  // COLLWRITE5 (K228, R7B-02). A written result needs the same existence premise for
+  // each item it drops. An occurrence in the result carries that item's emptiness by
+  // strictness (heldIn). Otherwise an empty item makes the application empty even if
+  // the writer returns a nonempty pattern, e.g. get([z,k],1), or fill(L,0,0,z).
+  // In that case hold the application. No result (vals(.List)) needs no premise.
+  // First let keptIn condition the result on any dropped residuals or literals.
+  // heldIn reads those conditions too (dropMark). A condition on an argument
+  // of a partial application need not establish the application itself.
+  syntax EvRes ::= collChecked(Facts, Map, List, List, EvRes) [function, total, symbol(collChecked)]
+                 | writtenHeld(Facts, Map, List, EvRes) [function, total, symbol(writtenHeld)]
+                 | unwrHeld(Why, EvRes) [function, total, symbol(unwrHeld)]
+  syntax Why ::= itemsWhy(Facts, Map, List, EvRes) [function, total, symbol(itemsWhy)]
+               | dropWhy(Why, KorePattern, EvRes) [function, total, symbol(dropWhy)]
+  rule collChecked(Fa, Sg, Es, Ds, evStop(unwritable(S, A)))
+    => keptIn(Sg, Ds, unwrHeld(itemsWhy(Fa, Sg [ pBlocks <- true ], Es, evStop(unwritable(S, A))), evStop(unwritable(S, A))))
+  rule collChecked(Fa, Sg, Es, Ds, E) => writtenHeld(Fa, Sg, Es, keptIn(Sg, Ds, E)) [owise]
+  rule writtenHeld(Fa, Sg, Es, vals(ListItem(T:KorePattern))) => evCollHeld
+    requires itemsWhy(Fa, Sg [ pBlocks <- true ], Es, vals(ListItem(T))) =/=K noWhy
+  rule writtenHeld(_, _, _, E) => E [owise]
+  rule itemsWhy(_, _, .List, _) => noWhy
+  rule itemsWhy(Fa, Sg, ListItem(P:KorePattern) L, E) => worse(dropWhy(stepValuesIn(Fa, Sg, P), P, E), itemsWhy(Fa, Sg, L, E))
+  rule itemsWhy(Fa, Sg, ListItem(pr(K:KorePattern, V:KorePattern)) L, E) => itemsWhy(Fa, Sg, ListItem(K) ListItem(V) L, E)
+  rule itemsWhy(Fa, Sg, ListItem(M:List) L, E) => itemsWhy(Fa, Sg, M L, E)
+  rule itemsWhy(_, _, ListItem(_) _, _) => why(unsupported(ticketUnbuilt())) [owise]
+  rule dropWhy(noWhy, _, _) => noWhy
+  rule [collwrite5-dropped-item]: dropWhy(why(A), P:KorePattern, E) => #if dropsArg(P, E) #then why(A) #else noWhy #fi
   rule [k224c-unwritable-items-hold]: unwrHeld(W, evStop(unwritable(_, _))) => evStop(whyAnswer(W)) requires W =/=K noWhy
   rule unwrHeld(_, R) => R [owise]
   // A collection hook's application kept as a pattern (lane COLLRESID), the C1 hooks' counterpart of
   // hookRestBy's evHookRest and evHookHeld at H1's (section 9). Two markers, which a point rule of
-  // the hooks below may answer and which never leave listBy and makeBy:
+  // the hooks below may answer. collRestBy and collRestOf read these at listBy
+  // and makeBy. A missing fact at writtenHeld reaches holdColl at the hook call.
   //   - evCollRest: a point whose reading is rest (kk:t13-fn-no-equation's rest at a hook: the text
   //     fixes no value and no absence there, so F(Vs) is none or one element, as each interpretation
   //     gives). The run carries the application itself, a residual of unknown definedness, through
@@ -28125,11 +28159,10 @@ module KORE-NATIVE
   rule pushBy(_, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule pushBy(_, _, _, _, _, _, decItems(_), argStop(E)) => E
   rule pushBy(Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(`kore'Patterns`(V:KorePattern, .KorePatterns)))
-    => keptIn(Sg, itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, V),   // K224C: listBy's comment (V-K224C, K224C-B: the marked residuals read as at listBy)
-       unwrHeld(worse(itemsWhy(cxFa(Cx), Sg [ pBlocks <- true ], Es), stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V)),
+    => collChecked(cxFa(Cx), Sg, Es ListItem(V), itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, V),
        unwrAt("kk:t564-list-push", resultAt(cxSy(Cx), F),
          pushOutAt(Es, listSym(Cx, resultAt(cxSy(Cx), F), roleConcat), listSym(Cx, resultAt(cxSy(Cx), F), roleElem),
-                 V, standTerm(collList, Cx, Sg, Stk, Th, L)))))
+                 V, standTerm(collList, Cx, Sg, Stk, Th, L))))
   rule pushBy(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   // KEEPS2 (ASTRAVERIFY3 REV2-04's sibling REV2-05, and REV5-05): the result's shape is decided on the
   // decoded items, not on the written tail. push(V, L) is V followed by L's items (kk:t564-list-push
@@ -28234,7 +28267,7 @@ module KORE-NATIVE
   // missing fact), which answers that fact's ticket where the value drops it.
   syntax EvRes ::= makeFacts(Why, KorePattern, EvRes) [function, total, symbol(makeFacts)]
   syntax Bool  ::= dropsArg(KorePattern, EvRes)       [function, total, symbol(dropsArg)]
-  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires W =/=K noWhy andBool dropsArg(V, E)
+  rule [k224b-make-value-facts]: makeFacts(W, V:KorePattern, E) => evStop(whyAnswer(W)) requires dropWhy(W, V, E) =/=K noWhy
   rule makeFacts(_, _, E) => E [owise]
   // COLLWRITE (REV5-08; the copies): makeList(n, v) and fillList(l, i, n, v) are the hook's
   // operation applied to one element v of V's set, and a symbol's interpretation is extended to sets
@@ -28296,24 +28329,9 @@ module KORE-NATIVE
     => updAllAt(idxOf(cxAt(Cx), "LIST.updateAll", I), Es, dec(collList, Cx, Sg, Stk, Th, S), cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L))
     requires sameFirstAt(cxSy(Cx), F)
   rule listVal("LIST.fill", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(I:KorePattern, `kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
-    => fillDrop(stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V), V,   // V dropped at no copy (fillDrop, below; COLLWRITE4)
-         copyHeld(copyValuesIn(cxFa(Cx), Sg, V), idxOf(cxAt(Cx), "LIST.fill", N),   // V's copies (copyHeld, above; COLLWRITE)
-                fillAt(idxOf(cxAt(Cx), "LIST.fill", I), idxOf(cxAt(Cx), "LIST.fill", N), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V)))
+    => copyHeld(copyValuesIn(cxFa(Cx), Sg, V), idxOf(cxAt(Cx), "LIST.fill", N),   // zero copies and overwritten items are checked by listBy
+                fillAt(idxOf(cxAt(Cx), "LIST.fill", I), idxOf(cxAt(Cx), "LIST.fill", N), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V))
     requires sameFirstAt(cxSy(Cx), F)
-  // COLLWRITE4 (R7B-02): fillList(l, i, n, v) is the hook's operation at one element v of V's set, and
-  // an application to the empty set is empty (kk:t30-hooks-strict). At n = 0 within the list the
-  // written value is l's term alone: it holds no copy of V, so where V may denote nothing (an anywhere
-  // symbol's application, kk:t490, or any argument whose definedness the step does not show,
-  // stepValuesIn) the written list denotes one element where the application denotes none, and is no
-  // writing of the value. copyHeld guards two copies or more (one value of V); this guards none (a
-  // value of V at all). Where the written value does not hold V (dropsArg, as makeFacts reads it at
-  // LIST.make) and V's fact is missing, the run holds the application itself (evCollHeld,
-  // collRestOf), which denotes the value in every model. A value that holds V, or no value
-  // (vals(.List), off range or a negative count, empty in every model), passes unchanged; a marked
-  // residual passes the walk (pBlocks) and is keptIn's, as at listBy.
-  syntax EvRes ::= fillDrop(Why, KorePattern, EvRes) [function, total, symbol(fillDrop)]
-  rule [collwrite4-fill-drop-held]: fillDrop(W, V:KorePattern, E) => evCollHeld requires W =/=K noWhy andBool dropsArg(V, E)
-  rule fillDrop(_, _, E) => E [owise]
   // A result sort other than the list's, as at LIST.update: the gate's ticket.
   rule listVal("LIST.updateAll", Cx, _, _, _, F:KoreSymbolId, _, _, _) => evStop(unsupported(ticketHook())) requires notBool sameFirstAt(cxSy(Cx), F)
   rule listVal("LIST.fill", Cx, _, _, _, F:KoreSymbolId, _, _, _) => evStop(unsupported(ticketHook())) requires notBool sameFirstAt(cxSy(Cx), F)
@@ -28389,14 +28407,14 @@ module KORE-NATIVE
   // lengthMInt. The list is read by dec, as LIST.size's; a sentence that applies the symbol is
   // KK-WAVE0-S2-HOOK-EQ's.
   syntax EvRes ::= sizeMIntAt(Bool, Ctx, Map, List, Map, KoreSort, KorePatterns) [function, total, symbol(sizeMIntAt)]
-                 | sizeMIntBy(Map, Map, KoreSort, WidthRd, Dec)                [function, total, symbol(sizeMIntBy)]   // the attributes, .., the width R writes (sortWidth, MINTCENSUS), ..
+                 | sizeMIntBy(Facts, Map, KoreSort, WidthRd, Dec)              [function, total, symbol(sizeMIntBy)]
                  | sizeMIntOut(KoreSort, WidthRd, Int)                         [function, total, symbol(sizeMIntOut)]
   rule sizeMIntAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("LIST.sizeMInt")))
-  rule sizeMIntAt(true, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(L:KorePattern, .KorePatterns)) => sizeMIntBy(cxAt(Cx), Sg, R, sortWidth(cxAt(Cx), R), itemDec(true, Cx, Sg, Stk, Th, L))
+  rule sizeMIntAt(true, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(L:KorePattern, .KorePatterns)) => sizeMIntBy(cxFa(Cx), Sg, R, sortWidth(cxAt(Cx), R), itemDec(true, Cx, Sg, Stk, Th, L))
   rule sizeMIntAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list argument, by the signature: none reaches it
   rule sizeMIntBy(_, _, _, _, decNone) => vals(.List)
   rule sizeMIntBy(_, _, _, _, decStop(E)) => E
-  rule sizeMIntBy(At, Sg, R:KoreSort, W:WidthRd, decItems(Es:List)) => keptIn(Sg, itemResids(At, Sg, Es), sizeMIntOut(R, W, size(Es:List)::Int))
+  rule sizeMIntBy(Fa, Sg, R:KoreSort, W:WidthRd, decItems(Es:List)) => collChecked(Fa, Sg, Es, itemResids(cxAtOf(Fa), Sg, Es), sizeMIntOut(R, W, size(Es:List)::Int))
   // The count is nonnegative. Compare its bit length to W without building
   // the modulus, and write a literal only at a width mintIn can read (c7785).
   rule sizeMIntOut(_, rwN(W), _) => evStop(unsupported(ticketHostSize())) requires notBool hostMIntWidth(W)
@@ -28417,7 +28435,7 @@ module KORE-NATIVE
   rule inBy(_, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule inBy(_, _, _, decItems(_), argStop(E)) => E
   rule [t504-list-in]: inBy(Cx, Sg, F:KoreSymbolId, decItems(Es), argVals(`kore'Patterns`(E:KorePattern, .KorePatterns)))
-    => keptIn(Sg, itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))
+    => collChecked(cxFa(Cx), Sg, Es ListItem(E), itemResids(cxAt(Cx), Sg, Es) keptResids(cxAt(Cx), Sg, E), inclOut(resultAt(cxSy(Cx), F), crossOne(cxFa(Cx), E, Es)))
   rule inBy(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
 
   // ---------------------------------------------------------------- 12 (c). the total MAP and SET operations (lane KKCOLLQ)
@@ -28511,7 +28529,10 @@ module KORE-NATIVE
   rule queryAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule queryAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryDecs(H, Cx, Sg, F, decsOf(csigArgs(cSigOf(H)), Cx, Sg, Stk, Th, Ps))
   rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds)
-    => keptIn(Sg, decsResids(cxAt(Cx), Sg, Ds), unwrHeld(dsWhy(cxFa(Cx), Sg [ pBlocks <- true ], decsJoin(Ds)), queryBy(H, Cx, F, decsJoin(Ds))))   // K224C: listBy's comment
+    => collChecked(cxFa(Cx), Sg, queryItems(decsJoin(Ds)), decsResids(cxAt(Cx), Sg, Ds), queryBy(H, Cx, F, decsJoin(Ds)))
+  syntax List ::= queryItems(DecsV) [function, total, symbol(queryItems)]
+  rule queryItems(dsItems(Ls)) => Ls
+  rule queryItems(_) => .List [owise]
   rule queryBy(_, _, _, dsNone) => vals(.List)
   rule queryBy(_, _, _, dsStop(E)) => E
   rule queryBy(H, Cx, F:KoreSymbolId, dsItems(Ls)) => unwrAt(queryEntry(H), resultAt(cxSy(Cx), F), queryVal(H, Cx, cxFa(Cx), resultAt(cxSy(Cx), F), Ls))
@@ -29855,7 +29876,10 @@ module KORE-NATIVE
   // The chosen member, where it holds each residual of unknown definedness the collection holds
   // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
   syntax EvRes ::= choiceDec(Map, Ctx, KorePattern, CollSort, Dec) [function, total, symbol(choiceDec)]
-  rule choiceDec(Sg, Cx, A, K, D) => keptIn(Sg, decResids(cxAt(Cx), Sg, D), choiceBy(Cx, A, K, D))
+  syntax List ::= decodedItems(Dec) [function, total, symbol(decodedItems)]
+  rule decodedItems(decItems(Es)) => Es
+  rule decodedItems(_) => .List [owise]
+  rule choiceDec(Sg, Cx, A, K, D) => collChecked(cxFa(Cx), Sg, decodedItems(D), decResids(cxAt(Cx), Sg, D), choiceBy(Cx, A, K, D))
   rule choiceBy(_, _, _, decNone) => vals(.List)
   rule choiceBy(_, _, _, decStop(E)) => E
   rule choiceBy(Cx, A, K, decItems(L)) => choiceIn(Cx, A, keysOf(K, L))
@@ -29917,7 +29941,7 @@ module KORE-NATIVE
     => listingDec(Sg, H, Cx, resultAt(cxSy(Cx), F), `kore'App`(F, .KoreSorts, `kore'Patterns`(standTerm(listingKind(H), Cx, Sg, Stk, Th, C), .KorePatterns)),
                   dec(listingKind(H), Cx, Sg, Stk, Th, C))
   rule listingAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
-  rule listingDec(Sg, H, Cx, R:KoreSort, A:KorePattern, D) => keptIn(Sg, decResids(cxAt(Cx), Sg, D), listingBy(H, Cx, R, A, D))
+  rule listingDec(Sg, H, Cx, R:KoreSort, A:KorePattern, D) => collChecked(cxFa(Cx), Sg, decodedItems(D), decResids(cxAt(Cx), Sg, D), listingBy(H, Cx, R, A, D))
   rule listingBy(_, _, _, _, decNone) => vals(.List)
   rule listingBy(_, _, _, _, decStop(E)) => E
   rule [t451-set2list]: listingBy("SET.set2list", Cx, R:KoreSort, A:KorePattern, decItems(S)) => listOut("SET.set2list", Cx, R, A, S)
@@ -34539,11 +34563,11 @@ module KORE-NATIVE
   // sort parameters (collAt).
   syntax EvRes ::= listMIntParamAt(String, Ctx, Map, List, Map, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(listMIntParamAt)]
   rule listMIntParamAt("LIST.sizeMInt", Cx, Sg, Stk, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)
-    => declEv(cxSy(Cx)::Map [ F ] orDefault F, sizeMIntAt(plainHook(Cx, F), Cx, Sg, Stk, Th, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), Ps))
+    => declEv(cxSy(Cx)::Map [ F ] orDefault F, holdColl(sizeMIntAt(plainHook(Cx, F), Cx, Sg, Stk, Th, instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss), Ps), Th, F, Ss, Ps))
     requires F in_keys(cxSy(Cx))
   rule listMIntParamAt(H, Cx, _, _, _, F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) => evStop(unsupported(ticketMIntWidth()))
     requires (H ==String "LIST.getMInt" orBool H ==String "LIST.updateMInt") andBool declUnruled(cxAt(Cx), cxSy(Cx)::Map [ F ] orDefault F, Ss) [priority(45)]   // Q35 (c), at mintParamAt's rule t454-instance-width-unruled
-  rule listMIntParamAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) => collAt(H, Cx, Sg, Stk, Th, F, Ps) [owise]
+  rule listMIntParamAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns) => holdColl(collAt(H, Cx, Sg, Stk, Th, F, Ps), Th, F, Ss, Ps) [owise]
 
   // ---------------------------------------------------------------- PARAM5, PARAM6: a MINT hook at an instance of no width
   //

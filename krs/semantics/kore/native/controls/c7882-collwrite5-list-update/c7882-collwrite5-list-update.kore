@@ -1,0 +1,10 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-sort L{} [hook{}("LIST.List"), element{}(el{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  symbol k{}() : SortKItem{} [functional{}(), constructor{}()]
+  hooked-symbol el{}(SortKItem{}) : L{} [function{}(), hook{}("LIST.element")]
+  hooked-symbol upd{}(L{}, I{}, SortKItem{}) : L{} [function{}(), hook{}("LIST.update")]
+endmodule []

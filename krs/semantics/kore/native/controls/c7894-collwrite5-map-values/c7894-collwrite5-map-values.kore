@@ -1,0 +1,11 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort L{} [hook{}("LIST.List"), element{}(el{}())]
+  hooked-sort A{} [hook{}("MAP.Map"), element{}(me{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  symbol k{}() : SortKItem{} [functional{}(), constructor{}()]
+  hooked-symbol el{}(SortKItem{}) : L{} [function{}(), hook{}("LIST.element")]
+  hooked-symbol me{}(SortKItem{}, SortKItem{}) : A{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol vs{}(A{}) : L{} [function{}(), hook{}("MAP.values")]
+endmodule []

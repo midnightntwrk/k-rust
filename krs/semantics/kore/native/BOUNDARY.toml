@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1945; inside 1118, outside 496, unjudged 331.
+# Programs: 1975; inside 1118, outside 526, unjudged 331.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -10263,6 +10263,166 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c7880-collwrite5-list-get"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7881-collwrite5-list-range"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7882-collwrite5-list-update"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7883-collwrite5-list-update-all"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7884-collwrite5-list-fill"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7885-collwrite5-list-size"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7886-collwrite5-list-in"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7887-collwrite5-list-get-mint"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#4: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#4: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7888-collwrite5-list-update-mint"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#4: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#4: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7889-collwrite5-list-size-mint"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#4: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#4: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7890-collwrite5-map-lookup"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7891-collwrite5-map-default"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7892-collwrite5-map-choice"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7893-collwrite5-map-keys-list"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7894-collwrite5-map-values"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7895-collwrite5-map-keys"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7896-collwrite5-map-remove"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7897-collwrite5-map-update"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7898-collwrite5-map-size"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7899-collwrite5-set-size"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
 id = "native/controls/c79-dd-t03-inadmissible"
 verdict = "unjudged"
 reasons = [
@@ -10272,6 +10432,86 @@ reasons = [
 [[program]]
 id = "native/controls/c790-resid-dropped-by-list-size"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c7900-collwrite5-set-in"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7901-collwrite5-set-difference"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7902-collwrite5-set-intersection"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7903-collwrite5-set-inclusion"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7904-collwrite5-list-get-kept"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7905-collwrite5-map-in-keys"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7906-collwrite5-map-difference"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7907-collwrite5-map-remove-all"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7908-collwrite5-map-update-all"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#2: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: SortKItem{}, z" },
+]
+
+[[program]]
+id = "native/controls/c7909-collwrite5-map-inclusion"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-value) at M#3: z" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, z" },
+]
 
 [[program]]
 id = "native/controls/c791-resid-kept-by-list-get"

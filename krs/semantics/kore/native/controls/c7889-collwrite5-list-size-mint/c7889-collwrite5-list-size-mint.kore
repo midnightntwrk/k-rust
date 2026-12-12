@@ -1,0 +1,10 @@
+[]
+module M
+  sort SortKItem{} []
+  sort Sort8{} [nat{}("8")]
+  hooked-sort Word{W} [hook{}("MINT.MInt")]
+  hooked-sort L{} [hook{}("LIST.List"), element{}(el{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  hooked-symbol el{}(SortKItem{}) : L{} [function{}(), hook{}("LIST.element")]
+  hooked-symbol sm{W}(L{}) : Word{W} [function{}(), hook{}("LIST.sizeMInt")]
+endmodule []

@@ -1,0 +1,10 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort B{} [hook{}("BOOL.Bool")]
+  hooked-sort L{} [hook{}("LIST.List"), element{}(el{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  hooked-symbol el{}(SortKItem{}) : L{} [function{}(), hook{}("LIST.element")]
+  hooked-symbol nil{}() : L{} [function{}(), hook{}("LIST.unit")]
+  hooked-symbol li{}(SortKItem{}, L{}) : B{} [function{}(), hook{}("LIST.in")]
+endmodule []

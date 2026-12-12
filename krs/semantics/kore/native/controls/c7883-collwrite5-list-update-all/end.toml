@@ -1,0 +1,13 @@
+module = "M"
+argument = '''
+COLLWRITE5, K228. By kk:t490-anywhere-symbol-attribute and kk:t400-ctor-functional (3), anywhere alone imposes no existence or uniqueness sentence on z.
+Take a model where z denotes nothing and another where it denotes a singleton, interpreting the collection symbols by kk:t34-collection-values.
+At zero the source fits exactly, so LIST.updateAll replaces the only destination item by k for each element of z (kk:t356-list-off-range (1)).
+In the first model the start denotes nothing by kk:t30-hooks-strict (1).
+Dropping z would give a nonempty result even in that model.
+There is no rewrite axiom, so every initial state is final by kk:t06-final-configuration.
+The start itself denotes exactly the finals in every model, including when z has several elements (kk:t423-unstated-fact-conditional-end (5)).
+'''
+
+[[end]]
+finals = ['ua{}(el{}(z{}()), \dv{I{}}("0"), el{}(k{}()))']

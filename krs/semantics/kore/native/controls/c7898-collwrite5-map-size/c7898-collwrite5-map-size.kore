@@ -1,0 +1,10 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-sort A{} [hook{}("MAP.Map"), element{}(me{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  symbol k{}() : SortKItem{} [functional{}(), constructor{}()]
+  hooked-symbol me{}(SortKItem{}, SortKItem{}) : A{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol ms{}(A{}) : I{} [function{}(), hook{}("MAP.size")]
+endmodule []

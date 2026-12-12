@@ -15,9 +15,10 @@
 #   kk:t356-list-off-range (1)); in a model where z() denotes nothing, the application denotes nothing. So nil() is no
 #   writing of the value: it denotes one element where the start denotes none.
 #   The end. No rewrite axiom is written, so the finals are what the start denotes in every model
-#   (kk:t06-final-configuration), the start as written (kk:t423-unstated-fact-conditional-end (5)). kore.k answered
-#   [nil()] before COLLWRITE4; it now holds the application where the written value drops the fourth argument and that
-#   argument's value is not shown (fillDrop).
+#   (kk:t06-final-configuration), the start as written (kk:t423-unstated-fact-conditional-end (5)).
+#   Before COLLWRITE4 kore.k answered [nil()].
+#   The zero count drops the fourth argument without a fact that it denotes an element.
+#   COLLWRITE4 held this application at fillDrop. COLLWRITE5 checks the same premise at collChecked for every list writer.
 
 [inputs]
 DEF = { "$file" = "c7871-collwrite4-fill-zero-count-arg-maybe-empty.kore" }

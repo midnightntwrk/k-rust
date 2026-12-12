@@ -1,0 +1,10 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort A{} [hook{}("MAP.Map"), element{}(me{}())]
+  symbol z{}() : SortKItem{} [anywhere{}()]
+  symbol k{}() : SortKItem{} [functional{}(), constructor{}()]
+  hooked-symbol me{}(SortKItem{}, SortKItem{}) : A{} [function{}(), hook{}("MAP.element")]
+  hooked-symbol mu{}() : A{} [function{}(), hook{}("MAP.unit")]
+  hooked-symbol dif{}(A{}, A{}) : A{} [function{}(), hook{}("MAP.difference")]
+endmodule []

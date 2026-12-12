@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 712 (p3 345, ticket-value 367).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 742 (p3 345, ticket-value 397).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -685,6 +685,36 @@ programs = [
   { program = "native/controls/c7742-naming-r4name03-premise-binder-y/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7743-naming-r4name03-premise-binder-shadows/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7871-collwrite4-fill-zero-count-arg-maybe-empty/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7880-collwrite5-list-get/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7881-collwrite5-list-range/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7882-collwrite5-list-update/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7883-collwrite5-list-update-all/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7884-collwrite5-list-fill/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7885-collwrite5-list-size/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7886-collwrite5-list-in/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7887-collwrite5-list-get-mint/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7888-collwrite5-list-update-mint/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7889-collwrite5-list-size-mint/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7890-collwrite5-map-lookup/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7891-collwrite5-map-default/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7892-collwrite5-map-choice/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7893-collwrite5-map-keys-list/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7894-collwrite5-map-values/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7895-collwrite5-map-keys/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7896-collwrite5-map-remove/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7897-collwrite5-map-update/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7898-collwrite5-map-size/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7899-collwrite5-set-size/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7900-collwrite5-set-in/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7901-collwrite5-set-difference/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7902-collwrite5-set-intersection/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7903-collwrite5-set-inclusion/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7904-collwrite5-list-get-kept/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7905-collwrite5-map-in-keys/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7906-collwrite5-map-difference/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7907-collwrite5-map-remove-all/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7908-collwrite5-map-update-all/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7909-collwrite5-map-inclusion/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c796-kd790-t790-endian-swapped/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c797-kd790-t790-sign-swapped/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c798-kd790-t790-id-renamed/kore-k.toml", why = "ticket-value" },
