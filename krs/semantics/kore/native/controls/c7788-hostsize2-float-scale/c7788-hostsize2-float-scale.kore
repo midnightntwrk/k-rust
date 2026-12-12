@@ -1,0 +1,7 @@
+[]
+module HOSTSIZE2
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-symbol s2f{}(SortT{}) : SortF{} [function{}(), hook{}("STRING.string2float")]
+  hooked-symbol add{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.add")]
+endmodule []

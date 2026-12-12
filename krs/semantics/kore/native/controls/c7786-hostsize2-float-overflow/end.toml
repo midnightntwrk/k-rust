@@ -1,0 +1,9 @@
+module = "HOSTSIZE2"
+argument = '''
+T2HALT-01. The decimal belongs to both syntaxes of kk:t90-float-literal-forms (1)-(2) and its suffix gives binary64.
+The rational 10^1000000001 exceeds 2^1024 and hence the overflow threshold (2 - 2^-53) times 2^1023.
+By t90 (3) under overflow-to-infinity this names positive infinity.
+The start still denotes its own value under every reading, and no rule applies, so it is the only final by kk:t06-final-configuration (1).
+'''
+[[end]]
+finals = ['\dv{SortF{}}("1.0e1000000001p53x11")']

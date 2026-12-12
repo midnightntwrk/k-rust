@@ -20848,6 +20848,20 @@ module KORE-NATIVE
   rule argsOf(_, _, .KorePatterns) => hargs(.List)
   rule argsOf(At, Sy, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => argIn(At, Sy, V, argsOf(At, Sy, Vs))
   rule argIn(At, _, V:KorePattern, A) => argOf(At, V, A) [owise]
+  // Re-reading a computed Int for rat2float (c7787) can exhaust the run in
+  // decodeLit before we can bound the pair. A decimal with an optional minus
+  // has no escapes. Count single digits, whose occurrences cannot overlap.
+  // Short tokens and all other spellings keep the usual literal reader.
+  syntax Bool ::= longDecimal(String) [function, total, symbol(longDecimal)]
+                | decimalChars(String) [function, total, symbol(decimalChars)]
+  rule longDecimal(S) => false requires lengthString(S) <=Int 1024
+  rule longDecimal(S) => decimalChars(#if fHead(S) ==String "-" #then fTail(S) #else S #fi)
+    requires lengthString(S) >Int 1024
+  rule decimalChars(S) => lengthString(S) ==Int
+    countAllOccurrences(S, "0") +Int countAllOccurrences(S, "1") +Int countAllOccurrences(S, "2") +Int countAllOccurrences(S, "3") +Int countAllOccurrences(S, "4")
+    +Int countAllOccurrences(S, "5") +Int countAllOccurrences(S, "6") +Int countAllOccurrences(S, "7") +Int countAllOccurrences(S, "8") +Int countAllOccurrences(S, "9")
+  rule argOf(At, \dv { S:KoreSort } ( L:KoreString ), A) => litArg(dvLitInt(String2Int(unquote(kstring(L)))), A)
+    requires domainSort(At, S, "INT.Int") andBool longDecimal(unquote(kstring(L))) [priority(40)]
   rule argOf(At, \dv { S:KoreSort } ( L:KoreString ), A) => litArg(litOf(At, S, L), A)
   rule argOf(_, _, _) => hargsNoDv [owise]
   rule litArg(_, hargsNoDv) => hargsNoDv
@@ -21197,6 +21211,10 @@ module KORE-NATIVE
   rule log2Dom(_) => h2In [owise]
   // t201: (I >>Int IDX) modInt (1 <<Int LEN) has none at IDX < 0 or LEN < 0.
   rule [t201-bitrange-negative-stated-no-value]: bitRangeDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2NoneStated requires IDX <Int 0 orBool LEN <Int 0
+  // Right shift preserves the sign. Only a negative source can grow to LEN bits
+  // by taking the unsigned residue (c7780). A nonnegative slice never grows.
+  rule bitRangeDom(ListItem(hInt(I)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2Open(ticketHostSize())
+    requires IDX >=Int 0 andBool LEN >=Int 0 andBool I <Int 0 andBool LEN >Int hostIntBits()
   rule bitRangeDom(_) => h2In [owise]
   // t201: the equation at 1440 applies 1 <<Int (LEN -Int 1) too, so none at LEN <= 0.
   rule [t201-sext-nonpositive-stated-no-value]: sextDom(ListItem(hInt(_)) ListItem(hInt(IDX)) ListItem(hInt(LEN))) => h2NoneStated requires IDX <Int 0 orBool LEN <=Int 0
@@ -21224,6 +21242,10 @@ module KORE-NATIVE
                | bitsUp(Int)   [function, total, symbol(bitsUp)]
   rule hostIntBits() => 16777216
   rule bitsUp(A) => log2Int(absInt(A) +Int 1) +Int 1
+  // Exact magnitude lengths for range comparisons and the spread of a ratio.
+  syntax Int ::= magBits(Int) [function, total, symbol(magBits)]
+  rule magBits(A) => 0 requires A ==Int 0
+  rule magBits(A) => log2Int(absInt(A)) +Int 1 requires A =/=Int 0
   syntax String ::= ticketHostSize() [function, total, symbol(ticketHostSize)]
   rule ticketHostSize() => "KK-WAVE0-S2-HOST-SIZE"
   // t203: at C = 0 no value, at every B (tested first); t208 at B < 0 and C not 0: the registry's
@@ -21409,6 +21431,7 @@ module KORE-NATIVE
   // The way back writes one spelling per value: "<U>p<N>", U's decimal numeral and a lowercase p
   // (mintDv); any spelling of the value is a literal of it.
   syntax DvLit ::= dvLitMInt(Int, Int)  [symbol(dvLitMInt)]    // the width N, the unsigned reading U
+                 | dvLitWide(Int)       [symbol(dvLitWide)]    // suffix for the census, no computed residue
                  | dvLitTicket(String)  [symbol(dvLitTicket)]  // a literal whose point answers a ticket
   syntax DvLit ::= mintDec(DecLit)                  [function, total, symbol(mintDec)]
                  | mintLit(String)                  [function, total, symbol(mintLit)]
@@ -21425,21 +21448,30 @@ module KORE-NATIVE
   rule mintLitAt(K, T) => mintLitOf(intLit(substrString(T, 0, K)), substrString(T, K +Int 1, lengthString(T))) requires K >=Int 0
   rule mintLitOf(intVal(V), D) => mintIn(String2Int(D), V) requires D =/=String "" andBool digitsOnly(D)
   rule mintLitOf(_, _) => dvLitNone [owise]
-  // In range under both readings of "value" (t427 (2)): the machine integer whose unsigned reading is V.
-  rule mintIn(N, V) => dvLitMInt(N, V) requires N >=Int 0 andBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
+  // The modulus 2^N itself needs N+1 bits. Keep a larger suffix for mintLitWidth
+  // even when no residue can be requested (c7783). No signed or unsigned
+  // consumer then receives an hMInt at that width.
+  syntax Bool ::= hostMIntWidth(Int) [function, total, symbol(hostMIntWidth)]
+                | mintCommon(Int, Int) [function, total, symbol(mintCommon)]
+  rule hostMIntWidth(N) => 0 <=Int N andBool N <Int hostIntBits()
+  rule mintIn(N, _) => dvLitWide(N) requires N >=Int 0 andBool notBool hostMIntWidth(N)
+  rule mintMarked(_, _, dvLitWide(_)) => dvLitTicket(ticketHostSize())
+  // In range under both readings (t427 (2)): 0 <= 2V < 2^N, including V = 0 at N = 0.
+  rule mintCommon(N, V) => V >=Int 0 andBool magBits(2 *Int V) <=Int N
+  rule mintIn(N, V) => dvLitMInt(N, V) requires hostMIntWidth(N) andBool mintCommon(N, V)
   // mint-literal-out-of-range's pick at t427's point, a literal out of range under both readings:
   // kk:t427-mint-literal-width#residue. The same rule gives a half-range literal (-1p8, 255p8) its
   // residue, which kk:t810-mint-carrier (settled) names, no longer t427's point (DEEPREVIEW K105).
-  rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires N >=Int 0 andBool notBool (V >=Int 0 andBool 2 *Int V <Int 2 ^Int N)
+  rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N)) requires hostMIntWidth(N) andBool notBool mintCommon(N, V)
   // TOTALFIX7 (a8 2026-12-04, every total head defined wherever it can be called): a width below 0.
   // MInt{N}'s values are the machine integers of N bits (t427 (1)), and below 0 bits there are none:
   // no format, so no machine integer, no range and no residue modulo 2^N (2^N being no integer there).
-  // The two rules above read 2^N and stop at N >= 0 (a width of 0 keeps its value, 2^0 = 1); below
+  // A width of 0 keeps its value, 2^0 = 1. Below
   // it the answer is a named ticket, never a literal. DvLit carries one (dvLitTicket), and the one
   // that fits is KK-WAVE0-S2-UNBUILT (ticketUnbuilt): a case no rule builds, kept so the function is
   // total. No text reaches the rule, so no mutant: mintIn's one caller, mintLitOf, passes the width
   // String2Int(D) of digits alone (digitsOnly(D)), which is never below 0.
-  rule mintIn(N, _) => dvLitTicket(ticketUnbuilt()) requires N <Int 0
+  rule mintIn(N, _) => dvLitTicket(ticketUnbuilt()) requires N <Int 0 andBool notBool hostMIntWidth(N)
   syntax KorePattern ::= mintDv(KoreSort, Int, Int) [function, total, symbol(mintDv)]
   rule mintDv(R:KoreSort, N, U) => \dv { R } ( koreString("\"" +String Int2String(U) +String "p" +String Int2String(N) +String "\"") )
   syntax Bool ::= widthsPart(DvLit, DvLit) [function, total, symbol(widthsPart)]
@@ -21571,6 +21603,7 @@ module KORE-NATIVE
   rule widthValue(_, rwUnruled, _) => hTicket(ticketMIntWidth())
   rule litWhy(dvLitMInt(_, _)) => noWhy
   rule litWhy(dvLitTicket(T)) => why(unsupported(T))
+  rule dvValue(dvLitTicket(T), _, _) => evStop(unsupported(T)) requires T ==String ticketHostSize()
   rule dvValue(dvLitMInt(N, U), S:KoreSort, _) => vals(ListItem(mintDv(S, N, U)))
   rule litArg(dvLitMInt(N, U), hargs(L)) => hargs(ListItem(hMInt(N, U)) L)
   // A hook's argument whose literal answers a ticket (t800-mint-marks-part) stops the hook with it
@@ -21739,10 +21772,12 @@ module KORE-NATIVE
   // of no width PARAM5 reads it (t823). kk:t526-int-to-mint (settled, hook-value): Int2MInt(I) at
   // MInt{W} is the machine integer of W bits congruent to I modulo 2^W, the one whose unsigned value is
   // I's least non-negative residue (rule t526-int-to-mint-residue). It is integer arithmetic on I and
-  // W, no host MInt operation, so it is read at every width a sort writes.
+  // W. Bound the modulus even where no literal supplied the width (c7784).
   rule hookSig("MINT.integer") => msig(ListItem("INT.Int"), "MINT.MInt")
   rule hookValue("MINT.integer", L) => hAtWidth("MINT.integer", L)
   rule [t526-int-to-mint-residue]: widthValue("MINT.integer", rwN(W), ListItem(hInt(I))) => hMInt(W, I modInt (2 ^Int W))
+    requires hostMIntWidth(W)
+  rule widthValue("MINT.integer", rwN(W), ListItem(hInt(_))) => hTicket(ticketHostSize()) requires notBool hostMIntWidth(W)
   // roundMInt, {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) (domains.md:3059-3066): two
   // width parameters, so its argument and its result are each MInt at an instance of its own (t454,
   // per instance), one sort or two (hsig: each place by its sort hook). It is read at one held MInt.
@@ -25134,8 +25169,12 @@ module KORE-NATIVE
   // of the order's sort outside BYTES' constants, t495's foreign value) the value is t495's decided
   // described's, below (rule t495-int2bytes-described). At an order that names a constant of the other
   // sort (Signed or Unsigned at the order's place), the ticket.
+  // The result has exactly N bytes even at I = 0 (c7782). Both treatments
+  // of a foreign order below re-enter these rules and agree on the ticket.
   rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum(E))) => hBytes(Int2Bytes(N, I, endOf(E)))
-    requires N >=Int 0 andBool isEndian(E)
+    requires N >=Int 0 andBool isEndian(E) andBool N *Int 8 <=Int hostIntBits()
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketHostSize())
+    requires N >=Int 0 andBool isEndian(E) andBool N *Int 8 >Int hostIntBits()
   rule [t180-int2bytes-negative-silent]: hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(_)) ListItem(hEnum(E))) => hDeclSilent
     requires N <Int 0 andBool isEndian(E)
   rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())
@@ -25403,6 +25442,7 @@ module KORE-NATIVE
   // integer constants before the call, and past it answers the host-size ticket (an implementation
   // limit, never a value or an absence). The result is the input itself where it already has N bytes,
   // else N bytes, so N alone decides what the host must build. Control c7719.
+  // Both MInt pads reach this test through bIntDom before bMIntCall (c7781).
   rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketHostSize())
     requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255 andBool N *Int 8 >Int hostIntBits()
   // padDom, for padLeft and padRight alike (one signature): its two rules, at (hBytes, hInt, hInt),
@@ -27907,8 +27947,11 @@ module KORE-NATIVE
   rule sizeMIntBy(_, _, _, _, decNone) => vals(.List)
   rule sizeMIntBy(_, _, _, _, decStop(E)) => E
   rule sizeMIntBy(At, Sg, R:KoreSort, W:WidthRd, decItems(Es:List)) => keptIn(Sg, itemResids(At, Sg, Es), sizeMIntOut(R, W, size(Es:List)::Int))
-  rule sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N))) requires N <Int 2 ^Int W
-  rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires 2 ^Int W <=Int N
+  // The count is nonnegative. Compare its bit length to W without building
+  // the modulus, and write a literal only at a width mintIn can read (c7785).
+  rule sizeMIntOut(_, rwN(W), _) => evStop(unsupported(ticketHostSize())) requires notBool hostMIntWidth(W)
+  rule sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N))) requires hostMIntWidth(W) andBool magBits(N) <=Int W
+  rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires hostMIntWidth(W) andBool magBits(N) >Int W
   rule sizeMIntOut(_, _, _) => evStop(unsupported(ticketMIntWidth())) [owise]   // rwNone, rwUnruled (t800 (8))
 
   // in: E's value and L's items, as pushAt reads them.
@@ -30937,9 +30980,8 @@ module KORE-NATIVE
   // D * 10^X (D > 0) as its exact decimal: an integer as I.0 (fDecText at J = 0); else, the trailing
   // zeros of D cancelled against X first so that no spelling of one rational writes another string,
   // the integer part, a point and the -X fractional digits (fFrac), the last of them not 0.
-  // No exponent cap: K's text bounds no literal's exponent, so a huge one meets the run's resource
-  // bound, an honest stop. If that ever matters, the fix is a compact canonical form for every value
-  // (a normalised mantissa with an exponent), not a threshold.
+  // fClassL bounds the power even on its overflow shortcut (c7786).
+  // Cancelling zeros here only decreases the magnitude of a negative scale.
   syntax String ::= fOvfText(Int, Int) [function, total, symbol(fOvfText)]   // D, X
   rule fOvfText(D, X) => fDecText(D *Int (10 ^Int X), 0) requires X >=Int 0
   rule fOvfText(D, X) => fOvfText(D /Int 10, X +Int 1) requires X <Int 0 andBool D %Int 10 ==Int 0
@@ -31253,6 +31295,11 @@ module KORE-NATIVE
   rule fDecAt(T, Neg, D, X, N, M) => fNum(fClass(D, X, N, M), Neg, D, X, N, M) requires T ==String "" andBool D >Int 0
   rule fNum(fcExact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
   rule fNum(fcInexact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
+  // Unlike a format outside fHostBox, an unread scale can have the same
+  // format and value as a computed datum. Keep the ticket in litWhy too,
+  // so the generic literal match cannot conclude that the two are apart.
+  rule fNum(fcScaleLimit, _, _, _, _, _) => fMaybe(ticketFloatFormat())
+  rule dvValue(dvLitFloat(fMaybe(T)), _, _) => evStop(unsupported(T)) requires T ==String ticketFloatFormat()
   // The datum, built on the host from integers (kink admits no token-creating hook into a hooked
   // sort, so STRING.string2token at Float is not called): q * 2^-U rounded to the nearest integer S
   // (q is no tie here, so the nearest is one integer: floor(q * 2^-U + 1/2)), S * 2^U being the
@@ -31369,15 +31416,20 @@ module KORE-NATIVE
   // datum, where fClassQ's class is one at every q (fcZero where the format has a positive datum, and
   // fcRange at p1x1, whose every positive q overflows; that one class lies below T at every other
   // format, T > 2^(minE-1)); so fClassQ is read at 2^(minE-2), a rational of that band whose powers
-  // are of the format's size. Else q is read exactly.
+  // are of the format's size. Else q is read exactly within the host bound.
+  // The digit count bounds the order of q but cannot bound -X if D is long.
+  // For K > 0, 10^K < 2^(4K). Bound the power separately, before fClassQ,
+  // fBuild, fTie or the overflow writer can ask for it. Only the underflow
+  // shortcut needs no decimal power on either side of the reader (c7788).
   syntax FCls ::= "fcExact" [symbol(fcExact)] | "fcInexact" [symbol(fcInexact)] | "fcTie" [symbol(fcTie)] | "fcRange" [symbol(fcRange)]
                 | "fcZero" [symbol(fcZero)]   // nearer 0 than any other datum
+                | "fcScaleLimit" [symbol(fcScaleLimit)]
   syntax FCls ::= fClass(Int, Int, Int, Int)     [function, total, symbol(fClass)]    // D > 0, X, N, M
                 | fClassQ(Int, Int, Int, Int)    [function, total, symbol(fClassQ)]   // A > 0, B > 0, N, M
                 | fUlpBy(Bool, Bool)             [function, total, symbol(fUlpBy)]    // q * 2^-U an integer, q * 2^(1-U) one
                 | fClassAbove(Bool, Int, Int, Int, Int) [function, total, symbol(fClassAbove)]   // q above the largest value, A, B, N, M
                 | fClassBelow(Bool, Int, Int, Int, Int) [function, total, symbol(fClassBelow)]   // q below 2^(minE-1), A, B, N, M
-                | fClassL(Bool, Bool, Int, Int, Int, Int) [function, total, symbol(fClassL)]   // 3(L-1) > emax, 3L < minE, D, X, N, M
+                | fClassL(Bool, Bool, Bool, Int, Int, Int, Int) [function, total, symbol(fClassL)]   // 3(L-1) > emax, 3L < minE, scale fits, D, X, N, M
   syntax Int ::= fEmax(Int)                      [function, total, symbol(fEmax)]     // M: the largest exponent of a normal datum, 2^(M-1) - 1
                | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
                | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
@@ -31389,11 +31441,14 @@ module KORE-NATIVE
                 | fOverTBy(Bool, Int, Int, Int, Int) [function, total, symbol(fOverTBy)]   // the format has a normal datum (M >= 2), A, B, N, M
                 | fGeQC(Int, Int, Int, Int)      [function, total, symbol(fGeQC)]     // A / B >= C * 2^K, B > 0: A, B, C, K
   rule fClass(D, X, N, M) => fClassL(3 *Int (X +Int lengthString(Int2String(D)) -Int 1) >Int fEmax(M),
-                                     3 *Int (X +Int lengthString(Int2String(D))) <Int fMinE(N, M), D, X, N, M)
-  rule fClassL(true, _, _, _, _, _) => fcRange
-  rule fClassL(false, true, _, _, N, M) => fClassQ(1, 2 ^Int (2 -Int fMinE(N, M)), N, M) requires 2 -Int fMinE(N, M) >=Int 0
-  rule fClassL(false, false, D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
-  rule fClassL(false, false, D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
+                                     3 *Int (X +Int lengthString(Int2String(D))) <Int fMinE(N, M),
+                                     4 *Int absInt(X) <=Int hostIntBits(), D, X, N, M)
+  rule fClassL(true, _, false, _, _, _, _) => fcScaleLimit
+  rule fClassL(true, _, true, _, _, _, _) => fcRange
+  rule fClassL(false, true, _, _, _, N, M) => fClassQ(1, 2 ^Int (2 -Int fMinE(N, M)), N, M) requires 2 -Int fMinE(N, M) >=Int 0
+  rule fClassL(false, false, false, _, _, _, _) => fcScaleLimit
+  rule fClassL(false, false, true, D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M) requires X >=Int 0
+  rule fClassL(false, false, true, D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M) requires X <Int 0
   rule fEmax(M) => 2 ^Int (M -Int 1) -Int 1 requires M >=Int 1
   rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N requires M >=Int 1
   // Dispatched by Bool (fClassAbove, fClassBelow): the test below the least bit, a power 2^(1-minE)
@@ -32937,7 +32992,19 @@ module KORE-NATIVE
                 | fOverQ(Int, Int, Int, Int)                [function, total, symbol(fOverQ)]       // A / B > 0 overflows (P, E): A, B, P, E
                 | fOverQBy(Bool, Int, Int, Int, Int)        [function, total, symbol(fOverQBy)]     // A / B >= 2^emax possible, A, B, P, E
   rule fR2fAt(true, N, D, P, E) => fAboveRange((N <Int 0) =/=Bool (D <Int 0), P, E)
-  rule fR2fAt(false, N, D, P, E) => fR2f(fField(P, E), N, D, P, E)
+  rule fR2fAt(false, N, D, P, E) => fR2f(fRatField(fField(P, E), N, D, P), N, D, P, E)
+  // The host budgets the unreduced pair, even at N/D = 1 (c7787).
+  // With operand lengths A and B, the binary scale lies between A-B-1
+  // and A-B+1. Allow S = 2P + |A-B-1| + 2 bits for alignment and rounding
+  // and another 3S for decimal conversion (5^S < 2^(3S)). The host's
+  // exact rounding budget is 2^20 bits. Zero and undefined quotients
+  // retain their own answers below, and overflow was decided in K above.
+  syntax FField ::= fRatField(FField, Int, Int, Int) [function, total, symbol(fRatField)]
+  syntax Bool ::= fRatBox(Int, Int, Int) [function, total, symbol(fRatBox)]
+  rule fRatBox(A, B, P) => maxInt(A, B) +Int 4 *Int (2 *Int P +Int absInt(A -Int B -Int 1) +Int 2) <=Int 1048576
+  rule fRatField(fldHost, N, D, P) => fldTk(ticketFloatFormat())
+    requires N =/=Int 0 andBool D =/=Int 0 andBool notBool fRatBox(magBits(N), magBits(D), P)
+  rule fRatField(F, _, _, _) => F [owise]
   rule fR2fPast(fldHost, N, D, P, E) => fR2fPastBy(N =/=Int 0 andBool D =/=Int 0, N, D, P, E)
   rule fR2fPast(_, _, _, _, _) => false [owise]
   rule fR2fPastBy(true, N, D, P, E) => fOverQ(absInt(N), absInt(D), P, E)
@@ -34093,6 +34160,7 @@ module KORE-NATIVE
     requires hookIs(At, N, "MINT.MInt") andBool mintLitWidth(mintDec(decodeLit(unquote(kstring(S))))) =/=K rwNone   // a string of no literal's form adds no entry (MINTCENSUS3, VMINT-08)
   rule mintLitAdd(_, _, M:Map) => M [owise]
   rule mintLitWidth(dvLitMInt(W, _)) => rwN(W)
+  rule mintLitWidth(dvLitWide(W)) => rwN(W)
   rule mintLitWidth(_) => rwNone [owise]   // no literal of MInt's token: no width
   syntax Bool ::= noWidthX(Map, KoreSort)   [function, total, symbol(noWidthX)]
                 | natCarried(Map, KoreId)   [function, total, symbol(natCarried)]

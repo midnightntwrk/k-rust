@@ -1,0 +1,10 @@
+[]
+module HOSTSIZE2
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  sort SortE{} []
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
+  axiom{R} \exists{R}(V:SortE{}, \equals{SortE{}, R}(V:SortE{}, LblbigEndianBytes{}())) []
+  hooked-symbol i2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  hooked-symbol len{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length")]
+endmodule []

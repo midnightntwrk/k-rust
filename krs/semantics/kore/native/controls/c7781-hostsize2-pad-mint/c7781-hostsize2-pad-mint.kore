@@ -1,0 +1,9 @@
+[]
+module HOSTSIZE2
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort64{} [nat{}("64")]
+  hooked-symbol left{}(SortB{}, SortM{Sort64{}}, SortM{Sort64{}}) : SortB{} [function{}(), hook{}("BYTES.padLeftMInt")]
+  hooked-symbol right{}(SortB{}, SortM{Sort64{}}, SortM{Sort64{}}) : SortB{} [function{}(), hook{}("BYTES.padRightMInt")]
+  hooked-symbol cat{}(SortB{}, SortB{}) : SortB{} [function{}(), hook{}("BYTES.concat")]
+endmodule []

@@ -3643,3 +3643,67 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-E
 cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
 reason = "Lane EQPRIO2 (EQPRIO-03): the end is [9] (end.toml's argument); the priority-40 premise needs a witness Y apart from X under a negation, which kore.k does not search, and EQWIT's closed marks give the missing witness's ticket. It closes when kore.k finds a witness under a negated conjunction."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7780-hostsize2-bitrange/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t201-int-bitrange"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "HOSTSIZE2 (T2HALT-06). The start denotes 16777217 one bits. bitRangeDom stops before the unsigned residue can exceed the host bound. Close when the final can be held as written."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7781-hostsize2-pad-mint/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t538-bytes-mint-signedness"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "HOSTSIZE2 (T2HALT-08). Both MInt pads reach HOOKS4's padDom at 2^60 bytes before bMIntCall. Close when the concatenation can be held as written."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7782-hostsize2-int2bytes/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t180-int2bytes-length"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "HOSTSIZE2 (T2HALT-09). Int2Bytes would build 2^60 zero bytes. Close when the evaluator can give the length without materializing them."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7783-hostsize2-mint-literal/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t427-mint-literal-width"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "HOSTSIZE2 (T2HALT-10). The suffix is counted but its modulus would need 16777217 bits. Close when the evaluator can hold the literal zero safely at this width."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7784-hostsize2-mint-integer/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t526-int-to-mint"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "HOSTSIZE2 (T2HALT-11). The result sort gives a width whose modulus exceeds the host bound. Close when the conversion can return 5p16777216 without building the modulus."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7785-hostsize2-list-size-mint/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
+cites = "kk:t456-list-mint-variants-off-range"
+ticket = "KK-WAVE0-S2-HOST-SIZE"
+reason = "HOSTSIZE2 (T2HALT-12). The length two fits, but the width exceeds the limit for a readable MInt result. Close when 2p16777216 can be written and read safely."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7786-hostsize2-float-overflow/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t90-float-literal-forms"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "HOSTSIZE2 (T2HALT-01). The literal overflows binary64. Canonicalizing its rational would require 10^1000000000. Close when the evaluator can preserve the final without expanding that power."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7787-hostsize2-rat2float/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-FORMAT\\\"\",\"String\"))" } }] }
+cites = "kk:t827-rat2float-nonpositive-denominator"
+ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
+reason = "HOSTSIZE2 (T2HALT-02). The quotient is exactly one, but each raw operand exceeds the host rounding budget. Close when the evaluator can return binary32 one without asking the host to round the unreduced pair."

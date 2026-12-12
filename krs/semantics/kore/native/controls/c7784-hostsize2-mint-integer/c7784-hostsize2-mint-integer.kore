@@ -1,0 +1,8 @@
+[]
+module HOSTSIZE2
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort16777216{} [nat{}("16777216")]
+  hooked-symbol mint{W}(SortN{}) : SortM{W} [function{}(), functional{}(), total{}(), hook{}("MINT.integer")]
+  axiom{W,R} \exists{R}(V:SortM{W}, \equals{SortM{W},R}(V:SortM{W}, mint{W}(I:SortN{}))) [functional{}()]
+endmodule []

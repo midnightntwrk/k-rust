@@ -1,0 +1,10 @@
+module = "HOSTSIZE2"
+argument = '''
+T2HALT-11. The instance has signature Int to MInt at width 16777216 by kk:t454-sort-parametric-hook-signature (1)-(4) and kk:t800-mint-kore-width (4).
+The result sort supplies this width independently of any literal.
+By kk:t526-int-to-mint (2)-(3),(5) the result is congruent to 5 modulo 2^16777216.
+Five fits both ranges, hence 5p16777216 by kk:t427-mint-literal-width (2).
+No rewrite applies, so this is the only final by kk:t06-final-configuration (1).
+'''
+[[end]]
+finals = ['\dv{SortM{Sort16777216{}}}("5p16777216")']

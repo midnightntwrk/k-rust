@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 875.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 884.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -774,6 +774,15 @@ programs = [
   "native/controls/c774-strslice-t173-string2base-radix/kore-k.toml",
   "native/controls/c775-strslice-t466-string2base-off-digits/kore-k.toml",
   "native/controls/c776-strslice-t466-string2base-empty/kore-k.toml",
+  "native/controls/c7780-hostsize2-bitrange/kore-k.toml",
+  "native/controls/c7781-hostsize2-pad-mint/kore-k.toml",
+  "native/controls/c7782-hostsize2-int2bytes/kore-k.toml",
+  "native/controls/c7783-hostsize2-mint-literal/kore-k.toml",
+  "native/controls/c7784-hostsize2-mint-integer/kore-k.toml",
+  "native/controls/c7785-hostsize2-list-size-mint/kore-k.toml",
+  "native/controls/c7786-hostsize2-float-overflow/kore-k.toml",
+  "native/controls/c7787-hostsize2-rat2float/kore-k.toml",
+  "native/controls/c7788-hostsize2-float-scale/kore-k.toml",
   "native/controls/c780-nd-t451-choice-int-injections/kore-k.toml",
   "native/controls/c781-nd-choice-inj-source-below/kore-k.toml",
   "native/controls/c790-resid-dropped-by-list-size/kore-k.toml",
