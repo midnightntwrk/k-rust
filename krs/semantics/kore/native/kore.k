@@ -9362,8 +9362,22 @@ module KORE-NATIVE
   rule allSameAs(_, _, _) => cmpUndecided [owise]
   // Two finals ends: the same set where each covers the other. An end of another kind is a
   // totality guard (orderEndsBy compares finals alone, above).
+  // ENDKIND3 (Astra VENDKIND-09): covers reads each final as one element, which a term is (appTerm,
+  // its heads' one-value facts read by valuesIn) and a conditioned final is not: \and(b, \ceil(f()))
+  // denotes b's element where f() has one and nothing where it has none, and a sentence kore.k does not
+  // read (\equals(X, Y) at f's sort, with f() apart from the one constant) may leave it empty in every
+  // model. So where either end holds a final that is no term, the two are the same where they are one
+  // list (one pattern each denotes one set in every model) and otherwise not told; neither the
+  // refusal (some final in one and not the other) nor sameness is read from such a final.
   rule finalsCmp(Fa, finalsEnd(_, L1), finalsEnd(_, L2)) => cmpAnd(covers(Fa, L1, L2), covers(Fa, L2, L1))
+    requires finalTerms(L1) andBool finalTerms(L2)
+  rule finalsCmp(_, finalsEnd(_, L1), finalsEnd(_, L2)) => #if L1 ==K L2 #then cmpSame #else cmpUndecided #fi
+    requires notBool (finalTerms(L1) andBool finalTerms(L2))
   rule finalsCmp(_, _, _) => cmpUndecided [owise]
+  syntax Bool ::= finalTerms(List) [function, total, symbol(finalTerms)]
+  rule finalTerms(.List) => true
+  rule finalTerms(ListItem(X:KorePattern) L) => appTerm(X, true) andThenBool finalTerms(L)
+  rule finalTerms(_) => false [owise]
   rule covers(_, .List, _) => cmpSame
   rule covers(Fa, ListItem(X:KorePattern) L1, L2) => cmpAnd(elemIn(Fa, X, L2, cmpDiffer), covers(Fa, L1, L2))
   rule covers(_, _, _) => cmpUndecided [owise]

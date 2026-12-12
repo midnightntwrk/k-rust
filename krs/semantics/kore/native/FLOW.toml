@@ -3541,6 +3541,17 @@ cites = "kk:t124-rule-lhs-top"
 ticket = "KK-WAVE0-S2-CONNECTIVE"
 reason = "Lane ENDKIND2 (NOMODEL-01's value twin): the end is [f(a)] (end.toml's argument); kore.k answers the connective's ticket where it answered {b}. It closes when kore.k reads an equation over \\top as a union."
 
+# ENDKIND3 (a8, 2026-12-12; Q70 answered): c7600, parked by ENDKIND, unparked with its final spelled
+# \exists X. \and(b(X), \not(\exists Y. a(Y))). It is inside the boundary and owed that end (N3 debt, the c6316
+# form); kore.k answers the free set variable's ticket. Measured with kink-flow run --baselines-only.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7600-endkind-und-setvar-hooked-sort/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR-RHS\\\"\",\"String\"))" } }] }
+cites = "kk:t411-rewrite-free-set-variable"
+ticket = "KK-SETVAR-RHS"
+reason = "Lane ENDKIND3 (Astra UND-01, ENDKIND's c7600): the end is b(\\top) less a(\\top) under the decided model-condition (end.toml's argument); the hook attribute fixes S to the two Booleans, so svPair's witness with new elements of S is not a model and the free set variable keeps its ticket. It closes when kore.k reads a t411 rule over a hooked carrier."
+
 # HOOKS4 (lane of a8, 2026-12-12; Astra R4-ARITH-01, R4SB-1..5, T2HALT's open host halts): expectation waivers at the
 # tickets kore.k answers where the argued end is the start as written or {}; each is N3 debt on an owed program.
 
