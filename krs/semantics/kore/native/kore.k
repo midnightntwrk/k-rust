@@ -7761,14 +7761,14 @@ module KORE-NATIVE
      andThenBool (fcPlain(facts(Fu, Di, In, At, Sy), T) andBool fcPlain(facts(Fu, Di, In, At, Sy), Q)
         andBool someIn(facts(Fu, Di, In, At, Sy), Q) ==K noWhy andBool someIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy
         andBool valuesIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy) [priority(25)]
-  // t406 (5): c(x,y) = c(y,x) at each pair, hence also at argument
+  // t406 (5) or the written law: c(x,y) = c(y,x) at each pair, hence also at argument
   // sets by pointwise extension. At ground terms with a value this gives
   // the empty substitution, including when comparing collection items.
   // It does not make c one way or choose a binding for a variable.
   rule [t406-comm-ground-meet]: match(facts(Fu, Di, In, At, Sy),
       `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))),
       `kore'App`(F, .KoreSorts, `kore'Patterns`(B, `kore'Patterns`(A, .KorePatterns)))) => matched(.Map)
-    requires (A =/=K B andBool symHasNamed(At, F, #token("comm", "KoreId")))
+    requires (A =/=K B andBool (symHasNamed(At, F, #token("comm", "KoreId")) orBool writtenComm(F) in Di))
      andThenBool (ctorSym(Sy, At, F) andBool lawCommDecl(Sy:Map [ F ] orDefault F))
      andThenBool lawGround(facts(Fu, Di, In, At, Sy), F, A, B) [priority(26)]
   // The diagonal law is conditional. Require one element for the operand
@@ -7814,8 +7814,10 @@ module KORE-NATIVE
   // symbol states no law (t100 [ruling.kore] (2)(i); t100-unit-undeclared-no-law), and nor does one
   // of t100 (2) (i)'s shape (unitVoid; k-rust-a8's ruling of 2026-12-11, Q4): no unit law holds
   // there, so a syntactic match misses no valuation.
-  rule unitOpen(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
-    => unitStates(unitOf(Sy, At, G)) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
+  // A written reversal likewise admits valuations missed by matching
+  // in one order. The ground meet above supplies no variable bindings.
+  rule unitOpen(facts(_, Di, _, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
+    => (unitStates(unitOf(Sy, At, G)) orBool writtenComm(G) in Di) andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set
   rule unitOpen(_, _) => false [owise]
   syntax Bool ::= unitStates(UnitLaw) [function, total, symbol(unitStates)]
   rule unitStates(noUnit) => false
@@ -14295,6 +14297,62 @@ module KORE-NATIVE
     requires Ls =/=K .List andBool freeVars(St, .Set) ==K .Set andBool notBool premHoldsIn(C, condPremAt(S, Ls))
      andBool notBool premFailsIn(C, S, condPremAt(S, Ls))
   rule eqCondBy(_, _, _, _) => noSplit [owise]
+  // Avoid a product of premise splits at a final constructor. The only
+  // rule has the current singleton as its entire left side. Its right
+  // side has one value (see boolCovered), apart from that left side.
+  // Thus the application itself is the sole successor and is final in
+  // every model (t02, t06). No branch assumption may escape its scope.
+  syntax Split ::= productEnd(Split, Ctx, List, Map, KorePattern) [function, total, symbol(productEnd)]
+                 | productFinal(KorePattern) [symbol(productFinal)]
+  syntax Bool ::= boolProduct(Ctx, KoreSymbolId, KorePattern) [function, total, symbol(boolProduct)]
+                | boolCovered(Ctx, KorePattern) [function, total, symbol(boolCovered)]
+                | boolEquations(Ctx, KorePattern, List) [function, total, symbol(boolEquations)]
+  rule productEnd(splitEq(_, _), Cx, ListItem(rl(_, L:KorePattern, R:KorePattern)), Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))
+    => productFinal(R)
+    requires (L ==K `kore'App`(G, .KoreSorts, .KorePatterns) andBool notBool pCond in_keys(Sg))
+     andThenBool (ctorSym(cxSy(Cx), cxAt(Cx), G) andBool oneValueWhy(cxFa(Cx), G) ==K noWhy)
+     andThenBool boolProduct(Cx, G, R)
+  rule productEnd(D, _, _, _, _) => D [owise]
+  rule <k> eqCondAt(productFinal(R:KorePattern), Cx, Rs, Sg, _, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q, Seen, Fs |Set SetItem(R), FL ListItem(R)) ... </k>
+  rule boolProduct(Cx, G:KoreSymbolId, `kore'App`(C:KoreSymbolId, .KoreSorts, `kore'Patterns`(U:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
+    => G =/=K C andBool ctorSym(cxSy(Cx), cxAt(Cx), C)
+       andBool oneValueWhy(cxFa(Cx), C) ==K noWhy andBool apartWhy(cxFa(Cx), G, C) ==K noWhy
+       andBool boolCovered(Cx, U) andBool boolCovered(Cx, V)
+  rule boolProduct(_, _, _) => false [owise]
+  // t11 and t465. Instantiate both variable equations at the actual
+  // singleton argument. Opposite literals at the SAME total Boolean
+  // application exhaust BOOL.Bool (t405). Each result is one literal.
+  // With no siblings or ranks neither branch can be preempted.
+  rule boolCovered(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( D:KoreString ), .KorePatterns)))
+    => fnSym(cxSy(Cx), cxAt(Cx), F) andBool dvOneLit(litOf(cxAt(Cx), S, D))
+       andBool boolEquations(Cx, \dv { S } ( D ), cxEqs(Cx, F))
+  rule boolCovered(_, _) => false [owise]
+  rule boolEquations(Cx, V:KorePattern,
+      ListItem(eqn(_, F:KoreSymbolId, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), .KorePatterns), P:KorePattern, \dv { D:KoreSort } ( A:KoreString ), .List))
+      ListItem(eqn(_, F, `kore'Patterns`(`kore'ElemVar`(Y:KoreId, S), .KorePatterns), Q:KorePattern, \dv { D } ( B:KoreString ), .List)))
+    => dvOneLit(litOf(cxAt(Cx), D, A)) andBool dvOneLit(litOf(cxAt(Cx), D, B))
+       andBool exhaustiveTests(Cx, boolTest(cxAt(Cx), `kore'ElemVar`(X, S) |-> V, P), boolTest(cxAt(Cx), `kore'ElemVar`(Y, S) |-> V, Q))
+  rule boolEquations(_, _, _) => false [owise]
+  syntax BoolTest ::= tested(KorePattern, DvLit) [symbol(tested)]
+                    | "noTest" [symbol(noTest)]
+                    | boolTest(Map, Map, KorePattern) [function, total, symbol(boolTest)]
+  rule boolTest(At, Th, \equals { B:KoreSort , _:KoreSort } ( P:KoreApp , \dv { B } ( L:KoreString ) ))
+    => tested(subst(Th, P), litOf(At, B, L))
+  rule boolTest(At, Th, \equals { B:KoreSort , _:KoreSort } ( \dv { B } ( L:KoreString ) , P:KoreApp ))
+    => tested(subst(Th, P), litOf(At, B, L))
+  rule boolTest(_, _, _) => noTest [owise]
+  syntax Bool ::= exhaustiveTests(Ctx, BoolTest, BoolTest) [function, total, symbol(exhaustiveTests)]
+                | literalArgs(Map, KorePatterns) [function, total, symbol(literalArgs)]
+  rule exhaustiveTests(Cx, tested(`kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), dvLitBool(A:Bool)),
+                            tested(`kore'App`(G, .KoreSorts, Ps), dvLitBool(B:Bool)))
+    => A =/=Bool B andBool literalArgs(cxAt(Cx), Ps) andBool totalFunction(cxSy(Cx), cxAt(Cx), G)
+       andBool hookOf(cxAt(Cx), G) ==String "" andBool cxEqs(Cx, G) ==K .List andBool cxEqualities(Cx, G) ==K .List
+  rule exhaustiveTests(_, _, _) => false [owise]
+  rule literalArgs(_, .KorePatterns) => true
+  rule literalArgs(At, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), Ps:KorePatterns))
+    => dvOneLit(litOf(At, S, L)) andBool literalArgs(At, Ps)
+  rule literalArgs(_, _) => false [owise]
   rule [t423-eq-premise-split]: <k> eqCondAt(splitEq(Ps, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
                                       ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),
@@ -14991,7 +15049,7 @@ module KORE-NATIVE
         => rhsUndefAt(rhsSplitOf(Cx, Sg, St, succsOf(E)), Cx, Rs, Sg, St, Res, I, Q, Seen, Fs, FL) ... </k>
     requires notBool markStepGo(Cx, Sg, St, E) andBool rhsSplitOf(Cx, Sg, St, succsOf(E)) =/=K noRhsSplit
   rule <k> markStepAt(Cx, Rs, Sg, St:KorePattern, E, Res, I, Q, Seen, Fs, FL)
-        => eqCondAt(eqCondOf(Cx, Sg, St, stepEv(Cx, Sg [ pEqProbe <- true ], Res, I)), Cx, Rs, Sg, St, Q, Seen, Fs, FL) ... </k>
+        => eqCondAt(productEnd(eqCondOf(Cx, Sg, St, stepEv(Cx, Sg [ pEqProbe <- true ], Res, I)), Cx, Rs, Sg, St), Cx, Rs, Sg, St, Q, Seen, Fs, FL) ... </k>
     requires notBool markStepGo(Cx, Sg, St, E) andBool rhsSplitOf(Cx, Sg, St, succsOf(E)) ==K noRhsSplit
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
@@ -17440,7 +17498,7 @@ module KORE-NATIVE
   rule symKind(Sy, At, F:KoreSymbolId)
     => #if ctorSym(Sy, At, F) #then ctorKind #else #if fnSym(Sy, At, F) #then fnKind #else otherKind #fi #fi
   syntax EvRes ::= evApp(SymKind, Ctx, Map, List, KoreSymbolId, EvArgs) [function, total, symbol(evApp)]
-  rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)))
+  rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxFa(Cx), F, A)))
   // A constructor's application beside a sentence no reader takes that applies the constructor
   // (CTORPREM3, k-rust-a8's ruling (1) of 2026-12-02, binding; the constructor's counterpart of
   // UNREADEQ's covered application, rule [unreadeq-covered-ticket], section 7). kk:t12-eq-priority-
@@ -17622,6 +17680,16 @@ module KORE-NATIVE
   rule writtenOnly(ListItem(written(E:EqAx)) Es) => ListItem(E) writtenOnly(Es)
   rule writtenOnly(ListItem(_) Es) => writtenOnly(Es) [owise]
   rule writtenVal(_, _, _, F:KoreSymbolId, Vs:KorePatterns, .List) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
+  // A sole unconditional reversal names the same element again at
+  // these ground arguments. Keep this representative and let the
+  // matcher use the fact, since following both orientations cycles.
+  // Leave evaluation against function equations to their own reader.
+  // Their argument matches may need both valuations (c5170).
+  rule writtenVal(Cx, _, _, F:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)),
+        ListItem(eqn(_, F, Ts:KorePatterns, \and { _:KoreSort } ( .KorePatterns ), R:KorePattern, _)))
+    => vals(ListItem(`kore'App`(F, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns)))))
+    requires reversal(F, Ts, R) andThenBool (cxEx(Cx) ==K .Map andBool lawCommDecl(cxSy(Cx):Map [ F ] orDefault F))
+     andThenBool lawGround(cxFa(Cx), F, A, B) [priority(45)]
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(E:EqAx) Ws) => writtenBy(jdgEq(Cx, Sg, Stk, E, Vs), Cx, Sg, Stk, F, Vs, E, Ws)
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(_) Ws) => writtenVal(Cx, Sg, Stk, F, Vs, Ws) [owise]
   // A written equation applies at Q(Vs): its value is the answer, whatever Q's written
@@ -17716,17 +17784,54 @@ module KORE-NATIVE
   // e() and one is an unnamed value (an application of a function symbol, section 7), which
   // element it is decides whether the law applies, and the end would be conditioned on it
   // (silentAnswer, as a match that inspects one).
-  syntax EvRes ::= evUnit(UnitLaw, Map, Map, KoreSymbolId, EvArgs)            [function, total, symbol(evUnit)]
+  syntax EvRes ::= evUnit(UnitLaw, Facts, KoreSymbolId, EvArgs)                [function, total, symbol(evUnit)]
                  | unitVal(Map, Map, KoreSymbolId, KoreSymbolId, KorePatterns) [function, total, symbol(unitVal)]
                  | evFnUnit(UnitLaw, Ctx, Map, List, KoreSymbolId, EvArgs)    [function, total, symbol(evFnUnit)]
-  rule evUnit(noUnit, _, _, F:KoreSymbolId, A) => evCtor(F, A)
-  rule evUnit(unitOther, _, _, _, _) => evStop(unsupported(ticketUnitShape()))
+  rule evUnit(noUnit, _, F:KoreSymbolId, A) => evCtor(F, A)
+  // t100 (2)(ii) leaves the law open. For plain ground arguments of one value
+  // and a one-valued head the application itself names that element in every
+  // model. Keep it for the ordinary meet (t423), with no cancellation or
+  // apartness from the mark (unitEquates withholds t396's no confusion).
+  rule evUnit(unitOther, Fa, F:KoreSymbolId, argVals(`kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))))
+    => evCtor(F, argVals(`kore'Patterns`(X, `kore'Patterns`(Y, .KorePatterns))))
+    requires lawGround(Fa, F, X, Y)
+  rule evUnit(unitOther, _, _, _) => evStop(unsupported(ticketUnitShape())) [owise]
   // t100 (2) (i): the attribute states nothing, so c's application is valued as at no unit attribute.
-  rule evUnit(unitVoid, _, _, F:KoreSymbolId, A) => evCtor(F, A)
-  rule evUnit(unitUndeclared, _, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
-  rule evUnit(unitLaw(E:KoreSymbolId), Sy, At, F:KoreSymbolId, argVals(Vs)) => unitVal(Sy, At, E, F, Vs)
-  rule evUnit(unitLaw(_), _, _, _, argNone) => vals(.List)
-  rule evUnit(unitLaw(_), _, _, _, argStop(X)) => X
+  rule evUnit(unitVoid, _, F:KoreSymbolId, A) => evCtor(F, A)
+  rule evUnit(unitUndeclared, _, _, _) => evStop(unsupported(ticketUnitUndeclared()))
+  rule evUnit(unitLaw(E:KoreSymbolId), Fa, F:KoreSymbolId, argVals(Vs)) => unitGenerated(Fa, E, F, Vs)
+  rule evUnit(unitLaw(_), _, _, argNone) => vals(.List)
+  rule evUnit(unitLaw(_), _, _, argStop(X)) => X
+  // By t396 (14) and t710 generated, with only E and F as generators
+  // every element is built by a finite term. E has one value and t100
+  // gives F(E,E) = E, so induction makes that the whole carrier.
+  // An element variable or a one-valued constant then denotes E exactly.
+  // The right unit law extends pointwise even if X denotes a set.
+  syntax EvRes ::= unitGenerated(Facts, KoreSymbolId, KoreSymbolId, KorePatterns) [function, total, symbol(unitGenerated)]
+  syntax Bool ::= unitElement(Set, Map, Map, KorePattern) [function, total, symbol(unitElement)]
+                | unitFamily(Map, Map, KoreSymbolId, KoreSymbolId, KoreSort, List) [function, total, symbol(unitFamily)]
+  rule unitGenerated(facts(Fu, _, _, At, Sy), E:KoreSymbolId, F:KoreSymbolId, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))
+    => vals(ListItem(X))
+    requires (X =/=K `kore'App`(E, .KoreSorts, .KorePatterns) andBool unitElement(Fu, Sy, At, Y))
+     andThenBool (E in Fu andBool F in Fu andBool symHas(At, E, #token("constructor", "KoreId"))
+       andBool symHas(At, F, #token("constructor", "KoreId")) andBool theoryClosure(At) ==K .Set)
+     andThenBool (cycUnhooked(At, resultIn(Sy:Map [ F ] orDefault F))
+       andBool unitFamily(Sy, At, E, F, resultIn(Sy:Map [ F ] orDefault F), symIds(At)))
+  rule unitGenerated(facts(_, _, _, At, Sy), E:KoreSymbolId, F:KoreSymbolId, Vs:KorePatterns) => unitVal(Sy, At, E, F, Vs) [owise]
+  rule unitElement(_, _, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule unitElement(Fu, Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns)) => G in Fu orBool totalFunction(Sy, At, G)
+  rule unitElement(_, _, _, _) => false [owise]
+  // Exclude every parametric declaration, hence every possible instance.
+  // At this sort even an unmarked overload member could generate, so
+  // allow only non-constructor functions beside the two constructors.
+  // The empty subsort relation and cycUnhooked exclude injections and DVs.
+  rule unitFamily(_, _, _, _, _, .List) => true
+  rule unitFamily(Sy, At, E:KoreSymbolId, F:KoreSymbolId, S:KoreSort, ListItem(G:KoreSymbolId) L)
+    => unparamSym(Sy:Map [ G ] orDefault G)
+       andBool (G ==K E orBool G ==K F orBool notBool cycResIs(Sy, G, S)
+                orBool (symHas(At, G, #token("function", "KoreId")) andBool notBool symHasNamed(At, G, #token("constructor", "KoreId"))))
+       andBool unitFamily(Sy, At, E, F, S, L)
+  rule unitFamily(_, _, _, _, _, _) => false [owise]
   rule unitVal(_, _, E:KoreSymbolId, _, `kore'Patterns`(V1:KorePattern, `kore'Patterns`(V2:KorePattern, .KorePatterns)))
     => vals(ListItem(V1)) requires V2 ==K `kore'App`(E, .KoreSorts, .KorePatterns)
   rule unitVal(_, _, E:KoreSymbolId, _, `kore'Patterns`(V1:KorePattern, `kore'Patterns`(V2:KorePattern, .KorePatterns)))
@@ -36734,6 +36839,7 @@ module KORE-NATIVE
   // apartness of two heads, or injectivity of any symbol (t399, t401).
   // factInst runs on stated axioms after the claim and erratum filters.
   syntax DPair ::= groundApart(KorePattern, KorePattern) [symbol(groundApart)]
+                 | writtenComm(KoreSymbolId) [symbol(writtenComm)]
                  | singletonSort(KoreSort) [symbol(singletonSort)]
                  | leftImage(KoreSymbolId, KoreSymbolId, KoreSorts) [symbol(leftImage)]
   rule factInst(facts(Fu, Di, In, At, Sy), \not { _:KoreSort } ( \and { _:KoreSort } ( Ps:KorePatterns ) ))
@@ -36749,6 +36855,22 @@ module KORE-NATIVE
   rule factInst(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S) , `kore'ElemVar`(Y:KoreId, S) ))
     => facts(Fu, Di |Set SetItem(singletonSort(S)), In, At, Sy)
     requires X =/=K Y andBool sortVarsOf(S) ==K .Set
+  // A bare equality of the two applications at independent element
+  // variables is universal. The same monomorphic head and the same
+  // variable sorts on both sides are essential. A diagonal equality,
+  // implication or membership supplies no such fact.
+  syntax Bool ::= reversal(KoreSymbolId, KorePatterns, KorePattern) [function, total, symbol(reversal)]
+  rule reversal(F:KoreSymbolId,
+      `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'Patterns`(`kore'ElemVar`(Y:KoreId, S), .KorePatterns)),
+      `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(Y, S), `kore'Patterns`(`kore'ElemVar`(X, S), .KorePatterns))))
+    => X =/=K Y
+  rule reversal(_, _, _) => false [owise]
+  rule factInst(facts(Fu, Di, In, At, Sy), \equals { _:KoreSort , _:KoreSort } (
+      `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns) ,
+      `kore'App`(F, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))) ))
+    => facts(Fu, Di |Set SetItem(writtenComm(F)), In, At, Sy)
+    requires reversal(F, Ts, `kore'App`(F, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns))))
+       andBool lawCommDecl(Sy:Map [ F ] orDefault F)
   // Written projection g(i(X),Y) = i(X), with independent X and Y.
   // Record only the named instance, irrespective of any subsort convention.
   rule factInst(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , _:KoreSort } (

@@ -1,0 +1,20 @@
+module = "EXTRA-GENERATOR"
+argument = '''
+T3. Unlike c8950, a is a second nullary generator of T under kk:t396-ctor-attribute-alone (14).
+Both addition modulo two and maximum on {0,1} with e zero and a one satisfy the unit law (kk:t100-ctor-unit (2)) and finite generation.
+With check an injection and found a separate tag, the start is final in the former and reaches found alone in the latter.
+The written one-value sentences make the start one element under both readings of kk:t400-ctor-functional (1).
+The written exclusion makes found final, so the start outside check(a) together with found at the meet gives precisely the finals in every model (kk:t423-unstated-fact-conditional-end).
+Under the no-confusion and constructors-for-sort readings c(e,e) is apart from e, contradicting the unit law.
+Hence t396 parts the end, as at c5155.
+'''
+
+[[end]]
+open = "kk:t396-ctor-attribute-alone"
+
+[default_end]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
+finals = [
+  '\and{P{}}(check{}(c{}(a{}(), a{}())), \not{P{}}(check{}(a{}())))',
+  '\and{P{}}(found{}(), \ceil{P{}, P{}}(\and{P{}}(check{}(a{}()), check{}(c{}(a{}(), a{}())))))',
+]

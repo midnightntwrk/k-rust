@@ -1,0 +1,21 @@
+module = "UNIT-GENERATED"
+argument = '''
+T4. The total function f denotes one element of T by kk:t465-total-with-function.
+It adds no generator to the constructors e and c (kk:t396-ctor-attribute-alone (14)).
+Under constructors-unless-equated and kk:t710-ctor-terms-finite's generated, every element is built by finitely many applications of those two constructors.
+The unit laws of kk:t100-ctor-unit (2) force e to be nonempty and a singleton, since for any two elements x,y of e the nonempty c(x,y) must be both x and y.
+By induction, c(e,e) = e makes every finite term denote e.
+Thus check(f(),c(f(),f())) is on the diagonal and the priority 40 rewrite gives found alone, final by constructor distinctness (kk:t02-step-successors and kk:t06-final-configuration).
+Under one-step, T may instead be the nonnegative integers with e zero, c addition and f one.
+With check pairing and disjoint result tags the second rule then gives other.
+Without the constructor no junk, finite generation does not apply either.
+The unit law and no-confusion conflict under the readings giving c no confusion, as at c5155.
+All written one-value sentences hold under both readings of kk:t400-ctor-functional (1).
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['found{}()']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }

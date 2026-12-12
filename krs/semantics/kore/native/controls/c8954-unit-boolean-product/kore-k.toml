@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8954-unit-boolean-product.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T4. For each integer x, test(x) has exactly one value by kk:t465-total-with-function.
+#   It is either true or false by kk:t405-hook-attribute (3).
+#   Thus exactly one equation applies and f(x) is one integer, although neither integer is fixed across models (kk:t11-eq-applies).
+#   Take test arbitrary on the integers and let P consist of go and tagged pairs.
+#   The four choices for the two tests give four possible results across models.
+#   The written one-value sentences hold under both readings of kk:t400-ctor-functional (1).
+#   The only rewrite gives one pair in each model, final by the exclusion from go (kk:t06-final-configuration).
+#   The residual application names that pair without a product of premise splits.
+
+[inputs]
+DEF = { "$file" = "c8954-unit-boolean-product.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "BOOLEAN-PRODUCT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"pair\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"f\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"N\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"f\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"N\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
