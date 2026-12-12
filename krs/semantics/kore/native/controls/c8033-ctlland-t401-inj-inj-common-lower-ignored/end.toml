@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c8033-ctlland-t401-inj-inj-common-lower-ignored
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T401-INJ-INJ-COMMON-LOWER-IGNORED"
+argument = '''
+Write P for the equality in the left side. The functional sentences give f, g and h one value at every input, with no defining equations (kk:t14-total-no-equation reason (1)).
+The written implication makes h one-to-one. P therefore holds exactly when the images of f and g in S coincide.
+C lies below A and B. By kk:t399-inj-coherence-convention [ruling.kore] (3)-(5) and kk:t401-inj-ctor-distinct reason (5), both paths send z to the same S element.
+Neither f nor g is a constructor to which kk:t831-inj-ctor-common-lower applies (reason (4)). The written covers allow each function to choose the corresponding image of z, or its sort's own constant.
+Both possibilities occur with C = {z}, A = {z,a}, B = {z,b}, S = {z,a,b,go,d}, injections the inclusions and h the identity.
+Taking f = g = z makes P true. Taking f = a and g = b makes it false. Both models have the required separation of go and d.
+The conjunction denotes go when P holds and nothing otherwise (kk:t234-lhs-and-pred reasons (1)-(2)).
+On a hit the sole step gives d, which is final. On a miss go itself is final (kk:t02-step-successors (1), kk:t06-final-configuration (1)).
+The predicate and its negation give one list for both cases by kk:t423-unstated-fact-conditional-end (5),(6)(ii) and SCHEMA §2.3 W3.
+'''
+
+[[end]]
+finals = [
+  '\and{SortS{}}(Lblgo{}(), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lblh{}(inj{SortA{}, SortS{}}(Lblf{}())), Lblh{}(inj{SortB{}, SortS{}}(Lblg{}())))))',
+  '\and{SortS{}}(Lbld{}(), \equals{SortS{}, SortS{}}(Lblh{}(inj{SortA{}, SortS{}}(Lblf{}())), Lblh{}(inj{SortB{}, SortS{}}(Lblg{}()))))',
+]

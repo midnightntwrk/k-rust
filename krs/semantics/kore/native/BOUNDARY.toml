@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1778; inside 1021, outside 466, unjudged 291.
+# Programs: 1798; inside 1041, outside 466, unjudged 291.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -9642,6 +9642,18 @@ id = "native/controls/c8024-ctlland-unreadeq2-and-top-body-unread"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c8026-ctlland-ite-signature-by-declaration"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8028-ctlland-t143-unnamed-nan-class-unread"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8029-ctlland-t143-unnamed-zero-class-unread"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c803-minthooks-replaceatmint-host"
 verdict = "outside"
 reasons = [
@@ -9650,12 +9662,80 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c8030-ctlland-t244-step-bound-dropped"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8031-ctlland-t296-keq-unnamed-unread"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8032-ctlland-t399-closure-unread"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8033-ctlland-t401-inj-inj-common-lower-ignored"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8034-ctlland-t401-overload-unread"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8035-ctlland-t407-as-written-taken"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8036-ctlland-t407-overload-equal-covered-only-taken"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8037-ctlland-t454-mint-signature-by-declaration"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8038-ctlland-t470-string2float-nan-some-nan-taken"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8039-ctlland-t471-round-trip-nan-some-nan-taken"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c804-minthooks-padleftmint-host"
 verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C804-MINTHOOKS-PADLEFTMINT-HOST#8: Lblc" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C804-MINTHOOKS-PADLEFTMINT-HOST#7: SortS{}, Lblgo, Lblc" },
 ]
+
+[[program]]
+id = "native/controls/c8040-ctlland-t522-far-degree-rounded-one"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8041-ctlland-t538-signed-taken-length"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8042-ctlland-t828-signed-division-unread"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8043-ctlland-t831-inj-ctor-common-lower-unread"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8044-ctlland-t837-pow-declaration-taken"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8045-ctlland-t90-nan-literal-identity-occurrence-distinct-taken"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8046-ctlland-t90-nan-literal-sign-rest-taken"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c805-minthooks-padrightmint-host"

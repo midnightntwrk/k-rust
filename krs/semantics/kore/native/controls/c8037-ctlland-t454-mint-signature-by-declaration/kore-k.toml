@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8037-ctlland-t454-mint-signature-by-declaration.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Both width arguments are Sort8. Its name and nat attribute agree with the p8 literals (kk:t800-mint-kore-width (4), kk:t427-mint-literal-width reasons (1)-(4)).
+#   By kk:t454-sort-parametric-hook-signature reasons (3)-(4) and [ruling.kore] (2),(4), the instantiated operands and result all have the same eight-bit sort. No totality sentence is asserted across unequal widths.
+#   By kk:t497-mint-bitwise reasons (2)-(5), 00001100 AND 00001010 gives 00001000, the word 8p8.
+#   The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+#   By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+#   No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+
+[inputs]
+DEF = { "$file" = "c8037-ctlland-t454-mint-signature-by-declaration.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T454-MINT-SIGNATURE-BY-DECLARATION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"8p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

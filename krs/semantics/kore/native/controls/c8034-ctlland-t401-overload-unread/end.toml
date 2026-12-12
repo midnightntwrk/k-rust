@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c8034-ctlland-t401-overload-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T401-OVERLOAD-UNREAD"
+argument = '''
+E is the integer domain (kk:t405-hook-attribute (D), reason (6)). The four plain symbols returning E have written one-value sentences and no constructor marks.
+The constructor mark on one supplies the I cover under kk:t396-ctor-attribute-alone reason (14).
+Write i for the injection of one and T for Q(i,i). Each denotes one element by the written sentences.
+The equations make T both L(one,i) and R(i,one). The two narrower signatures have lower bound (I,I) but no member there.
+Under kk:t407-overload-uncovered reasons (1),(5)-(7) and [ruling.kore] (2), the policy therefore selects overload-equal-covered-only.
+The overload attributes name Q, excluding it from kk:t401-inj-ctor-distinct [ruling.kore] (4). The same test selects c, a plain non-member, so (6) separates c from i.
+Both cases occur. Take I singleton, i = 0 and c = 1. Interpret Q, L and R all constantly 0 in one model and all constantly 2 in another. Both restrictions hold in each model.
+Where T equals i the rule gives c alone and c is final. Else T is already final (kk:t02-step-successors (1), kk:t06-final-configuration (1)).
+The cut and the positive meet express exactly those cases by kk:t423-unstated-fact-conditional-end reason (5).
+The strict end is open. Under overload-equal the incomparable most specific members L and R must be disjoint here, contradicting their common T. The distinct readings likewise conflict with the written restrictions (kk:t197-overload-ctor reason (4), t407 (7)).
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = [
+  '\and{SortE{}}(LblQ{}(inj{SortI{}, SortE{}}(Lblone{}()), inj{SortI{}, SortE{}}(Lblone{}())), \not{SortE{}}(inj{SortI{}, SortE{}}(Lblone{}())))',
+  '\and{SortE{}}(Lblc{}(), \ceil{SortE{}, SortE{}}(\and{SortE{}}(LblQ{}(inj{SortI{}, SortE{}}(Lblone{}()), inj{SortI{}, SortE{}}(Lblone{}())), inj{SortI{}, SortE{}}(Lblone{}()))))',
+]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal-covered-only" }
