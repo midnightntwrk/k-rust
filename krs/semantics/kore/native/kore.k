@@ -7578,6 +7578,50 @@ module KORE-NATIVE
   rule chMatch(Fa, P:KorePattern, T:KorePattern) => chVerdict(chHits(Fa, chMembers(Fa, P), T)) requires notBool chHead(Fa, T)
   rule [t451-choice-non-member-apart]: chVerdict(N) => apart requires N ==Int 0
   rule [t451-choice-member-open]: chVerdict(N) => undecided(silentAnswer()) requires N =/=Int 0
+  rule match(facts(_, Di, _, _, _), P:KorePattern, Q:KorePattern) => apart
+    requires groundApart(P, Q) in Di [priority(23)]
+  // At a singleton carrier any two nonempty ground terms meet. The
+  // injection's second sort is the result sort, by injDecl.
+  rule match(facts(Fu, Di, In, At, Sy),
+      `kore'App`(I:KoreSymbolId, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(P:KorePattern, .KorePatterns)), T:KorePattern)
+    => matched(.Map)
+    requires singletonSort(S) in Di andThenBool injSym(Sy, At, I)
+     andThenBool (fcPlain(facts(Fu, Di, In, At, Sy), P) andBool fcPlain(facts(Fu, Di, In, At, Sy), T)
+        andBool someIn(facts(Fu, Di, In, At, Sy), P) ==K noWhy andBool someIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy
+        andBool oneValueAt(facts(Fu, Di, In, At, Sy), I, `kore'Sorts`(D, `kore'Sorts`(S, .KoreSorts))) ==K noWhy) [priority(24)]
+  // Pointwise extension gives g(i(P),Q) = i(P) whenever Q is nonempty.
+  // The equality is written for every element of P and every element of Q.
+  rule match(facts(Fu, Di, In, At, Sy),
+      `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(T:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns))),
+      `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => matched(.Map)
+    requires leftImage(G, I, Ss) in Di andThenBool T ==K `kore'App`(I, Ss, Ps)
+     andThenBool (fcPlain(facts(Fu, Di, In, At, Sy), T) andBool fcPlain(facts(Fu, Di, In, At, Sy), Q)
+        andBool someIn(facts(Fu, Di, In, At, Sy), Q) ==K noWhy andBool someIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy
+        andBool valuesIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy) [priority(25)]
+  // t406 (5): c(x,y) = c(y,x) at each pair, hence also at argument
+  // sets by pointwise extension. At ground terms with a value this gives
+  // the empty substitution, including when comparing collection items.
+  // It does not make c one way or choose a binding for a variable.
+  rule [t406-comm-ground-meet]: match(facts(Fu, Di, In, At, Sy),
+      `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))),
+      `kore'App`(F, .KoreSorts, `kore'Patterns`(B, `kore'Patterns`(A, .KorePatterns)))) => matched(.Map)
+    requires (A =/=K B andBool symHasNamed(At, F, #token("comm", "KoreId")))
+     andThenBool (ctorSym(Sy, At, F) andBool lawCommDecl(Sy:Map [ F ] orDefault F))
+     andThenBool lawGround(facts(Fu, Di, In, At, Sy), F, A, B) [priority(26)]
+  // The diagonal law is conditional. Require one element for the operand
+  // (two different elements could also give off-diagonal pairs) and a
+  // value for c itself. Compare at the operand, keeping the written state.
+  rule [t406-idem-ground-state]: match(facts(Fu, Di, In, At, Sy), L:KorePattern,
+      `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(A, .KorePatterns))))
+    => match(facts(Fu, Di, In, At, Sy), L, A)
+    requires (symHasNamed(At, F, #token("idem", "KoreId")) andBool notBool headedBy(L, F))
+     andThenBool (ctorSym(Sy, At, F) andBool lawCommDecl(Sy:Map [ F ] orDefault F) andBool fcPlain(facts(Fu, Di, In, At, Sy), L))
+     andThenBool lawGround(facts(Fu, Di, In, At, Sy), F, A, A) [priority(27)]
+  syntax Bool ::= lawGround(Facts, KoreSymbolId, KorePattern, KorePattern) [function, total, symbol(lawGround)]
+  rule lawGround(Fa, F:KoreSymbolId, A:KorePattern, B:KorePattern)
+    => fcPlain(Fa, A) andThenBool fcPlain(Fa, B) andThenBool
+       (oneValueWhy(Fa, F) ==K noWhy andBool termsValuesWhy(Fa, ListItem(A) ListItem(B)) ==K noWhy
+        andBool someIn(Fa, A) ==K noWhy andBool someIn(Fa, B) ==K noWhy)
   // A forced equality (FORCEDEQ, section 5, "forced equalities", after the carrier bound's check): L and T, two ground terms of plain
   // symbols, are one set in every model of the text (forcedRecord's sources, each argued at its
   // rule). Every element of T is then L's, the empty valuation (L is ground). The guard keeps the
@@ -10004,7 +10048,8 @@ module KORE-NATIVE
   // splits on it (the one such verdict, or each of several a ground left side split on: splitOnly,
   // undecidedAt): then the end is conditioned (CONDNF).
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, Lo, Q, Seen, Fs, FL)
-        => undecidedAt(splitOnly(openVerdicts(Res, Lo), splitCount(Cx, Sg, Rs, T, Lo), splitAt(Cx, Sg, Rs, T, Lo), reqSplitAt(Cx, Sg, Rs, openNum(Res, Lo), T)),
+        => undecidedAt(injEnd(splitOnly(openVerdicts(Res, Lo), splitCount(Cx, Sg, Rs, T, Lo), splitAt(Cx, Sg, Rs, T, Lo), reqSplitAt(Cx, Sg, Rs, openNum(Res, Lo), T)),
+                              whyAnswer(relevantWhy(Res, Lo)), Cx, Rs, Sg, T),
                        whyAnswer(relevantWhy(Res, Lo)), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>
     requires relevantWhy(Res, Lo) =/=K noWhy andBool reqStopsAt(Res,Lo) ==K vals(.List)
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, noLeast, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>
@@ -13410,6 +13455,8 @@ module KORE-NATIVE
   // and a Set concatenation of overlapping operands has no value (kk:t35-set-concat-overlap), so
   // the states seen are a union, as the search means them: a state seen is spared a second visit
   // (SETAUDIT).
+  // a8's merge of BURN-T423 and BURN-INJ: BURN-INJ's injEnd is a source of the Split (injFinals, below);
+  // the noSplit case is BURN-T423's, whose last resort is the ticket (stopEnd).
   rule [t423-condnf-ticket]: <k> undecidedAt(noSplit, A:Answer, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, _) => ended(lastMeet(Cx, Rs, Sg, T, Q, Seen, Fs, A)) ... </k>
   // A match that supplies one witness need not determine the frame read
   // by the result. At a ground source, quantify over every such witness
@@ -13483,6 +13530,29 @@ module KORE-NATIVE
           ListItem(canonPred(cxSy(Cx), cxAt(Cx), condMeet(S, subst(V |-> `kore'App`(U, .KoreSorts, .KorePatterns), L), T))))))
   rule emptyFrame(_, _, _, _, _, _, _, _, A:Answer) => stopEnd(A) [owise]
   rule framePair(D:KorePattern, P:KorePattern) => finalsEnd(SetItem(D) |Set SetItem(P), ListItem(D) ListItem(P))
+  // t841 (4),(8): no convention picks one of several injection symbols.
+  // For a sole ground rewrite L => R with one final result, t423's
+  // two branches follow directly, even when the injected state has no
+  // monomorphic head (use R's sort), or a held key may denote nothing.
+  // Every element of T outside L is final. The meet contributes exactly
+  // R if nonempty. No definedness of T or one-way fact is assumed.
+  // Use only the bare ground state and the ungated rule with a proved
+  // singleton result apart from L. Leave general search to the split above.
+  syntax Split ::= injEnd(Split, Answer, Ctx, List, Map, KorePattern) [function, total, symbol(injEnd)]
+                 | injEndAt(CondSort, KorePattern, KorePattern) [function, total, symbol(injEndAt)]
+                 | injFinals(KoreSort, KorePattern, KorePattern) [symbol(injFinals)]
+  rule injEnd(noSplit, unsupported(W), Cx, ListItem(rl(_, L:KorePattern, R:KorePattern)), Sg, T:KorePattern)
+    => injEndAt(stateSort(cxSy(Cx), R), L, R)
+    requires (W ==String ticketUnstated() orBool W ==String ticketInj() orBool unsupported(W) ==K silentAnswer())
+     andThenBool (notBool pCond in_keys(Sg) andBool injSymIn(cxAt(Cx), symIds(cxAt(Cx))) ==K severalSyms)
+     andThenBool (L ==K lhsTerm(L) andBool lhsReq(L) ==K noReq andBool appTerm(L, true)
+                  andBool freeVars(L, .Set) ==K .Set andBool freeVars(T, .Set) ==K .Set andBool fcPlain(cxFa(Cx), R))
+     andThenBool (valuesIn(cxFa(Cx), R) ==K noWhy andBool someIn(cxFa(Cx), R) ==K noWhy andBool match(cxFa(Cx), L, R) ==K apart)
+  rule injEnd(D, _, _, _, _, _) => D [owise]
+  rule injEndAt(condSortOf(S:KoreSort), L:KorePattern, R:KorePattern) => injFinals(S, L, R)
+  rule injEndAt(_, _, _) => noSplit [owise]
+  rule <k> undecidedAt(injFinals(S:KoreSort, L:KorePattern, R:KorePattern), A:Answer, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, ListItem(condCut(noConds, S, L, T, A)) ListItem(condUnder(noConds, S, condMeet(S, L, T), R, A)) Q, Seen, Fs, FL) ... </k>
   rule [t423-condnf-split]: <k> undecidedAt(split(L:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, unseen(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),
                    condSeen(Sg, Seen, condQueue(S, A, Q)) |Set listSet(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A))), Fs, FL) ... </k>
@@ -18505,6 +18575,17 @@ module KORE-NATIVE
     => bindIns(Cx, Sg, Stk, markLoose(Th:Map [ `kore'ElemVar`(Y, S) <- Th:Map [ `kore'ElemVar`(X, S) ] ], `kore'ElemVar`(Y, S), looseOf(Th, `kore'ElemVar`(X, S))), Cs,
                Rest ListItem(\equals { S1 , S2 } ( `kore'ElemVar`(X, S) , `kore'ElemVar`(Y, S) )), J)
     requires wLive(Th, `kore'ElemVar`(Y, S)) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool `kore'ElemVar`(X, S) in_keys(Th)
+  // A decoded Bool or Int literal is one element (t405). As with X above,
+  // Y must take that value throughout its scope. Leave the equality to
+  // judgeRest, including where a second conjunct also fixes Y.
+  rule bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S:KoreSort , R:KoreSort } ( `kore'ElemVar`(Y:KoreId, S) , \dv { S } ( L:KoreString ) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- \dv { S } ( L ) ], Cs,
+               Rest ListItem(\equals { S , R } ( `kore'ElemVar`(Y, S) , \dv { S } ( L ) )), J)
+    requires wLive(Th, `kore'ElemVar`(Y, S)) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool hbHasVal(hbLit(litOf(cxAt(Cx), S, L)))
+  rule bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S:KoreSort , R:KoreSort } ( \dv { S } ( L:KoreString ) , `kore'ElemVar`(Y:KoreId, S) )) Cs, Rest, J)
+    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- \dv { S } ( L ) ], Cs,
+               Rest ListItem(\equals { S , R } ( \dv { S } ( L ) , `kore'ElemVar`(Y, S) )), J)
+    requires wLive(Th, `kore'ElemVar`(Y, S)) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool hbHasVal(hbLit(litOf(cxAt(Cx), S, L)))
   // EQWIT2 (astra EQWIT-06): \equals(A, B) of two element variables valued at one term, one bound
   // loosely (loose, EQONEWAY: the premise may hold at another value of it) and the other one way. At
   // every valuation where the conjunction holds, this conjunct holds, so A's element is B's, and B's
@@ -18858,7 +18939,54 @@ module KORE-NATIVE
   // scope's marks closed (wFreeze).
   // The scope's binders, in the order they are met, are listed (Bs) for wFreeze to close.
   syntax PJ ::= exScope(Ctx, Map, List, Map, List, List, List) [function, total, symbol(exScope)]   // .., Th, Bs, the conjuncts kept, the conjuncts to read
-  rule exScope(Cx, Sg, Stk, Th, Bs, Ks, .List) => conjIn(Cx, Sg, Stk, Th, Ks, Bs)
+  rule exScope(Cx, Sg, Stk, Th, Bs, Ks, .List) => exBody(Cx, Sg, Stk, Th, Bs, Ks)
+  // t750 (4): one valuation for the whole meet. A necessary equality can
+  // bind its witness here even if it occurs below a connective. Keep the
+  // original predicates to judge at that same valuation.
+  syntax PJ ::= exBody(Ctx, Map, List, Map, List, List) [function, total, symbol(exBody)]
+  rule exBody(Cx, Sg, Stk, Th, Bs, Ks) => conjIn(Cx, Sg, Stk, Th, Ks exNeeds(Ks), Bs) [owise]
+  // t745, t746: a nonempty intersection requires every factor nonempty.
+  // A union with only one non-bottom operand requires that operand.
+  // Membership and equality between element variables both require equality.
+  // Stop at any other connective, in particular another binder or negation.
+  syntax List ::= exNeeds(List) [function, total, symbol(exNeeds)]
+                | exFactors(List) [function, total, symbol(exFactors)]
+                | exOnly(List) [function, total, symbol(exOnly)]
+  rule exNeeds(.List) => .List
+  rule exNeeds(ListItem(\ceil { _:KoreSort , _:KoreSort } ( P:KorePattern )) L) => exFactors(conjOf(P)) exNeeds(L)
+  rule exNeeds(ListItem(\or { _:KoreSort } ( Ps:KorePatterns )) L) => exOnly(dropBottoms(disjAll(Ps))) exNeeds(L)
+  rule exNeeds(ListItem(_) L) => exNeeds(L) [owise]
+  rule exOnly(ListItem(P:KorePattern)) => exFactors(conjOf(P))
+  rule exOnly(_) => .List [owise]
+  rule exFactors(.List) => .List
+  rule exFactors(ListItem(\in { S:KoreSort , R:KoreSort } ( `kore'ElemVar`(X:KoreId, S) , `kore'ElemVar`(Y:KoreId, S) )) L)
+    => ListItem(\equals { S , R } ( `kore'ElemVar`(X, S) , `kore'ElemVar`(Y, S) )) exFactors(L)
+  rule exFactors(ListItem(\equals { S:KoreSort , R:KoreSort } ( `kore'ElemVar`(X:KoreId, S) , `kore'ElemVar`(Y:KoreId, S) )) L)
+    => ListItem(\equals { S , R } ( `kore'ElemVar`(X, S) , `kore'ElemVar`(Y, S) )) exFactors(L)
+  rule exFactors(ListItem(C) L) => exNeeds(ListItem(C)) exFactors(L) [owise]
+
+  // For a sole negated conjunction one false factor suffices. If a factor
+  // equates the binder to another variable, choose a different element.
+  // Bool and Int have at least two elements. Else require a named witness
+  // apart from the other variable's value, as for a floor (witApart).
+  syntax Bool ::= exDifferent(Ctx, Map, KorePattern, List) [function, total, symbol(exDifferent)]
+                | exOther(Ctx, Map, KorePattern, KorePattern, KorePattern, KoreSort) [function, total, symbol(exOther)]
+                | exNamed(Ctx, KItem, KoreSort) [function, total, symbol(exNamed)]
+  rule exBody(Cx, _, _, Th, ListItem(V:KorePattern), ListItem(\not { _:KoreSort } ( P:KorePattern )))
+    => pj(wFreeze(Th, ListItem(V)), jHolds)
+    requires exDifferent(Cx, Th, V, conjOf(P))
+  rule exDifferent(_, _, _, .List) => false
+  rule exDifferent(Cx, Th, V:KorePattern, ListItem(\equals { S:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S) , `kore'ElemVar`(Y:KoreId, S) )) L)
+    => exOther(Cx, Th, V, `kore'ElemVar`(X, S), `kore'ElemVar`(Y, S), S)
+       orElseBool exOther(Cx, Th, V, `kore'ElemVar`(Y, S), `kore'ElemVar`(X, S), S)
+       orElseBool exDifferent(Cx, Th, V, L)
+  rule exDifferent(Cx, Th, V:KorePattern, ListItem(_) L) => exDifferent(Cx, Th, V, L) [owise]
+  rule exOther(Cx, Th, V:KorePattern, A:KorePattern, B:KorePattern, S:KoreSort)
+    => (V ==K A andBool V =/=K B andBool B in_keys(Th)) andThenBool
+       ((domainSort(cxAt(Cx), S, "BOOL.Bool") orBool domainSort(cxAt(Cx), S, "INT.Int"))
+        orElseBool exNamed(Cx, Th:Map [ B ] orDefault noValuation(), S))
+  rule exNamed(Cx, P:KorePattern, S:KoreSort) => witApart(cxFa(Cx), P, S, cxSy(Cx), symIds(cxAt(Cx)))
+  rule exNamed(_, _, _) => false [owise]
   rule [eqwit-exists-merge]: exScope(Cx, Sg, Stk, Th, Bs, Ks, ListItem(\exists { _:KoreSort } ( `kore'ElemVar`(Z:KoreId, S:KoreSort) , Q:KorePattern )) Cs)
     => exScope(Cx, Sg, Stk, exBind(Th, `kore'ElemVar`(Z, S)), Bs ListItem(`kore'ElemVar`(Z, S)), Ks, conjOf(Q) Cs)
     requires notBool exWit(`kore'ElemVar`(Z, S)) in_keys(Th) andBool notBool `kore'ElemVar`(Z, S) in freeVarsAll(Ks Cs, .Set)
@@ -35566,6 +35694,33 @@ module KORE-NATIVE
                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), Xs:KorePatterns) , `kore'ElemVar`(V, S) ) ))
     => facts(Fu |Set SetItem(inst(F, `kore'Sorts`(S1, Ss))), Di, In, schemaAt(At, F, `kore'Sorts`(S1, Ss)), Sy)
     requires distinctVars(Xs, SetItem(V)) andBool notBool inst(F, `kore'Sorts`(S1, Ss)) in Fu
+  // These sentences concern particular terms or sorts. None states
+  // apartness of two heads, or injectivity of any symbol (t399, t401).
+  // factInst runs on stated axioms after the claim and erratum filters.
+  syntax DPair ::= groundApart(KorePattern, KorePattern) [symbol(groundApart)]
+                 | singletonSort(KoreSort) [symbol(singletonSort)]
+                 | leftImage(KoreSymbolId, KoreSymbolId, KoreSorts) [symbol(leftImage)]
+  rule factInst(facts(Fu, Di, In, At, Sy), \not { _:KoreSort } ( \and { _:KoreSort } ( Ps:KorePatterns ) ))
+    => facts(Fu, Di |Set groundExclusion(facts(Fu, Di, In, At, Sy), dropTops(conjAll(Ps))), In, At, Sy)
+  syntax Set ::= groundExclusion(Facts, List) [function, total, symbol(groundExclusion)]
+  rule groundExclusion(Fa, ListItem(P:KorePattern) ListItem(Q:KorePattern))
+    => SetItem(groundApart(P, Q)) |Set SetItem(groundApart(Q, P))
+    requires (injApp(cxSyOf(Fa), cxAtOf(Fa), P) orBool injApp(cxSyOf(Fa), cxAtOf(Fa), Q))
+     andThenBool (fcPlain(Fa, P) andBool fcPlain(Fa, Q))
+  rule groundExclusion(_, _) => .Set [owise]
+  // t750 (3): distinct free variables range independently over the
+  // nonempty carrier. If they always agree it has exactly one element.
+  rule factInst(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S) , `kore'ElemVar`(Y:KoreId, S) ))
+    => facts(Fu, Di |Set SetItem(singletonSort(S)), In, At, Sy)
+    requires X =/=K Y andBool sortVarsOf(S) ==K .Set
+  // Written projection g(i(X),Y) = i(X), with independent X and Y.
+  // Record only the named instance, irrespective of any subsort convention.
+  rule factInst(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , _:KoreSort } (
+      `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(`kore'ElemVar`(Y:KoreId, S), .KorePatterns))) ,
+      `kore'App`(I:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(`kore'ElemVar`(X:KoreId, D:KoreSort), .KorePatterns)) ))
+    => facts(Fu, Di |Set SetItem(leftImage(G, I, Ss)), In, At, Sy)
+    requires X =/=K Y andBool P ==K `kore'App`(I, Ss, `kore'Patterns`(`kore'ElemVar`(X, D), .KorePatterns))
+     andBool injApp(Sy, At, P) andBool notBool sortsHoldVar(Ss)
   rule factInst(Fa, _) => Fa [owise]
   syntax Map  ::= schemaAt(Map, KoreSymbolId, KoreSorts) [function, total, symbol(schemaAt)]
   syntax List ::= schemasOf(Map, KoreSymbolId)           [function, total, symbol(schemasOf)]
