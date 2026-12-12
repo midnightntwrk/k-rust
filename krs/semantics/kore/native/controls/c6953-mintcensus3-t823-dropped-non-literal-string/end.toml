@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c6953-mintcensus3-t823-dropped-non-literal-string
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MINTCENSUS3, ASTRA VMINT-08); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6953-MINTCENSUS3-T823-DROPPED-NON-LITERAL-STRING"
+argument = '''
+The text: native/controls/c4080-param7-t823-census-no-claim's without its simplification axiom, with an
+alias boot{}(SortM{SortEight}) : S := go that drops its argument. The start is boot{}(\dv{SortM{
+SortEight}}("bad")). "bad" is a string of no MInt literal's form (kk:t427-mint-literal-width (2)-(3);
+admissible in a domain value under kk:t815-dv-outside-domain (2b)'s default): it carries no suffix and
+marks no width. SortEight's name writes none and no MInt literal sits at SortM{SortEight}: the
+instance round{SortEight, Sort16} is of no width, kk:t823-mint-no-width (2)-(5). The start denotes go
+(kk:t480-alias-sort-instance (2)); go steps to c(round{SortEight, Sort16}(5p16)), one element by the
+written one-value sentence, final by the apart axiom (kk:t02-step-successors [ruling.kore] (2)-(3),
+kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblround{SortEight{}, Sort16{}}(\dv{SortM{Sort16{}}}("5p16")))']

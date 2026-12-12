@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c8028-ctlland-t143-unnamed-nan-class-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T143-UNNAMED-NAN-CLASS-UNREAD"
+argument = '''
+The literal NaN denotes one binary64 datum (kk:t90-float-literal-forms (3)). The written functional sentence gives neg(NaN) one value.
+Under neg-nan it is a binary64 NaN, with its particular identity unspecified (kk:t143-float-special-operands, negation (c)).
+No such datum is 1.0, since isNaN distinguishes them (kk:t141-float-thin-formats reason (4)).
+The alternative rest in the negation discussion (d) permits 1.0. In that case the rule at 10 would win and yield e, so t143 bears on the strict end.
+The constructor marks supply the cover of S under kk:t396-ctor-attribute-alone reason (14). The steps need only the written facts about these constructors.
+The written constructor sentences make go, d, e and the c image pairwise disjoint and c injective, each application one-valued.
+The sole step from go gives c(neg(NaN)). The priority 10 pattern misses by injectivity, so the priority 50 variable rule gives d alone (kk:t02-step-successors reasons (1)-(2)).
+No left side holds d. It is final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+open = "kk:t143-float-special-operands"
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { float-neg-nan = "neg-nan" }

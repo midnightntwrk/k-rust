@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c8061-ctlland-ovlfix5b-clean-apart-counted
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "CTRL-OVLFIX5B-CLEAN-APART-COUNTED"
+argument = '''
+The g,p signatures meet at Int.
+The sentence about p and z forbids intersection, by kk:t745-propositional-connectives-quantifiers (2).
+It identifies no elements.
+By kk:t407-overload-uncovered (1),(5), p is least, and all its arguments are uncovered.
+The decided overload-equal reading separates each p-term from the strict lower images in Exp.
+Written injectivity of top now excludes the sole rule and kk:t06-final-configuration (1) leaves the start final.
+Take two disjoint chains under g, starting at the injection and at z, with p(one) the first successor of the injection.
+For covered-only the injection can instead be a fixed point, with the z chain unchanged.
+The distinct reading of kk:t197-overload-ctor contradicts the written equality of inhabited g and p applications.
+Under covered-only the injection can coincide with p(one) and the rule then fires.
+Thus both t197 and t407 matter.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['''Lbltop{}(inj{SortInt{}, SortExp{}}(Lblone{}()))''']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

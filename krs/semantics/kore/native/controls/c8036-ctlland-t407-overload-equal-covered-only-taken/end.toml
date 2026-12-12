@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c8036-ctlland-t407-overload-equal-covered-only-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T407-OVERLOAD-EQUAL-COVERED-ONLY-TAKEN"
+argument = '''
+The single injection i takes V into E by its subsort sentence.
+By kk:t401-inj-ctor-distinct reason (3) and [ruling.kore] (4),(6), a is outside i(V). It is an ordinary constant of E, E is not below V and no overload names a.
+The family has Q at (E,E) and L at (E,V). Their meet is L's signature, so the decided policy selects overload-equal (kk:t407-overload-uncovered reasons (1),(6),(7) and [ruling.kore] (2)).
+The equation identifies Q(x,i(y)) with L(x,y) at every valuation (kk:t197-overload-ctor reasons (1),(4)).
+There is no written apartness between these two heads. The covers list both heads and the injection at E.
+Q(a,a) is uncovered. It shares no element with L under the default, also directly by the written injectivity of Q since a cannot equal i(y).
+Thus the sole rule L(X,Y) => X never applies at the start, a singleton by the written functional sentences. It is final by kk:t06-final-configuration reason (1).
+A model uses free Q trees over the constants and i(v), with L interpreted by the equation.
+For the strict end the distinct reading of either overload point adds disjointness even at covered arguments. This contradicts the written equation and L's one value at (a,v), so those readings give no model (t197 (4), t407 (7)).
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['LblQ{}(Lbla{}(), Lbla{}())']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

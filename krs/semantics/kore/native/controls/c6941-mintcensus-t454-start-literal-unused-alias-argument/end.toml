@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c6941-mintcensus-t454-start-literal-unused-alias-argument
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MINTCENSUS, ASTRA REV6-05); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6941-MINTCENSUS-T454-START-LITERAL-UNUSED-ALIAS-ARGUMENT"
+argument = '''
+The text: native/controls/c6309-survkill-t454-getmint-two-suffix-instance's, without the rewrite
+d(0p16) => go, and with an alias boot{}(SortM{SortW}) : S := go whose argument its right side does
+not use. The start is boot{}(0p16). So the one literal of suffix 16 at SortM{SortW} is the start's,
+in the argument boot drops; 1p8 in go's rewrite is the other literal at that sort.
+Which literals mark the width. kk:t454-sort-parametric-hook-signature [ruling.kore] (4) and reason
+(6): X writes a width wherever an MInt literal sits at SortMInt{X}, "wherever the literal is written,
+a start included, since a start is a pattern over the same signature". The mark is the literal's
+notation, its suffix (the sort of 0p8 is MInt{8}), not a fact of what the pattern denotes. The start as
+written holds 0p16 at SortM{SortW}, so SortW is marked 16 there, and 8 by 1p8 in the rewrite. That
+boot's right side drops its argument (kk:t419-alias-sentence (3) permits an unused formal) changes
+what the start denotes, go, and not what was written. So literals of two suffixes sit at SortM{SortW},
+and SortW's name writes no width.
+The end. The start denotes go, and the run is c6309's from go: go => c(gm{SortW}(cat(el(k(1)),
+el(k(2))), 1p8)). As at c6309, t454 (4) and kk:t427-mint-literal-width (4) leave an X with literals of
+two suffixes unruled (a8's Q35 (c)). Under reading (a) gm{SortW} passes kk:t405-hook-attribute
+[ruling.kore] (2)'s test at width 8 and the end is {c(k(2))}; under reading (b) the hook states nothing
+at gm{SortW}, a function no equation and no one-value sentence covers at this argument, whose value
+rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks. No reading makes {c(k(2))} the end
+in every model: the end is open.
+What this control tells. A census that reads the start after alias expansion loses 0p16, sees one
+suffix at SortM{SortW}, and gives gm{SortW} the reading-(a) value {c(k(2))}, a T3 defect against this
+open end (kore.k section 2, the verdict rule's census over <written>).
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results"]

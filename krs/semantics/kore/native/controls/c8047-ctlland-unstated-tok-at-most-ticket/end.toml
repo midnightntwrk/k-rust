@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c8047-ctlland-unstated-tok-at-most-ticket
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "UNSTATED-TOK-AT-MOST-TICKET"
+argument = '''
+N is a token sort hooked to Int. The string abc is outside Int literal syntax (kk:t529-string2token-hooked-sort reasons (2)-(4)).
+The total production considered by t529 has a one-value obligation. Here s2n carries function alone, so the only count stated is at most one by kk:t244-eq-many-valued-no-functional reason (5).
+When s2n("abc") has one element, the written one-value sentence for c gives exactly one successor, apart from go and final by kk:t02-step-successors [ruling.kore] (2)-(3) and kk:t06-final-configuration reason (1).
+Otherwise the right side is empty by kk:t10-fn-innermost (2). Under applied-blocks, go is still blocked and has no successor. Under undefined-rhs-does-not-block it stays final (kk:t03-applied-rule-blocks reasons (1)-(4)).
+The c application itself denotes precisely the finals under the default in both cases. Its argument already enforces definedness.
+'''
+
+[[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
+finals = ['Lblc{}(Lbls2n{}(\dv{SortT{}}("abc")))']
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

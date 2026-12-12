@@ -1,0 +1,12 @@
+[]
+module C7604-ENDKIND-UND-HELD-DV-BOOL-CARRIER
+  // S is BOOL.Bool by its sort hook: two elements, go one of them
+  hooked-sort SortS{} [hook{}("BOOL.Bool")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{} \rewrites{SortS{}}(Lblgo{}(), Lblc{}(\dv{SortB{}}("True"))) []
+endmodule []

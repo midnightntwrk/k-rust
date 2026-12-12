@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c7604-endkind-und-held-dv-bool-carrier (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND, Astra UND-04c, /artifacts/astra/VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7604-ENDKIND-UND-HELD-DV-BOOL-CARRIER"
+argument = '''
+c44's text with S hooked BOOL.Bool. S has exactly two elements (kk:t405-hook-attribute (3)); go is one of
+them, and every c-term, one element apart from go (written), is the other. D = \dv{B}("True") is no
+Bool literal and may denote any subset (kk:t405-hook-attribute (11)). Where D is nonempty go steps to
+that other element, final (no rule's left side meets it); where D is empty the result is empty and go is
+blocked (kk:t03-applied-rule-blocks, applied-blocks), no final, which c(D) denotes too. So the finals are
+[c(\dv{B}("True"))] in every model.
+kore.k's test (5) read the split gate's undecided meet as a model where c(true) and c(false) are apart;
+since ENDKIND (heldSplitShown) a sort whose hook fixes its carrier withholds it.
+Landed as N3 debt (a8, 2026-12-12, the c6316 form): the text is inside the boundary and owed this end; while
+kore.k answers a ticket here it counts in N3 as a ticket at an owed program.
+What this control tells. Undetermined where the hooked carrier decides the meet (T3).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortB{}}("True"))']

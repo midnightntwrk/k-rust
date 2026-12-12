@@ -1,0 +1,15 @@
+# The end the native kore.k must give the control c8032-ctlland-t399-closure-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T399-CLOSURE-UNREAD"
+argument = '''
+The written subsort sentences give the S to T and T to U injections one value. There is exactly one sortInjection symbol.
+By kk:t399-inj-coherence-convention reason (1) and [ruling.kore] (3)-(5), the relation includes S below U, each injection is one-to-one, and the direct injection equals the composite.
+The direct image of b therefore matches the composite image in the left side (kk:t16-match-inj reason (3)).
+The sole rule gives the composite image of a, equivalently the direct image (kk:t02-step-successors [ruling.kore] (2)-(3)).
+The written separation of a and b survives injection. The successor cannot match again and is the unique final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+finals = ['inj{SortS{}, SortU{}}(Lbla{}())']

@@ -1,0 +1,15 @@
+[]
+module C6951-MINTCENSUS3-T492-START-RAW-LITERAL-EXPANSION-STOP
+  // VMINT-06: a raw é in the start, under a one-operand chain at the unary alias ignore
+  sort SortS{} []
+  sort SortB{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  alias fwd{A}(A, A) : A where fwd{A}(X:A, Y:A) := \rewrites{A} (X:A, Y:A) []
+  alias back{B}(B, B) : B where back{B}(X:B, Y:B) := fwd{B}(Y:B, X:B) []
+  alias ignore{}(SortS{}) : SortS{} where ignore{}(@X:SortS{}) := Lbla{}() []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} back{SortS{}}(Lblb{}(), Lbla{}()) []
+endmodule []

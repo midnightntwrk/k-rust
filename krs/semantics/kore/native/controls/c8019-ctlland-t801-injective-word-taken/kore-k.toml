@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8019-ctlland-t801-injective-word-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The written functional axiom gives k one output per pair. Commutativity identifies k(a,b) and k(b,a) (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)).
+#   With function and no anywhere mark, kk:t801-injective-function-symbol (2), (4) governs k.
+#   Its default withholds injectivity at this law. For instance k may be constantly a on the two-element carrier.
+#   The injective-word reading would require a = b from the common output, contrary to written apartness.
+#   Under the default, binding X to that common output makes g(X,X) match (kk:t17-nonlinear (1)).
+#   The only result d is apart from all g-terms, hence final (kk:t02-step-successors [ruling.kore] (2)–(3), kk:t06-final-configuration (1)).
+
+[inputs]
+DEF = { "$file" = "c8019-ctlland-t801-injective-word-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T801-INJECTIVE-WORD-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

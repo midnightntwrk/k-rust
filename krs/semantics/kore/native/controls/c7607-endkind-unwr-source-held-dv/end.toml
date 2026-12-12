@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c7607-endkind-unwr-source-held-dv (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND, Astra K238-02, vk238/findings.toml); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C7607-ENDKIND-UNWR-SOURCE-HELD-DV"
+argument = '''
+c6287-k224c-projection-free-over-make's text with go unary: go(N) at U, its one-value sentence, go(Y)
+apart from every d-term, and the rewrite go(X) => B, B = d(c(mk(0, k(0)))). The start is go(D),
+D = \dv{N}("x"), no Int literal and constrained by no sentence (kk:t405-hook-attribute (11)), so D may
+denote any subset. Where D is empty, go(D) is empty (an application at the empty set), there is no
+initial state and no final (kk:t07-undefined-initial-term (2)-(3)). Where D is nonempty, every element of
+go(D) matches go(X) and steps to B's one element, final as at c6287. \ceil(D) holds exactly where D is
+nonempty (kk:t746-definedness-equality-membership (1)), so the finals are [\and(B, \ceil(D))] in every
+model. The value is not reached in every model, so the end is not unwritable.
+Since ENDKIND (srcStop) the writer's unwritable stop at a step stands only where the source state is one
+element in every model; here the unwritten ticket stands (outside the boundary, as c6287).
+What this control tells. Unwritable claimed where the source state may denote nothing (T3).
+'''
+
+[[end]]
+finals = ['\and{SortU{}}(Lbld{}(Lblc{}(Lblmk{}(\dv{SortN{}}("0"), Lblk{}(\dv{SortN{}}("0"))))), \ceil{SortN{}, SortU{}}(\dv{SortN{}}("x")))']

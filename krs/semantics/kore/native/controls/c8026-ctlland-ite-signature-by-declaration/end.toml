@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c8026-ctlland-ite-signature-by-declaration
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "ITE-SIGNATURE-BY-DECLARATION"
+argument = '''
+By kk:t454-sort-parametric-hook-signature reasons (1),(2),(4) and [ruling.kore] (2)-(3), substitute N for both X and Y. The resulting (Bool, Int, Int) to Int signature passes.
+The declaration makes no totality claim at unequal instances. In particular the text requires no value of sort S for an Int alternative at pick{S,N}.
+All three operands are singletons. By kk:t336-ite-own-hook reasons (2)-(3) and kk:t32-keq-ite (4)-(5), the false test selects the third operand, 2.
+The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("2"))']

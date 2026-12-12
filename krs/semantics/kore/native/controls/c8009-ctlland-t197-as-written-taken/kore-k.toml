@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8009-ctlland-t197-as-written-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The written pair V below E makes sumEI the more specific member in the second argument.
+#   The family closes at that member. The overload axiom gives sumEI(a,v) = sumEE(a,inj(v)) (kk:t197-overload-ctor (1), (4), kk:t407-overload-uncovered (1)–(2), (7)).
+#   No exclusion separates the family members. Both have written one-value and injectivity sentences.
+#   A model has V = {v} and E the finite binary sumEE trees over a, c and inj(v), with sumEI(x,v) interpreted as sumEE(x,inj(v)).
+#   The two injectivity sentences and both covers hold. Either distinct reading would instead separate the two nonempty sides of the written equality and preclude a model.
+#   Under the overload-equal defaults the rule binds X to a and Y to inj(v), so the sole successor is c (kk:t02-step-successors [ruling.kore] (2)–(3)).
+#   The written exclusion of c from every sumEE image makes c final (kk:t06-final-configuration (1)).
+
+[inputs]
+DEF = { "$file" = "c8009-ctlland-t197-as-written-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T197-AS-WRITTEN-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

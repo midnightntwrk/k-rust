@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8047-ctlland-unstated-tok-at-most-ticket.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   N is a token sort hooked to Int. The string abc is outside Int literal syntax (kk:t529-string2token-hooked-sort reasons (2)-(4)).
+#   The total production considered by t529 has a one-value obligation. Here s2n carries function alone, so the only count stated is at most one by kk:t244-eq-many-valued-no-functional reason (5).
+#   When s2n("abc") has one element, the written one-value sentence for c gives exactly one successor, apart from go and final by kk:t02-step-successors [ruling.kore] (2)-(3) and kk:t06-final-configuration reason (1).
+#   Otherwise the right side is empty by kk:t10-fn-innermost (2). Under applied-blocks, go is still blocked and has no successor. Under undefined-rhs-does-not-block it stays final (kk:t03-applied-rule-blocks reasons (1)-(4)).
+#   The c application itself denotes precisely the finals under the default in both cases. Its argument already enforces definedness.
+
+[inputs]
+DEF = { "$file" = "c8047-ctlland-unstated-tok-at-most-ticket.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "UNSTATED-TOK-AT-MOST-TICKET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2n\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abc\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

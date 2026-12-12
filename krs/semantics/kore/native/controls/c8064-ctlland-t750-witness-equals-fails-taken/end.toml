@@ -1,0 +1,15 @@
+# The end the native kore.k must give the control c8064-ctlland-t750-witness-equals-fails-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "CTRL-T750-WITNESS-EQUALS-FAILS-TAKEN"
+argument = '''
+By kk:t750-element-variable (2),(4), each assignment to X supplies the witness Y = X.
+Thus the first premise holds at a and everywhere else, so the 10 equation applies by kk:t11-eq-applies (1).
+By kk:t12-eq-priority-owise (1)-(3) the unmarked 50 equation is restricted away everywhere.
+The constant function with value c satisfies the sentences.
+The start denotes c, and in the absence of rewrites that is the only final by kk:t06-final-configuration (1).
+'''
+
+[[end]]
+finals = ['Lblc{}()']
