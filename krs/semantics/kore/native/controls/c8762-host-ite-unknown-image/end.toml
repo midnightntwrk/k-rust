@@ -1,0 +1,11 @@
+module = "UNKNOWN"
+argument = '''
+No sentence fixes the self instance of inj. Without a subsort pair it may be empty or the identity (kk:t413-inj-no-subsort-pair (2)-(3)).
+Take the integers and booleans with the ordinary conditional. With the empty relation the start has no value by kk:t30-hooks-strict, refuting the final 1.
+With the identity relation all three arguments have an element and the start denotes 1 by kk:t32-keq-ite, refuting an empty end.
+In every model the start denotes 1 exactly where the image of 2 has an element and denotes nothing elsewhere.
+No rewrite applies, so the start itself denotes exactly the finals (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblite{SortN{}}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), inj{SortN{}, SortN{}}(\dv{SortN{}}("2")))']

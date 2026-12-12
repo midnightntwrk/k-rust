@@ -1,0 +1,15 @@
+module = "MAIN"
+argument = '''
+R10-HOST-01. At (true, 1, 2) each argument is a singleton by kk:t405-hook-attribute (D).
+The priority-40 equation therefore witnesses A_50 by reflexive membership (kk:t746-definedness-equality-membership (1), kk:t12-eq-priority-owise).
+The 50 equation states nothing and the 40 equation agrees with kk:t32-keq-ite.
+There is no subsort pair or one-value sentence for inj. Even at the self pair its interpretation may be empty by kk:t413-inj-no-subsort-pair (2)-(3).
+Take the integers, the booleans, the ordinary conditional at each instance and every injection everywhere empty.
+This satisfies the negative axiom and both restricted equations, and refutes the previous final 1.
+In every model the negation holds at every valuation of X, so the image of 2 is empty (kk:t750-element-variable (3), kk:t745-propositional-connectives-quantifiers (2)).
+The start uses that image as its third argument. Even an unchosen branch is strict by kk:t30-hooks-strict (1).
+There is no initial element and hence no final by kk:t07-undefined-initial-term (3).
+'''
+
+[[end]]
+finals = []

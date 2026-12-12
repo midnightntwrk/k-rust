@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8761-host-ite-other-image.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The negative axiom makes only the self instance empty (kk:t413-inj-no-subsort-pair (2)).
+#   The apparent negation at the Bool to Int instance is a claim by kk:t217-simp-ens and contributes no sentence.
+#   At this instance the existential equality gives exactly one result for each Boolean by kk:t750-element-variable and kk:t746-definedness-equality-membership.
+#   For example map both booleans to zero and leave the self instance empty.
+#   Thus the unchosen first branch has an element in every model. The condition is false, so the conditional denotes 3 by kk:t30-hooks-strict and kk:t32-keq-ite.
+#   No rewrite applies (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8761-host-ite-other-image.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "OTHER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\"))))" } }]
