@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c7673-endkind2-keq-overload-member-sift (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND2, Astra NOMODEL-04, /artifacts/astra/VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7673-ENDKIND2-KEQ-OVERLOAD-MEMBER-SIFT"
+argument = '''
+The text: sorts A, S, K and B hooked BOOL.Bool; A a subsort of S (inj{A, S}); a, b : -> A, each stated
+one element and stated apart; k : -> K with functional{}(); q : S -> K with constructor{}() and
+functional{}(); p : A -> K with function{}() and total{}(); eqk : K, K -> B hooked KEQUAL.eq. The
+overload axiom q(inj(X)) = p(X) with symbol-overload{}(q, p), and the hook sentence
+eqk(q(inj(a)), q(inj(b))) = true. No rewrite axiom; the start eqk(k, k).
+What the axioms state. q is a member of an overload family (its name is among the arguments of a
+symbol-overload{}() attribute), and kk:t396-ctor-attribute-alone [ruling.kore] states no no-confusion
+for such a member under any reading, so q(inj(a)) and q(inj(b)) need not be apart. k is not a
+constructor, and no sentence states k apart from q's values. eqk is KEQUAL's equality
+(kk:t340-hook-eq-values): true exactly where its two arguments are one element.
+The models. A = {0, 1}, S = {u, v} with inj 0 -> u, 1 -> v, K = {k}, q and p constantly k, B = {true,
+false}, eqk the equality: the overload axiom, q's and k's one value, p's totality and the hook sentence
+(k = k, true) all hold. In every model k is one element and eqk(k, k) is true, which steps nowhere:
+the end is [true].
+What kore.k answers (measured): [true] since ENDKIND2 (the KEQUAL sift runs after the conventions
+install the overload family, keqCx). Before ENDKIND2 it answered nomodel({kk:t340-hook-eq-values}), a
+T3: the sift ran before overloadNamed(q) was in the facts, read q's values apart by t396, judged the
+hook sentence false and read that as no model.
+'''
+
+[[end]]
+finals = ['\dv{SortB{}}("true")']

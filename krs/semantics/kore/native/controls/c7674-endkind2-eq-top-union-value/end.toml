@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c7674-endkind2-eq-top-union-value (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND2, the value twin of Astra NOMODEL-01); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7674-ENDKIND2-EQ-TOP-UNION-VALUE"
+argument = '''
+The text: a sort S with a and b, each stated one element and stated apart; f : S -> S carrying
+function{}() alone; one unmarked equation axiom f(\top) = b. No rewrite axiom; the start f(a).
+What the axiom states. Its argument \top denotes the whole carrier (kk:t124-rule-lhs-top (2)) and an
+application to a set is the union of its applications, so it states that the union of f(x) over every
+x is b's element: each f(x) is empty or b's element (function{}() bounds it at one,
+kk:t244-eq-many-valued-no-functional), and some f(x) is b's. It does not state f(a) = b.
+The models. S = {0, 1}, a = 0, b = 1: f(0) = {1}, f(1) = {1} is a model, and so is f(0) empty, f(1) =
+{1}. So f(a) is b's element in one model and empty in the other. The start f(a) steps nowhere, so in
+each model the finals are the elements f(a) denotes, and the pattern f(a) denotes exactly them in
+every model: the end is [f(a)] (../SCHEMA.md 2.3, "A value the text names none of").
+What kore.k answers (measured): KK-WAVE0-S2-CONNECTIVE since ENDKIND2 (rule
+[endkind2-eq-top-union]). Before ENDKIND2 it answered {b}, a T3: the second model's finals are none.
+'''
+
+[[end]]
+finals = ["Lblf{}(Lbla{}())"]
