@@ -10097,7 +10097,7 @@ module KORE-NATIVE
        andBool appTerm(P, false)
        andBool hasListWriter(cxAt(Cx), `kore'Patterns`(P, .KorePatterns))
   rule startStop(Cx, .List, Sg, St, P:KorePattern, evStop(unsupported(T)))
-    => rangeStopped(Cx, Sg, P, emptyArgument(St, `kore'Patterns`(P, .KorePatterns)))
+    => rangeStopped(Cx, Sg, P, emptyArgumentIn(St, `kore'Patterns`(P, .KorePatterns)))
     requires T ==String ticketRangeArg() andBool appTerm(P, false)
   // With exactly one rule r(X) => a, X an element variable, every element
   // of r(empty) steps to a. The functional facts ensure both applications
@@ -10121,12 +10121,13 @@ module KORE-NATIVE
   syntax KItem ::= rangeStopped(Ctx, Map, KorePattern, Bool) [function, total, symbol(rangeStopped)]
   rule rangeStopped(_, _, _, true) => ended(finalsEnd(.Set, .List))
   rule rangeStopped(Cx, Sg, P:KorePattern, false) => collFinal(Cx, Sg, P)
-  syntax Bool ::= emptyArgument(List, KorePatterns) [function, total, symbol(emptyArgument)]
+  // a8's merge: renamed from emptyArgument, a name BURN-EQ's emptyArgument(KorePatterns, List) also takes.
+  syntax Bool ::= emptyArgumentIn(List, KorePatterns) [function, total, symbol(emptyArgumentIn)]
                 | emptyInstance(List, KoreSymbolId, KoreSorts) [function, total, symbol(emptyInstance)]
-  rule emptyArgument(_, .KorePatterns) => false
-  rule emptyArgument(St, `kore'Patterns`(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, As:KorePatterns), Ps:KorePatterns))
-    => emptyInstance(St, F, Ss) orBool emptyArgument(St, As) orBool emptyArgument(St, Ps)
-  rule emptyArgument(St, `kore'Patterns`(_, Ps:KorePatterns)) => emptyArgument(St, Ps) [owise]
+  rule emptyArgumentIn(_, .KorePatterns) => false
+  rule emptyArgumentIn(St, `kore'Patterns`(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, As:KorePatterns), Ps:KorePatterns))
+    => emptyInstance(St, F, Ss) orBool emptyArgumentIn(St, As) orBool emptyArgumentIn(St, Ps)
+  rule emptyArgumentIn(St, `kore'Patterns`(_, Ps:KorePatterns)) => emptyArgumentIn(St, Ps) [owise]
   rule emptyInstance(.List, _, _) => false
   rule emptyInstance(ListItem(stated(.KoreSortVars, \not { _:KoreSort } (
          `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns)) ), _)) _, F, Ss) => true
