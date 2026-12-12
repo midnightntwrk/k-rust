@@ -248,6 +248,7 @@ export interface Verdict {
   released: string[];       // COUNT_RELEASE: the ids rule 1b asks only through a released rule
   releaseFault?: string;    // COUNT_RELEASE: why a [[count_release]] record does not stand
   exempt?: string;
+  skipped?: string;         // a start the binding refuses as invalid KORE, beside a refused strict end: no count to check
 }
 
 // COUNT_RELEASE: the rewrite axioms a control's [[count_release]] records name (indices into the
@@ -412,7 +413,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
     startP = binding.parseKore(start).kore.term;
   } catch (e) {
     if (strictForm !== "refused") throw e;
-    return { id, namingParts, writtenFixes, kind: "none", required: [], named: [], strictForm, missing: [], terms: [], reachedOnly: [], surplus: [], readers: [], exactBeside: false, released: [] };
+    return { id, namingParts, writtenFixes, kind: "none", required: [], named: [], strictForm, missing: [], terms: [], reachedOnly: [], surplus: [], readers: [], exactBeside: false, released: [], skipped: `${e}` };
   }
   const startKey = canon(startP);
   const stepped = axioms.some((ax: P) => rewriteRight(ax) !== null);
@@ -743,7 +744,8 @@ function main(): void {
   }
   if (json) process.stdout.write(JSON.stringify(out, null, 1) + "\n");
   const rel = out.filter((v) => v.released.length > 0 && v.releaseFault === undefined).map((v) => v.id);
-  process.stderr.write(`countopen.ts: ${ids.length} controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held; ${rel.length} released by [[count_release]]${rel.length ? ` (${rel.join(", ")})` : ""}; ${failed} fail\n`);
+  const skipped = out.filter((v) => v.skipped !== undefined).map((v) => v.id);
+  process.stderr.write(`countopen.ts: ${ids.length} controls; ${out.filter((v) => v.kind === "count").length} count, ${out.filter((v) => v.kind === "held").length} held; ${rel.length} released by [[count_release]]${rel.length ? ` (${rel.join(", ")})` : ""}; ${skipped.length} skipped, a start no valid KORE beside a refused end${skipped.length ? ` (${skipped.join(", ")})` : ""}; ${failed} fail\n`);
   if (check && failed > 0) process.exit(1);
 }
 

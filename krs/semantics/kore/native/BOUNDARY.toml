@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1720; inside 985, outside 452, unjudged 283.
+# Programs: 1727; inside 986, outside 455, unjudged 286.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -9091,6 +9091,57 @@ id = "native/controls/c712-req-judged-after-empty"
 verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C712-REQ-JUDGED-AFTER-EMPTY#3: SortS{}, Lblgo, Lblc, Lbld" },
+]
+
+[[program]]
+id = "native/controls/c7120-keeps2-parametric-instance-result-collapse-over-make"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (one-way) at C7120-KEEPS2-PARAMETRIC-INSTANCE-RESULT-COLLAPSE-OVER-MAKE#6: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C7120-KEEPS2-PARAMETRIC-INSTANCE-RESULT-COLLAPSE-OVER-MAKE#6: SortKItem{}, Lblk, Lblg" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (application) at C7120-KEEPS2-PARAMETRIC-INSTANCE-RESULT-COLLAPSE-OVER-MAKE#26" },
+]
+
+[[program]]
+id = "native/controls/c7121-keeps2-twohook-unit-writes-empty"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (one-way) at C7121-KEEPS2-TWOHOOK-UNIT-WRITES-EMPTY#5: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C7121-KEEPS2-TWOHOOK-UNIT-WRITES-EMPTY#5: SortKItem{}, Lblk, Lblg" },
+]
+
+[[program]]
+id = "native/controls/c7122-keeps2-push-empty-tail-writes-element"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (one-way) at C7122-KEEPS2-PUSH-EMPTY-TAIL-WRITES-ELEMENT#5: Lblk" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C7122-KEEPS2-PUSH-EMPTY-TAIL-WRITES-ELEMENT#5: SortKItem{}, Lblk, Lblg" },
+]
+
+[[program]]
+id = "native/controls/c7123-keeps2-push-empty-tail-unit-key-inside"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7124-keeps2-anywhere-same-head-top-subtree"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7124-KEEPS2-ANYWHERE-SAME-HEAD-TOP-SUBTREE#2: SortA{}, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7125-keeps2-held-dv-sort-instance-stated"
+verdict = "unjudged"
+reasons = [
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (equals>equals(dv)) at C7125-KEEPS2-HELD-DV-SORT-INSTANCE-STATED#13" },
+]
+
+[[program]]
+id = "native/controls/c7126-keeps2-simplification-nojunk-not-coverage"
+verdict = "unjudged"
+reasons = [
+  { kind = "overload-member-fact", count = 1, first = "overload-member-fact (apart) at C7126-KEEPS2-SIMPLIFICATION-NOJUNK-NOT-COVERAGE#4: LbldblExp, Lble" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7126-KEEPS2-SIMPLIFICATION-NOJUNK-NOT-COVERAGE#4: SortExp{}, LbldblExp" },
 ]
 
 [[program]]
