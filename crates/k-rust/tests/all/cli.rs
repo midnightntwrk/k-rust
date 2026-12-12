@@ -36842,3 +36842,77 @@ endmodule []
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Separate CLI processes must agree on every payload, including spans and the manifest.
+/// Mark the entries so silently reparsing and replacing them cannot pass as a warm hit.
+#[cfg(target_os = "linux")]
+#[test]
+fn kcompile_bubble_cache_preserves_every_artifact_across_processes() {
+    let (root, definition) = fixture();
+    let cache = root.join("cache");
+    let compile = |output: &str, cached: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command
+            .env_remove("KRUST_RULE_PARSE_CACHE")
+            .env_remove("KRUST_TYPE_INFERENCE_MODE");
+        if cached {
+            command.env("KRUST_RULE_PARSE_CACHE", &cache);
+        }
+        let directory = root.join(output);
+        let result = command
+            .arg("kcompile")
+            .arg(&definition)
+            .args(["-m", "MAIN", "-o"])
+            .arg(&directory)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let files = fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                (entry.file_name(), fs::read(entry.path()).unwrap())
+            })
+            .collect::<BTreeMap<_, _>>();
+        assert!(files.contains_key(&OsString::from("runtime.json")));
+        (files, result.stdout, result.stderr)
+    };
+    let expected = compile("uncached", false);
+    assert_eq!(expected, compile("cold", true));
+    let entries = || {
+        fs::read_dir(&cache)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect::<BTreeSet<_>>()
+    };
+    let cold = entries();
+    assert!(!cold.is_empty());
+    for path in &cold {
+        assert_eq!(path.extension().unwrap(), "bubble");
+        fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH)
+            .unwrap();
+    }
+    assert_eq!(expected, compile("warm", true));
+    assert_eq!(cold, entries());
+    for path in &cold {
+        assert_eq!(
+            fs::metadata(path).unwrap().modified().unwrap(),
+            std::time::UNIX_EPOCH
+        );
+    }
+    let damaged = cold.first().unwrap();
+    let mut bytes = fs::read(damaged).unwrap();
+    bytes[0] ^= 1;
+    fs::write(damaged, &bytes).unwrap();
+    assert_eq!(expected, compile("warm", true));
+    assert_ne!(bytes, fs::read(damaged).unwrap());
+    fs::remove_dir_all(root).unwrap();
+}

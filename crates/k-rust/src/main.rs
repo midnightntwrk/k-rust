@@ -2508,14 +2508,29 @@ fn load_definition_impl(
             Ok::<_, Box<dyn Error>>((resolver, entry, load_options))
         })?;
     let loaded = match selection {
-        SourceLoad::Compilation { syntax_module } => load_for_compilation_timed(
-            entry,
-            &options.module,
-            syntax_module,
-            &mut resolver,
-            &load_options,
-        )
-        .map(|(loaded, syntax, timings)| (loaded, Some(syntax), timings)),
+        SourceLoad::Compilation { syntax_module } => {
+            let cache = env::var_os("KRUST_RULE_PARSE_CACHE")
+                .filter(|path| !path.is_empty())
+                .and_then(|path| {
+                    let settings =
+                        format!("{options:?} {backend:?} {syntax_module:?} {load_options:?}");
+                    k_rust::inner::BubbleParseCache::for_kcompile(path.into(), &settings)
+                });
+            let load = || {
+                load_for_compilation_timed(
+                    entry,
+                    &options.module,
+                    syntax_module,
+                    &mut resolver,
+                    &load_options,
+                )
+            };
+            match cache {
+                Some(cache) => k_rust::inner::with_bubble_parse_cache(&cache.into(), load),
+                None => load(),
+            }
+            .map(|(loaded, syntax, timings)| (loaded, Some(syntax), timings))
+        }
         SourceLoad::Closure(roots) => {
             load_import_closure_timed(entry, &options.module, roots, &mut resolver, &load_options)
                 .map(|(loaded, timings)| (loaded, None, timings))
