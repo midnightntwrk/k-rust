@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c7601-endkind-und-setvar-injective-pair (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND, Astra UND-02, /artifacts/astra/VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7601-ENDKIND-UND-SETVAR-INJECTIVE-PAIR"
+argument = '''
+c402's text with pack : S, S -> B, B hooked BOOL.Bool, carrying injective{}() alone. pack passes
+kk:t400-ctor-functional (3)'s test, so under its default it is one-valued and total, and under
+kk:t493-injective-attribute-alone's default it is injective, so S x S has at most two elements. S holds z's
+element, so S is one element s. Under kk:t411's model-condition the singleton valuation asks s -> s, so
+s is never final, and the finals are [] in every model. Model: S = {s}, a(s) = b(s) = z = s,
+pack(s, s) = false, the self-loop.
+kore.k's t411 pair read f, g and c alone; since ENDKIND (svOthersOff) a symbol with an argument at S
+withholds it, and the free set variable keeps its ticket (outside the boundary: unstated apart facts).
+What this control tells. A t411 pair that ignores the other symbols at S answers undetermined where the
+end is [] (T3).
+'''
+
+[[end]]
+finals = []

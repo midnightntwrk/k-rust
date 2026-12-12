@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c8009-ctlland-t197-as-written-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T197-AS-WRITTEN-TAKEN"
+argument = '''
+The written pair V below E makes sumEI the more specific member in the second argument.
+The family closes at that member. The overload axiom gives sumEI(a,v) = sumEE(a,inj(v)) (kk:t197-overload-ctor (1), (4), kk:t407-overload-uncovered (1)–(2), (7)).
+No exclusion separates the family members. Both have written one-value and injectivity sentences.
+A model has V = {v} and E the finite binary sumEE trees over a, c and inj(v), with sumEI(x,v) interpreted as sumEE(x,inj(v)).
+The two injectivity sentences and both covers hold. Either distinct reading would instead separate the two nonempty sides of the written equality and preclude a model.
+Under the overload-equal defaults the rule binds X to a and Y to inj(v), so the sole successor is c (kk:t02-step-successors [ruling.kore] (2)–(3)).
+The written exclusion of c from every sumEE image makes c final (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ["Lblc{}()"]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

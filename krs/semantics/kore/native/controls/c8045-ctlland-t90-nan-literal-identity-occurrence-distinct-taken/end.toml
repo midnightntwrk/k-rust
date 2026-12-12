@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c8045-ctlland-t90-nan-literal-identity-occurrence-distinct-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T90-NAN-LITERAL-IDENTITY-OCCURRENCE-DISTINCT-TAKEN"
+argument = '''
+The unsuffixed NaN literal denotes one binary64 element by kk:t90-float-literal-forms reasons (1),(3).
+Its sign may depend on a reading, but NaN and NaNp53x11 denote that same element on each reading. No sign test or floating-point comparison occurs.
+Hence c(NaN) has exactly the value written below by kk:t10-fn-innermost (1).
+The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("NaNp53x11"))']

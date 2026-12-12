@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8024-ctlland-unreadeq2-and-top-body-unread.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The outer intersection with all of R preserves the implication.
+#   Its premise holds everywhere, so the sentence states f(a) = b.
+#   The written form lies outside the priority restriction (kk:t12-eq-priority-owise [ruling.kore], key bullets 2–3), so the sentence holds without competition.
+#   Both b and c(b) are singletons by the written functional axioms.
+#   Substitution in c(f(a)) gives c(b) (kk:t10-fn-innermost [ruling.kore]).
+#   The sole rule takes go there (kk:t02-step-successors [ruling.kore] (2)–(3)), and go is apart from every c-term.
+#   Thus c(b) alone is final (kk:t06-final-configuration (1)).
+
+[inputs]
+DEF = { "$file" = "c8024-ctlland-unreadeq2-and-top-body-unread.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "UNREADEQ2-AND-TOP-BODY-UNREAD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

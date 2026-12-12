@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6953-mintcensus3-t823-dropped-non-literal-string.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c4080-param7-t823-census-no-claim's without its simplification axiom, with an
+#   alias boot{}(SortM{SortEight}) : S := go that drops its argument. The start is boot{}(\dv{SortM{
+#   SortEight}}("bad")). "bad" is a string of no MInt literal's form (kk:t427-mint-literal-width (2)-(3);
+#   admissible in a domain value under kk:t815-dv-outside-domain (2b)'s default): it carries no suffix and
+#   marks no width. SortEight's name writes none and no MInt literal sits at SortM{SortEight}: the
+#   instance round{SortEight, Sort16} is of no width, kk:t823-mint-no-width (2)-(5). The start denotes go
+#   (kk:t480-alias-sort-instance (2)); go steps to c(round{SortEight, Sort16}(5p16)), one element by the
+#   written one-value sentence, final by the apart axiom (kk:t02-step-successors [ruling.kore] (2)-(3),
+#   kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c6953-mintcensus3-t823-dropped-non-literal-string.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6953-MINTCENSUS3-T823-DROPPED-NON-LITERAL-STRING"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblround\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p16\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

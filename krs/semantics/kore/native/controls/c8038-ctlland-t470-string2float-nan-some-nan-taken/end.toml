@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c8038-ctlland-t470-string2float-nan-some-nan-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T470-STRING2FLOAT-NAN-SOME-NAN-TAKEN"
+argument = '''
+NaNd is a Float token with the binary64 suffix. By kk:t470-string2float-off-syntax reasons (1)-(2), converting this string gives the value of that literal.
+By kk:t90-float-literal-forms reasons (1),(3), the spellings NaNd and NaN name the same binary64 element, whatever its sign.
+The constructor marks supply the cover of S under kk:t396-ctor-attribute-alone reason (14). The steps need only the written facts about these constructors.
+The written functional and no-confusion sentences give one value at each constructor application and separate go, the d image and e.
+The steps are therefore go to d(NaN) to e on every reading (kk:t02-step-successors (1) and [ruling.kore] (2)-(3)).
+The literal pattern tests membership in the singleton. No IEEE equality operation occurs. Only e is final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+finals = ['Lble{}()']

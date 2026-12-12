@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6951-mintcensus3-t492-start-raw-literal-expansion-stop.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c6942-mintcensus-t463-start-raw-literal-unused-alias-argument's. The start is
+#   \left-assoc{}(ignore{}(\dv{SortS}("café"))), its é a raw non-ASCII character in a string literal.
+#   kk:t492-raw-non-ascii-literal (3)-(5) apply the lexical production to the pattern text read alone,
+#   before any meaning: the start is no valid KORE pattern. A one-operand chain at the nonbinary head
+#   ignore is a reading kk:t691-assoc-chain (3)(a) leaves open, which cannot change a character of the
+#   text. kk:t463-start-not-valid-pattern (6): the text is valid and its module present, so the start's
+#   fault is answered, by t492's entry as a text's literal is.
+
+[inputs]
+DEF = { "$file" = "c6951-mintcensus3-t492-start-raw-literal-expansion-stop.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6951-MINTCENSUS3-T492-START-RAW-LITERAL-EXPANSION-STOP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t492-raw-non-ascii-literal\\\"\",\"String\"))" } }]

@@ -1,0 +1,52 @@
+# The ends the native kore.k must give the control c6962-defdrop-map-choice-held-dv-value (README.md,
+# "Controls"): the module whose theory is read, its strict end and its default end, and the argument
+# for them from the entries' rulings. Written by hand (lane DEFDROP, finding REV6-03); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6962-DEFDROP-MAP-CHOICE-HELD-DV-VALUE"
+argument = '''
+The text: native/controls/c793-resid-dropped-by-map-choice's sorts, symbols and shaping sentences
+(go and q constructors of S; a, b and c constructors of KItem, whose constructor axiom makes KItem's
+carrier a, b and c; M declared with hook{}("MAP.Map"), mcat, mel, mnil and ch declared with
+hook{}("MAP.concat"), ("MAP.element"), ("MAP.unit") and ("MAP.choice") at t405 [ruling.kore] (2)'s
+signature; f's one equation, unused here), with the rewrite axiom go => q(ch(mel(a, D))), D the \dv
+of KItem whose string is "x". The start is go. No name is read (kk:t405-hook-attribute [ruling.kore]
+(1) to (3)).
+At D. KItem is declared with neither hook{}() nor hasDomainValues{}(), so no sentence gives its \dv
+a literal: kk:t815-dv-outside-domain's point. Under its decided default no-sentence the text is valid
+and D is a pattern of KItem that only the text's own sentences constrain; none mentions D, and the
+constructor axiom bounds it to a subset of {a, b, c}, so in some model D denotes no element, in
+another one or several. Under t815's other reading, not-valid, the text is no valid definition and
+the end is that refusal.
+The value of ch(mel(a, D)). mel and ch are interpreted as functions from elements to sets of
+elements, extended to argument sets by the union over their elements (kk:t30-hooks-strict (1)). At an
+element d, mel(a, d) is the map of the one key a to d (kk:t34-collection-values), and choice of it is
+a key of it (kk:t206-collection-order-choice (1), kk:t451-collection-member-order (1)): a, at every
+reading of t206 and t451. So where D has one element or several, ch(mel(a, D)) is the union of {a}
+over them, {a}; where D has none, mel(a, D) is empty and so is ch of it.
+The end, per interpretation. Where D has an element, go steps to q(a), final (go is apart from every
+q-term and no left side holds q(a)): {q(a)}. Where D has none, go's right side denotes nothing:
+{} under kk:t03-applied-rule-blocks's applied-blocks (go is no final configuration,
+kk:t06-final-configuration) and {go} under undefined-rhs-does-not-block.
+The strict end. The finals differ between the readings of kk:t815-dv-outside-domain (a refusal under
+not-valid) and, where D is empty, between those of kk:t03-applied-rule-blocks, so the end is open on
+both (../SCHEMA.md 2.3, "Where a point bears"). The count is fixed by the written one-value sentences
+of go and q (T400-END reversed, a8 2026-12-12).
+The end under the registry's decided defaults, no-sentence (dv-outside-domain) and applied-blocks
+(rule-blocks-with-undefined-result): q(a) conjoined with the predicate \ceil(D)
+(introduction-to-matching-logic.tex:836-845), q(a)'s element where D has one or more elements and
+nothing where it has none: one conditioned final (kk:t423-unstated-fact-conditional-end (5)). The
+chosen key a does not hold D, so absorption does not carry the condition (../SCHEMA.md 2.3, CONDNF).
+The [default_end] below.
+kore.k writes it (lane DEFDROP): the map's item holds D, a \dv with no one-value fact (keptResids,
+kore.k section 12), the chosen key a does not, so keptIn marks the dropped D and the step's successor
+is conditioned on its \ceil (rule t423-cond-end-hook-dropped). Before DEFDROP kore.k answered the
+unconditioned {q(a)}, wrong under both readings of t815 (finding REV6-03). MAP.keys_list and
+MAP.values read the map's items through the same check (listingDec).
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t815-dv-outside-domain"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lblq{}(Lbla{}()), \ceil{SortKItem{}, SortS{}}(\dv{SortKItem{}}("x")))']
+defaults = { dv-outside-domain = "no-sentence", rule-blocks-with-undefined-result = "applied-blocks" }

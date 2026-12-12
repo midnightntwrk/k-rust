@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8061-ctlland-ovlfix5b-clean-apart-counted.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The g,p signatures meet at Int.
+#   The sentence about p and z forbids intersection, by kk:t745-propositional-connectives-quantifiers (2).
+#   It identifies no elements.
+#   By kk:t407-overload-uncovered (1),(5), p is least, and all its arguments are uncovered.
+#   The decided overload-equal reading separates each p-term from the strict lower images in Exp.
+#   Written injectivity of top now excludes the sole rule and kk:t06-final-configuration (1) leaves the start final.
+#   Take two disjoint chains under g, starting at the injection and at z, with p(one) the first successor of the injection.
+#   For covered-only the injection can instead be a fixed point, with the z chain unchanged.
+#   The distinct reading of kk:t197-overload-ctor contradicts the written equality of inhabited g and p applications.
+#   Under covered-only the injection can coincide with p(one) and the rule then fires.
+#   Thus both t197 and t407 matter.
+
+[inputs]
+DEF = { "$file" = "c8061-ctlland-ovlfix5b-clean-apart-counted.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "CTRL-OVLFIX5B-CLEAN-APART-COUNTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbltop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,0 +1,12 @@
+[]
+module C7324-READORD2-EXISTS-TWO-CEILS-FLAT
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // f(X, Z) = X and exists Y. D(X, Y) and D(Z, Y), with D(U, Y) = ceil(U and in(U, Y) and top), flat three-operand and
+  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblf{}(X:SortS{}, Z:SortS{}), \and{SortS{}} (X:SortS{}, \exists{SortS{}} (Y:SortS{}, \and{SortS{}} (\ceil{SortS{}, SortS{}} (\and{SortS{}} (X:SortS{}, \in{SortS{}, SortS{}} (X:SortS{}, Y:SortS{}), \top{SortS{}} ())), \ceil{SortS{}, SortS{}} (\and{SortS{}} (Z:SortS{}, \in{SortS{}, SortS{}} (Z:SortS{}, Y:SortS{}), \top{SortS{}} ()))))))) []
+endmodule []

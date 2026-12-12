@@ -1,0 +1,9 @@
+[]
+module C6906-EQPRIO-HOOK-ANYWHERE-PRIORITY-MARK
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  // s: INT.signExtendBitRange, no totality sentence written
+  hooked-symbol Lbls{}(SortI{}, SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.signExtendBitRange")]
+  // s's two equation axioms at (-3, 1, 2): -2 at 50; 2 at 60, beside the axiom attribute anywhere{}()
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbls{}(\dv{SortI{}}("-3"), \dv{SortI{}}("1"), \dv{SortI{}}("2")), \dv{SortI{}}("-2"))) []
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbls{}(\dv{SortI{}}("-3"), \dv{SortI{}}("1"), \dv{SortI{}}("2")), \dv{SortI{}}("2"))) [priority{}("60"), anywhere{}()]
+endmodule []

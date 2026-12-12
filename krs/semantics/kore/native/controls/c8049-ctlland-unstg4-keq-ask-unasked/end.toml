@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c8049-ctlland-unstg4-keq-ask-unasked
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "UNSTG4-KEQ-ASK-UNASKED"
+argument = '''
+Each of x and y denotes one integer by its functional sentence. They carry no constructor mark and no axiom separates them. Their values may both be 0 or may be 0 and 1.
+Let P be the ceiling at S of their intersection at N. By the one-value and injectivity sentences for k and kseq, and the common dotk tail, the two singleton sequences are equal exactly where P holds.
+The constructor attributes supply the generator covers by kk:t396-ctor-attribute-alone reason (14) under constructors-unless-equated. The argument uses only the written singleton and no-confusion facts at those constructors.
+By kk:t32-keq-ite reasons (1)-(2), KEQUAL.eq returns true where P holds and false elsewhere.
+In each case the sole rule takes go to the corresponding c term, which is disjoint from go and final (kk:t02-step-successors (1), kk:t06-final-configuration (1)).
+The two predicates partition the models as in kk:t423-unstated-fact-conditional-end reasons (5),(6)(ii). The one list below therefore gives exactly the finals in all models.
+'''
+
+[[end]]
+finals = [
+  '\and{SortS{}}(Lblc{}(\dv{SortB{}}("true")), \ceil{SortN{}, SortS{}}(\and{SortN{}}(Lblx{}(), Lbly{}())))',
+  '\and{SortS{}}(Lblc{}(\dv{SortB{}}("false")), \not{SortS{}}(\ceil{SortN{}, SortS{}}(\and{SortN{}}(Lblx{}(), Lbly{}()))))',
+]

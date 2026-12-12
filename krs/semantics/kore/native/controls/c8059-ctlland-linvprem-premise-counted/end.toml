@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c8059-ctlland-linvprem-premise-counted
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "CTRL-LINVPREM-PREMISE-COUNTED"
+argument = '''
+By kk:t746-definedness-equality-membership (1) the premise holds precisely at Z = top(K).
+Since top is written injective, every model without project extends by mapping top(K) to K and leaving project undefined on fin.
+This imposes no equality between Exp elements.
+The family meets at Int and the g,p equation holds on its covered arguments.
+By kk:t407-overload-uncovered (1),(5), p is least, and all its arguments are uncovered.
+The decided overload-equal reading separates each p-term from the strict lower images in Exp.
+Written injectivity of top now excludes the sole rule and kk:t06-final-configuration (1) leaves the start final.
+For example take Exp to be the natural numbers, the injection 0, g successor and p(one) = 1.
+For covered-only a singleton Exp with g the identity also admits the projection.
+The distinct reading of kk:t197-overload-ctor contradicts the written equality of inhabited g and p applications.
+Under covered-only the injection can coincide with p(one) and the rule then fires.
+Thus both t197 and t407 matter.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['''Lbltop{}(inj{SortInt{}, SortExp{}}(Lblone{}()))''']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
