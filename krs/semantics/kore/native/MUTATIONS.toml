@@ -944,10 +944,14 @@ id = "eq-owise-premise-dropped"
 misunderstanding = "owise{}() replaces an equation's written premise by 'where no sibling applies', so the premise kompile writes for an owise equation is not read (against kk:t426-eq-owise-beside-numbered-sibling (6): owise adds the number 200 and nothing else, and a convention never drops a conjunct of a written premise). native/controls/c10-t211-owise-premise kills it: there the written owise premise excludes the sibling's applications"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))'''
-  replace = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, As), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))'''
+  find = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _), Vs:KorePatterns)
+    => topJd(topInAll(Ts) andBool notBool rhsNothing(Q),
+         someJd(cxFa(Cx), droppedVars(varsOfAll(Ts, .List), freeVars(Q, .Set)),
+           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))))'''
+  replace = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Vs:KorePatterns)
+    => topJd(topInAll(Ts) andBool notBool rhsNothing(Q),
+         someJd(cxFa(Cx), droppedVars(varsOfAll(Ts, .List), freeVars(Q, .Set)),
+           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))))'''
 
 [[mutation]]
 id = "t425-priority-attribute-taken"
@@ -10445,8 +10449,8 @@ id = "t177-get-empty-any-index-unread"
 misunderstanding = '''N3S3 (kore.k BYTESSLICE, rule [t177-get-empty-any-index]; k-rust-a8's ruling of 2026-12-10 on c4900, extending KDHOURS2): BYTES.get at the empty Bytes and an index that is no literal left to the argument ticket, as if its value depended on which integer the index is. Against kk:t177-bytes-valid-index: no integer is a valid index of a Bytes of length 0, so get there is empty at every element of the index's carrier, and an application at any argument is the union of its values at the argument's elements. At native/controls/c4900-covctrl-bytesowise-get-enum-index the mutant answers KK-WAVE0-S2-HOOK-ARG against the end {}. [premise: hooks]'''
 [[mutation.edit]]
 file = "kore.k"
-find = '''    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
-replace = '''    requires false andBool H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)'''
+find = '''    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed orBool A ==K hargsHeld)'''
+replace = '''    requires false andBool H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed orBool A ==K hargsHeld)'''
 
 [[mutation]]
 id = "t710-generated-at-k-unread"
@@ -10573,9 +10577,10 @@ misunderstanding = '''KRULES (kore.k section 3, rule [t818-anywhere-sides-only];
   file = "kore.k"
   find = '''  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
     => anySentence(closedSen(P), true, At) anySidesOf(L, At)
-    requires hasNamed(As, #token("anywhere", "KoreId"))'''
+    requires hasNamed(As, #token("anywhere", "KoreId")) andBool senInTheory(As)'''
   replace = '''  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
-    => anySentence(closedSen(P), hasNamed(As, #token("anywhere", "KoreId")), At) anySidesOf(L, At)'''
+    => anySentence(closedSen(P), hasNamed(As, #token("anywhere", "KoreId")), At) anySidesOf(L, At)
+    requires senInTheory(As)'''
 
 [[mutation]]
 id = "t818-premise-symbols-bound"
