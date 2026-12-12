@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7135-readord3-claim-subsort-no-link.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane READORD3 (review vkeeps2 KEEPS2-08): native/controls/c442-param-inj-unwritten-pair's text (sorts S
+#   and T, constants a and b of S, each one element, apart; the one rewrite axiom inj(a) => inj(b), inj =
+#   inj{SortS{}, SortT{}}; no subsort sentence of S < T), plus two axioms: inj(X)'s one-value sentence,
+#   written, and \top{SortT{}}() carrying simplification{}() and subsort{SortS{}, SortT{}}(). Start inj(a).
+#   The claim is no sentence of the theory (kk:t217-simp-ens reason (4); ruling Q65), and it supplies no
+#   convention either (ruling Q72: a subsort link is an assumption of the theory, a claim a lemma to be
+#   proven). So no axiom of the theory carries S < T, and kk:t399-inj-coherence-convention [ruling.kore]
+#   (2)-(5) adds nothing along it: inj{S, T} is a symbol as any other (kk:t413-inj-no-subsort-pair (2)-(4)),
+#   whose facts are the written ones, each inj(x) one element.
+#   The end. inj(a) and inj(b) are each one element of T, and nothing says whether they are one. Where they
+#   differ, r steps inj(a) to inj(b), at which no rule applies, so inj(b) is final; where they are one, r
+#   is a self-loop at that element and no final is reached (kk:t02-step-successors,
+#   kk:t06-final-configuration). Models of both kinds exist: S = {a, b}, T = {t} with both images t; and T
+#   = {t, u} with inj(a) = t, inj(b) = u. Both are one list: the finals are inj(b)'s element less inj(a)'s,
+#   \and(inj(b), \not(inj(a))), which denotes {u} in the second model and {} in the first
+#   (kk:t423-unstated-fact-conditional-end (5)).
+#   What this control tells. Read as a convention, the claim's key made inj an injection along S < T, which
+#   lifted a apart from b to inj(a) apart from inj(b), and kore.k answered {inj(b)}, false in the first
+#   model (OBLIGATIONS.md T3). The claim filter at theoryHeld (theoryIn, READORD3) keeps it out of every
+#   reader, the conventions' (convFacts, subPairs) among them; kore.k answers the missing fact's ticket,
+#   under an expectation waiver.
+
+[inputs]
+DEF = { "$file" = "c7135-readord3-claim-subsort-no-link.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7135-READORD3-CLAIM-SUBSORT-NO-LINK"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

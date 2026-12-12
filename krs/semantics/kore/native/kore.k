@@ -2045,7 +2045,7 @@ module KORE-NATIVE
   rule [t463-start-literals-after-validity]: <k> verdict(pass, _) => rawClassed(rawInPat(nonAsciiChar, W)) </k>
        <written> W:KorePattern </written>
     requires rawInPat(rawChar, W)
-  rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
+  rule <k> verdict(pass, Ax) => theoryHeld(theoryIn(oneReadAll(names(So, Sy), Ax))) </k>   // no claim (theoryIn, READORD3)
        <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
        <written> W:KorePattern </written>
        <sorts> So </sorts>
@@ -2246,6 +2246,19 @@ module KORE-NATIVE
   // membership alike.
   syntax Bool ::= senInTheory(List) [function, total, symbol(senInTheory)]   // a sentence's attributes
   rule senInTheory(As) => notBool hasNamed(As, #token("simplification", "KoreId"))
+  // READORD3 (READORD-10, READORD-07, READORD-09 B, lead L1; KEEPS2-05, -06, -08, -09): the one place
+  // an axiom enters the theory. A claim is no sentence of the theory whatever its shape, a
+  // rewrite-shaped one included (ruling Q65), and supplies no convention either (ruling Q72): a
+  // subsort{A, B}() or overload attribute is an assumption of the theory, and a claim is a lemma to
+  // be proven, not an assumption. So theoryHeld (section 2) is given the axioms senInTheory admits,
+  // and nothing it builds (the held rules, the stated sentences, and every key and convention read
+  // from them) sees a claim. The census of MInt literals reads the text as written, claims included,
+  // before this (t454's notation, not an assumption; verdict, section 2).
+  syntax List ::= theoryIn(List) [function, total, symbol(theoryIn)]   // a List of axiom sentences
+  rule theoryIn(.List) => .List
+  rule theoryIn(ListItem(axiom { Vs:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList)) L)
+    => #if senInTheory(attrList(As)) #then ListItem(axiom { Vs } P `kore'Attrs`(As)) #else .List #fi theoryIn(L)
+  rule theoryIn(ListItem(S) L) => ListItem(S) theoryIn(L) [owise]
   rule hasBare(.List, _) => false
   rule hasBare(ListItem(A:KoreApp) L, N:KoreId) => A ==K `kore'App`(N, .KoreSorts, .KorePatterns) orBool hasBare(L, N)
   // A name's attribute facts in the attribute map At (symHas, symHasNamed, hookIs, hookOf) are

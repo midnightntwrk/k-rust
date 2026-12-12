@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 693 (p3 344, ticket-value 349).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 694 (p3 344, ticket-value 350).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -652,6 +652,7 @@ programs = [
   { program = "native/controls/c7321-readord-poly-top-top/kore-k.toml", why = "p3" },
   { program = "native/controls/c7322-readord-two-covers-short-first/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7323-readord-two-covers-long-first/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7330-readord3-top-claim-setvar/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c740-floatslice-t143-zero-result-sign-defined/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", why = "ticket-value" },
   { program = "native/controls/c740-floatslice-t143-zero-result-sign-defined/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c741-resid-dropped-by-step/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block+t843-float-root-inexact.unnamed-or-none.toml", why = "ticket-value" },
