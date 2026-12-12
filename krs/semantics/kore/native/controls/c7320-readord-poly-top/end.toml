@@ -1,0 +1,18 @@
+# The end the native kore.k must give the control c7320-readord-poly-top (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "REV4-06"
+argument = '''
+The text: a sort I hooked INT.Int; a, b and m hooked INT.add, INT.sub and INT.mul; and the equation, under the premise \top (\and(\top, \top) in the second of the pair), that m(m(X, b(X, 1)), m(a(X, 1), b(X, 2))) is 0. Start m(1, 1).
+The premise holds at every valuation in either presentation (\top is the unit of \and). The equation states x(x - 1)(x + 1)(x - 2) = 0 at every integer x (kk:t340-hook-eq-values (1); the hooks give sum, difference and product, kk:t405-hook-attribute), false at x = 3 (24) and x = -2 (24). The theory has no model.
+What this control tells (READORD, REV4-06). Before READORD the conjunction of tops sent the sentence to four fixed witnesses, 0, 1, -1 and 2, all roots, and the run answered {1}: an unsound value.
+'''
+
+[[end]]
+nomodel = ["kk:t340-hook-eq-values"]
+
+[[p3]]
+nomodel = ["kk:t340-hook-eq-values"]
+under = "strict"
+evidence = "argued"

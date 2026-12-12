@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6906-eqprio-hook-anywhere-priority-mark.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort I hooked INT.Int; s : I, I, I -> I carrying function{}() and
+#   hook{}("INT.signExtendBitRange"), with no totality sentence. Two axioms: \implies(\top,
+#   \equals(s(-3, 1, 2), -2)) with no mark, and \implies(\top, \equals(s(-3, 1, 2), 2)) with
+#   priority{}("60") and the axiom attribute anywhere{}(). No rewrite axiom; the start s(-3, 1, 2).
+#   What the axioms state. Each has the form of an equation axiom of s (kk:t12-eq-priority-owise
+#   [ruling.kore], the key: s's application the first operand of \equals, no simplification attribute;
+#   anywhere{}() is no simplification attribute), so each enters the theory under the priority
+#   restriction. Their numbers are read from the marks (t12 [ruling.kore], the number bullet: N for
+#   priority{}("N"), 200 for owise{}(), 50 for neither): 50 and 60. anywhere{}() is neither mark and
+#   states no number; the convention kk:t818-kore-anywhere-apart reads off the axiom attribute does not
+#   reach a function symbol (its reason (7)). The rank-50 axiom has no smaller sibling and states
+#   s(-3, 1, 2) = -2. The rank-60 axiom's A_60 is \exists x'. \and(\top, \in(-3, -3), \in(1, 1),
+#   \in(2, 2)) over the rank-50 axiom (no variables): each \dv of I denotes one integer
+#   (kk:t405-hook-attribute (B)), so A_60 is \top and the rank-60 axiom states nothing.
+#   The hook's value. s's values are INT.signExtendBitRange's (kk:t405-hook-attribute (A)): -3 shifted
+#   right by 1 is -2 (kk:t200-int-shift-log2), -2 modulo 2^2 is 2 (kk:t31-int-division, reason (2)), and
+#   the two-bit field 2 read signed is -2 (kk:t201-int-bitrange, reasons (1)-(3)). So the rank-50 axiom
+#   is true of the hook, the hook is a model of the text, and in every model s(-3, 1, 2) is -2.
+#   The end: the start steps nowhere (no rewrite axiom) and its value is -2 (kk:t06-final-configuration):
+#   {-2}.
+#   Taken without the restriction, the rank-60 axiom would state s(-3, 1, 2) = 2 against the hook's -2:
+#   no model (kk:t340-hook-eq-values). The restriction withdraws exactly that sentence.
+#   What kore.k answers (measured, kink-flow run --baselines-only, EQPRIO): {-2}. kore.k reads no number
+#   of an axiom carrying anywhere{}() (unreadNum, section 1), so the restriction's reader (hbRankBy,
+#   section 9) leaves the rank-60 axiom's restriction open (hbRankOpen), the hook sentence is undecided
+#   (hbOpen), and the hook's own value at these literal arguments is the answer (HOOKEQP3, rule
+#   hookeq-p3-hook-decides). Before EQPRIO it answered nomodel(kk:t340-hook-eq-values), a T3: the reader
+#   ranked the unread mark 50, so the rank-60 axiom tied with the rank-50 one and was read as false of
+#   the hook.
+
+[inputs]
+DEF = { "$file" = "c6906-eqprio-hook-anywhere-priority-mark.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6906-EQPRIO-HOOK-ANYWHERE-PRIORITY-MARK"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-2\\\"\",\"KoreString\"))))" } }]

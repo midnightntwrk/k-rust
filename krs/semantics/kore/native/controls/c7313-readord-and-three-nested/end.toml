@@ -1,0 +1,13 @@
+# The end the native kore.k must give the control c7313-readord-and-three-nested (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "ZOOM-05"
+argument = '''
+The text: f a function at S with the equation f(X) = \and(a, \top, \top) (nested \and(\and(a, \top), \top) in the second of the pair); a one element. Start f(a).
+\top is the unit of \and and \and is associative, so both right sides denote a's set: f is a everywhere, a has no rewrite and is final (kk:t06-final-configuration). The end is {a}.
+What this control tells (READORD, ZOOM-05). Before READORD the flat three-operand conjunction answered KK-WAVE0-S2-CONNECTIVE where the nested one gave {a}.
+'''
+
+[[end]]
+finals = ['Lbla{}()']

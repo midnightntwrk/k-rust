@@ -1,0 +1,13 @@
+# The end the native kore.k must give the control c7304-readord-nojunk-ctor-flat (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "ZOOM-08"
+argument = '''
+The text: constants a and b of S, each with its one-value sentence, and S's no-junk sentence a u b u \bottom; no rewrite axiom. Start a.
+a denotes one element and no rule applies anywhere, so a is final (kk:t06-final-configuration): the end is {a}.
+What this control tells (READORD, ZOOM-08). Written flat, \or(a, b, \bottom), or nested, \or(a, \or(b, \bottom)), the no-junk sentence denotes one set (\or is the union, associative and commutative; kk:t745-propositional-connectives-quantifiers (2)): one theory, one end. Before READORD the nested text answered KK-EQ-OFF-FORM.
+'''
+
+[[end]]
+finals = ['Lbla{}()']
