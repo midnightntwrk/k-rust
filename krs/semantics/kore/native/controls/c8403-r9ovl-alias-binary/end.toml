@@ -1,0 +1,26 @@
+module = "OVL-SIBLINGS"
+argument = '''
+R9-OVL-03, twins c8403 and c8404. The alias stands for its body with the actual arguments
+substituted (kk:t419-alias-sentence reason (1)-(2)). Both bodies denote the intersection
+of all three operands by kk:t745-propositional-connectives-quantifiers (2), (3)(a).
+Write i for inj. At the defaults v and i(v) each denote one element, by functional and
+the written subsort axiom. The restrictions give R(i(v),v) = Q(i(v),i(v)) = L(v,i(v)).
+Both least members thus meet. No production has signature (V,V), so kk:t407-overload-uncovered
+[default] picks covered-only. Overload-equal would separate these terms, contradicting
+the equalities. For example take V singleton and E the naturals, i(v) = 0, c = 1,
+L(v,y) = y+2, R(x,v) = x+2 and Q(x,y) = x+y+2. Every element is generated.
+At X = Y = Z = v and W = i(v) the intersection holds v (kk:t234-lhs-and-pred (2)-(3)).
+The only rule therefore applies and all matching valuations give c. The written separation
+makes c final by kk:t02-step-successors (1)-(2) and kk:t06-final-configuration (1)-(2).
+The functional constructors v and c have no written count. kk:t397-functional-attribute-alone
+and kk:t400-ctor-functional each give one element by default. Under stated-laws-only and
+at-least-one together c can have two elements, for example 1 and 2 with the three additions
+above changed to add 3. Both points therefore bear on the successor count.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ["Lblc{}()"]
+defaults = { overload-uncovered-arguments = "overload-equal-covered-only", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

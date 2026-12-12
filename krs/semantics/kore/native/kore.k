@@ -3938,7 +3938,6 @@ module KORE-NATIVE
                  | ovlPair(KoreSymbolId, KoreSymbolId) [symbol(ovlPair)]   // Q, P: P a more specific overload of Q (section 3b)
                  | ovlMember(KoreSymbolId)             [symbol(ovlMember)] // a symbol of an overload family (section 3b)
                  | ovlInj(KoreSymbolId, KoreSymbolId, KoreSymbolId) [symbol(ovlInj)]   // Q, P, I: Q and P's overload axiom writes the injection I (section 3b, t841)
-                 | ovlLink(KoreSymbolId, KoreSymbolId) [symbol(ovlLink)]   // Q, P: one family by a \top overload axiom's attribute alone, no restriction (section 3b, OVLATTR)
 
   rule factOf(facts(Fu, Di, In, At, Sy),
               \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
@@ -4446,11 +4445,10 @@ module KORE-NATIVE
   // members are the arguments of a symbol-overload{}() attribute, whatever its axiom's form), and
   // coverage is what an axiom's left side writes there, so the \top axiom covers no argument of Q.
   // Read under ovlAxiom's guards but one (two non-function heads, ctorSym, of one result sort; a
-  // claim is not read, factsOf), it records ovlMember of each and the
-  // link-only fact ovlLink(Q, P), not ovlPair: no restriction is written, so no rule that reads
-  // the restriction (section 4's, through ovlLinked) takes the pair. The link joins the family
-  // (ovlFamily reads both), so ovlAllRead, ovlFamClosed and ovlFamOpen decide such a family as they
-  // decide one whose overload axioms are written, its meets read on the members' sorts alone. A
+  // claim is not read, factsOf), it records ovlMember of each. No restriction is written, so
+  // no rule that reads ovlPair (section 4, through ovlLinked) takes the pair. As for any other
+  // sentence, overloadArgs records the link. Thus ovlAllRead, ovlFamClosed and ovlFamOpen
+  // decide such a family by the members' sorts alone, as for written overload axioms. A
   // member so read is one of ovlBoth's: two members that no overload axiom links are apart by no
   // fact (rule [t407-family-apart-uncovered]), as at a written family.
   // The guard it does not share is ovlAxiom's "the signatures different" (K175, DEEPREVIEW
@@ -4468,7 +4466,7 @@ module KORE-NATIVE
   rule ovlTopAttrs(Fa, .List) => Fa
   rule ovlTopAttrs(facts(Fu, Di, In, At, Sy), ListItem(`kore'App`(N:KoreSymbolId, _:KoreSorts, `kore'Patterns`(`kore'App`(Q:KoreSymbolId, .KoreSorts, .KorePatterns),
                      `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns)))) L)
-    => ovlTopAttrs(facts(Fu, Di |Set SetItem(ovlLink(Q, P)) |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)), In, At, Sy), L)
+    => ovlTopAttrs(facts(Fu, Di |Set SetItem(ovlMember(Q)) |Set SetItem(ovlMember(P)), In, At, Sy), L)
     requires N ==K #token("symbol-overload", "KoreId") andBool Q =/=K P
              andBool ctorSym(Sy, At, Q) andBool ctorSym(Sy, At, P) andBool sameResult(Sy, Q, P)
   rule ovlTopAttrs(Fa, ListItem(_) L) => ovlTopAttrs(Fa, L) [owise]
@@ -6051,11 +6049,9 @@ module KORE-NATIVE
   rule ovlDecidedWith(Fa, A:KoreSymbolId, ListItem(B:KoreSymbolId) L)
     => ovlMeet(cxFuOf(Fa), theoryPairs(cxAtOf(Fa)), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B)) =/=K noSorts andBool ovlDecidedWith(Fa, A, L)
   rule ovlDecidedWith(_, _, _) => false [owise]
-  // A family's members are every argument of a symbol-overload{}() attribute (t407 [ruling.kore]
-  // (2)), whatever its axiom's form; ovlFamily sees only those section 3b's axioms link (an overload
-  // axiom of ovlAxiom's form, or a \top one, ovlTopRecord). So the test holds only where every
-  // symbol an overload attribute names is such a member: a member whose axiom is not read (a
-  // function production, a result-injected right side) leaves the ticket.
+  // ovlAllRead checks the nodes for which this reader has evidence (ovlAxiom or ovlTopRecord).
+  // The edges come independently from every attribute (overloadArgs, section 18). Reading each
+  // node somewhere cannot establish that its component is complete (c8401).
   syntax Bool ::= ovlAllRead(Facts, List) [function, total, symbol(ovlAllRead)]
   rule ovlAllRead(_, .List) => true
   rule ovlAllRead(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
@@ -6071,11 +6067,10 @@ module KORE-NATIVE
   rule ovlScan(Fa, _, .List, Todo, Seen, Fam) => ovlFamily(Fa, Todo, Seen, Fam)
   rule ovlScan(Fa, M:KoreSymbolId, ListItem(X:KoreSymbolId) L, Todo, Seen, Fam)
     => ovlScan(Fa, M, L, Todo ListItem(X), Seen SetItem(X), Fam ListItem(X))
-    requires notBool X in Seen andBool (ovlLinked(Fa, M, X) orBool ovlLinked(Fa, X, M) orBool ovlLinkOnly(Fa, M, X))
+    requires notBool X in Seen andBool ovlAdjacent(Fa, M, X)
   rule ovlScan(Fa, M:KoreSymbolId, ListItem(_) L, Todo, Seen, Fam) => ovlScan(Fa, M, L, Todo, Seen, Fam) [owise]
-  // A \top overload axiom's link (ovlTopRecord, above), either way round: one family, no restriction.
-  syntax Bool ::= ovlLinkOnly(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlLinkOnly)]
-  rule ovlLinkOnly(facts(_, Di, _, _, _), M:KoreSymbolId, X:KoreSymbolId) => ovlLink(M, X) in Di orBool ovlLink(X, M) in Di
+  syntax Bool ::= ovlAdjacent(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlAdjacent)]
+  rule ovlAdjacent(facts(Fu, _, _, _, _), M:KoreSymbolId, X:KoreSymbolId) => ovlLink(M, X) in Fu orBool ovlLink(X, M) in Fu
   rule ovlAllMeet(_, _, .List) => true
   rule ovlAllMeet(Fa, Fam, ListItem(A:KoreSymbolId) L) => ovlMeetsWith(Fa, Fam, A, L) andBool ovlAllMeet(Fa, Fam, L)
   rule ovlAllMeet(_, _, _) => false [owise]
@@ -7346,8 +7341,11 @@ module KORE-NATIVE
     => ovlSiblingResult(Fa, G, match(Fa, `kore'App`(G, .KoreSorts, Ps),
          `kore'App`(Q, .KoreSorts, ovlUp(I, ovlSorts(cxSyOf(Fa), F), ovlSorts(cxSyOf(Fa), Q), Ts))))
   rule ovlLifted(_, _, _, _, _, _) => undecided(unsupported(ticketOvlUncovered())) [owise]
+  // With several injection symbols, the lifted argument may have no one-value law
+  // (t841 (2)-(4), c8402). As for an uncovered argument, leave membership in the
+  // original left side to W1/W2. The split uses no valuation of the lifted arguments.
   rule ovlSiblingResult(Fa, G:KoreSymbolId, undecided(unsupported(T:String))) => undecided(unsupported(ticketUnstated()))
-    requires T ==String ticketOvlUncovered() andBool ovlFamOpen(Fa, G)
+    requires (T ==String ticketOvlUncovered() orBool T ==String ticketInj()) andBool ovlFamOpen(Fa, G)
   rule ovlSiblingResult(_, _, M) => M [owise]
   syntax Map ::= cxAtOf(Facts) [function, total, symbol(cxAtOf)]
                | cxSyOf(Facts) [function, total, symbol(cxSyOf)]
@@ -8219,7 +8217,18 @@ module KORE-NATIVE
   rule sameGround(true, _, _, _) => apart
   rule sameGround(false, Fa, U:KorePattern, W:KorePattern) => sameGroundBack(unnCycle(Fa, W, U), Fa, U, W)
   rule sameGroundBack(true, _, _, _) => apart
-  rule sameGroundBack(false, Fa, U:KorePattern, W:KorePattern) => match(Fa, U, W)
+  // t17 (1). A successful ground comparison gives inclusion. Even equality of two
+  // sets would allow independent choices at the two occurrences (c8402). Check
+  // one value on both sides before merging, just as mergeSub does for identical
+  // bindings. Disjointness needs no count and an undecided comparison stays so.
+  syntax Match ::= sameElement(Match, Facts, KorePattern, KorePattern) [function, total, symbol(sameElement)]
+                 | sameElementBy(Why, Match) [function, total, symbol(sameElementBy)]
+  rule sameGroundBack(false, Fa, U:KorePattern, W:KorePattern) => sameElement(match(Fa, U, W), Fa, U, W)
+  rule sameElement(apart, _, _, _) => apart
+  rule sameElement(undecided(A:Answer), _, _, _) => undecided(A)
+  rule sameElement(M, Fa, U:KorePattern, W:KorePattern) => sameElementBy(worse(valuesIn(Fa, U), valuesIn(Fa, W)), M) [owise]
+  rule sameElementBy(noWhy, M) => M
+  rule sameElementBy(why(A:Answer), _) => undecided(A)
   rule cycleVerdict(true) => apart
   rule cycleVerdict(false) => undecided(unsupported(ticketNonGround()))
 
@@ -31952,7 +31961,13 @@ module KORE-NATIVE
   rule aliasExp(_, _, _, _, _) => expStop(ticketUnbuilt()) [owise]
   rule bodyOf(Ad, Vi, aliasDef(Vs:KoreSortVars, Xs:KorePatterns, P:KorePattern), Ss:KoreSorts, As)
     => bodyAt(Ad, Vi, instOf(Vs, Ss, .Map), paramsOf(patList(Xs), As, .Map, .Set), P)
-  rule bodyAt(Ad, Vi, theta(Th), binds(Sb, Fn), P:KorePattern) => expand(Ad, Vi, Th, Sb, Fn, P)
+  // t419 reason (1)-(2), t745 (3)(a). After substitution the body stands in
+  // the enclosing pattern. Give its intersections and unions the same binary
+  // association as the corresponding literal axiom before any reader sees them.
+  syntax Exp ::= expandedBody(Exp) [function, total, symbol(expandedBody)]
+  rule expandedBody(expd(P:KorePattern)) => canonPat(.Map, P)
+  rule expandedBody(expStop(T)) => expStop(T)
+  rule bodyAt(Ad, Vi, theta(Th), binds(Sb, Fn), P:KorePattern) => expandedBody(expand(Ad, Vi, Th, Sb, Fn, P))
   rule bodyAt(_, _, _, _, _) => expStop(ticketUnbuilt()) [owise]   // another number: kk:t412 refuses first
   rule paramsOf(.List, .List, Sb, Fn) => binds(Sb, Fn)
   rule paramsOf(ListItem(X:KorePattern) Xs, ListItem(A:KorePattern) As, Sb, Fn) => paramAt(varAt(X), A, Xs, As, Sb, Fn)
@@ -36835,6 +36850,7 @@ module KORE-NATIVE
   syntax SubPair ::= subPair(KoreSort, KoreSort)   [symbol(subPair)]     // a written pair A < B
   syntax SubItem ::= subBelow(KoreSort, KoreSort)  [symbol(subBelow)]    // A < B in the closed relation
                    | overloadNamed(KoreSymbolId)   [symbol(overloadNamed)]
+                   | ovlLink(KoreSymbolId, KoreSymbolId) [symbol(ovlLink)]
   syntax Ctx   ::= convCtx(Ctx, List)              [function, total, symbol(convCtx)]     // the axioms of the scope, Held items
   syntax Facts ::= convFacts(Facts, List)          [function, total, symbol(convFacts)]
   rule convCtx(ectx(Fa, E, Q, U, Us, L), Hs) => keqCx(ectx(convFacts(Fa, Hs), E, Q, U, Us, L))
@@ -37086,6 +37102,7 @@ module KORE-NATIVE
   syntax Set ::= overloadsOf(List)           [function, total, symbol(overloadsOf)]
                | overloadsIn(List)            [function, total, symbol(overloadsIn)]
                | overloadArgs(KorePatterns)   [function, total, symbol(overloadArgs)]
+               | overloadNext(KoreSymbolId, KorePatterns) [function, total, symbol(overloadNext)]
   rule overloadsOf(.List) => .Set
   rule overloadsOf(ListItem(H:Held) L) => overloadsIn(heldAttrs(H)) |Set overloadsOf(L)
   rule overloadsOf(ListItem(_) L) => overloadsOf(L) [owise]
@@ -37094,8 +37111,15 @@ module KORE-NATIVE
     requires N ==K #token("symbol-overload", "KoreId")
   rule overloadsIn(ListItem(_) L) => overloadsIn(L) [owise]
   rule overloadArgs(.KorePatterns) => .Set
-  rule overloadArgs(`kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), Ps:KorePatterns)) => SetItem(overloadNamed(C)) |Set overloadArgs(Ps)
+  // t407 [ruling.kore] (2). Each attribute joins all its arguments in one family regardless
+  // of the sentence's pattern. theoryIn has already excluded claims (Q72). Adjacent links
+  // suffice for undirected reachability, including across attributes sharing a member.
+  // Only ovlAxiom can establish a restriction (ovlPair).
+  rule overloadArgs(`kore'Patterns`(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns), Ps:KorePatterns))
+    => SetItem(overloadNamed(C)) |Set overloadNext(C, Ps) |Set overloadArgs(Ps)
   rule overloadArgs(`kore'Patterns`(_:KorePattern, Ps:KorePatterns)) => overloadArgs(Ps) [owise]
+  rule overloadNext(C:KoreSymbolId, `kore'Patterns`(`kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns), _:KorePatterns)) => SetItem(ovlLink(C, D))
+  rule overloadNext(_, _) => .Set [owise]
   // KDOVLARGS (k-rust-a8's ask of 2026-12-05: no attribute argument is passed over unread). The
   // member test (kk:t401-inj-ctor-distinct [ruling.kore] (4), which kk:t396-ctor-attribute-alone
   // [ruling.kore] (4) and kk:t407-overload-uncovered [ruling.kore] (2) read) takes a symbol's
