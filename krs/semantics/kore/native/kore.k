@@ -917,6 +917,13 @@ module KORE-NATIVE
   rule canonAt(Th, isVar(_, _), `kore'ElemVar`(N:KoreId, S:KoreSort)) => expd(`kore'ElemVar`(N, substSort(Th, S)))
   rule canonAt(Th, isVar(_, _), `kore'SetVar`(N:KoreSetVarId, S:KoreSort)) => expd(`kore'SetVar`(N, substSort(Th, S)))
   rule canonAt(Th, notVar, \dv { S:KoreSort } ( L:KoreString )) => expd(canonDv(substSort(Th, S), L, decodeLit(unquote(kstring(L)))))
+  // ENDKIND4 (ENDKIND2-03): a conjunction of three operands or more is read as the first operand's
+  // conjunction with the conjunction of the rest. Both denote the intersection of the operands'
+  // sets at every valuation (kk:t745-propositional-connectives-quantifiers (2), (3)(a)), so the two
+  // spellings are one sentence set presented two ways (DECISIONS.md F2), and every reader of a
+  // conjunction (the matcher, ctorTerm, topIn, appConj) meets the two-operand form it reads.
+  rule [endkind4-and-nested]: canonAt(Th, _, \and { S:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, `kore'Patterns`(P3:KorePattern, Ps:KorePatterns))) ))
+    => canonPat(Th, \and { S } ( `kore'Patterns`(P1, `kore'Patterns`(\and { S } ( `kore'Patterns`(P2, `kore'Patterns`(P3, Ps)) ), .KorePatterns)) ))
   rule canonAt(Th, _, P:KorePattern) => rebuild(P, Th, canonAll(Th, subPatterns(P))) [owise]
   rule canonAll(_, .List) => expl(.List)
   rule canonAll(Th, ListItem(P:KorePattern) L) => expCons(canonPat(Th, P), canonAll(Th, L))
