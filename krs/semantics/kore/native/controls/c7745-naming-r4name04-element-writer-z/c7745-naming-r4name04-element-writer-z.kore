@@ -1,0 +1,11 @@
+[]
+module M
+  sort SortKItem{} []
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-sort L{} [hook{}("LIST.List"),element{}(m{}())]
+  symbol k{}() : SortKItem{} [functional{}()]
+  hooked-symbol m{}(SortKItem{}) : L{} [function{}(),hook{}("LIST.element")]
+  hooked-symbol z{}(SortKItem{}) : L{} [function{}(),hook{}("LIST.element"),hook{}("NOSUCH.hook")]
+  hooked-symbol mk{}(I{},SortKItem{}) : L{} [function{}(),hook{}("LIST.make")]
+  hooked-symbol get{}(L{},I{}) : SortKItem{} [function{}(),hook{}("LIST.get")]
+endmodule []

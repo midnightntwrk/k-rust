@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c7504-collwrite-t356-fill-held-copies (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7504-COLLWRITE-T356-FILL-HELD-COPIES"
+argument = '''
+Lane COLLWRITE (ASTRAVERIFY2's REV5-08). The text declares N (INT.Int), KItem (FLOAT.Float), the
+list sort L (LIST.List) with el, cat and nil at the library signatures, and fill at
+(L, N, N, KItem) : L hooked LIST.fill, function{}() only; no axiom. The start is
+fill(cat(el(0.0), el(0.0)), 0, 2, D), D = \dv{SortKItem{}}("+NaN").
+D. "+NaN" is none of the Float literal forms (kk:t90-float-literal-forms (4)), and under
+kk:t815-dv-outside-domain's decided default no-sentence no sentence constrains D: in some model D
+denotes two floats, say {1.0, 2.0}.
+The value. fill is LIST.fill's operation applied to one element of each argument's set, and an
+application to sets is the union over the choices (kk:t30-hooks-strict (1)); fillList(l, 0, 2, v)
+is [v, v] (kk:t356-list-off-range (1)). In that model the start denotes {[1.0, 1.0], [2.0, 2.0]},
+and cat(el(D), el(D)), whose two places choose apart, denotes also [1.0, 2.0] and [2.0, 1.0]: no
+writing of the value. No term of the text writes the one v the two places share.
+The end. No rewrite axiom is written, so Fin is exactly what the start denotes in every model
+(kk:t06-final-configuration [ruling] (1)): the finals list holding the start, its Float literal
+0.0 written 0.0p53x11, its one value at the default double precision (kore.k's spelling, as at
+native/controls/c1001-float-integral-max-min-root; kk:t90-float-literal-forms).
+What this control tells. Before COLLWRITE fill wrote its value with D at both places
+(finals {cat(el(D), el(D))}). copyHeld (kore.k section 12) holds the application where V has no
+one-value fact and is written at two places or more.
+'''
+
+[[end]]
+finals = ['''Lblfill{}(Lblcat{}(Lblel{}(\dv{SortKItem{}}("0.0p53x11")), Lblel{}(\dv{SortKItem{}}("0.0p53x11"))), \dv{SortN{}}("0"), \dv{SortN{}}("2"), \dv{SortKItem{}}("+NaN"))''']

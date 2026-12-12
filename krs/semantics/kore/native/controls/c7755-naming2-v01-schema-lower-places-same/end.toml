@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c7755-naming2-v01-schema-lower-places-same (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# NAMING2, from Astra's review finding NAMING-V01, a modification of
+# native/controls/c8033-ctlland-t401-inj-inj-common-lower-ignored); it has no catalogue entry, and it is the twin of
+# native/controls/c7754-naming2-v01-schema-lower-places-differ, which states the same theory with the second schema's binder list in the other order (DECISIONS F2).
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "T401-INJ-INJ-SCHEMA-LOWER"
+argument = '''
+The text is c8033's with its two pairs C < A and C < B replaced by a parametric sort P{X} and two subsort axioms, P{X} < A and P{X} < B, the first both on axiom{X,R}; the covers of A and B are dropped and a, b carry no attributes, keeping their one-value sentences. A < S and B < S, the S cover, go apart from d, f : A and g : B functions with one value each, h : S -> S one-to-one by its written implication, and the rewrite go and E => d stay, E the equality h(inj{A,S}(f)) = h(inj{B,S}(g)).
+Each subsort axiom's sort variables are bound by its own list, the order of the list aside, so each is a schema: at every ground sort D its instance puts P{D} below A, and below B (DECISIONS F4, Q71; kk:t418-variable-binding reason (2)). So A and B have a common lower sort P{D}, and kk:t401-inj-ctor-distinct (2), read by its [ruling.kore] (6), parts inj{A,S} from inj{B,S} nowhere. By kk:t399-inj-coherence-convention [ruling.kore] (3)-(5) the two paths from P{D} to S meet. f and g are functions, outside kk:t831-inj-ctor-common-lower.
+h is one-to-one and has one value at each input, so E holds exactly where inj{A,S}(f) and inj{B,S}(g) are one element.
+Both occur. Take P{D} = {p_D} for each ground D, A = {a} and every p_D, B = {b} and every p_D, C = {z}, S = A and B together with go and d, the injections the inclusions, h the identity. With f = g = p_S E holds; with f = a and g = b it fails. Each keeps every sentence: the S cover, go apart from d, the one-value sentences, the schemas at every instance.
+The conjunction go and E denotes go where E holds and nothing where it fails (kk:t234-lhs-and-pred reasons (1)-(2)). Where E holds the sole step gives d, final; where it fails go is final (kk:t02-step-successors (1), kk:t06-final-configuration (1)).
+The predicate and its negation give one list for both cases (kk:t423-unstated-fact-conditional-end (5), (6)(ii); SCHEMA §2.3 W3): go under not E, d under E, as in c8033.
+What this pair tells (NAMING2, V01): NAMING renamed each axiom's sort variables by place, so the two schemas read P{SortVarBound0} and P{SortVarBound1} where the places differ, and the closure, reading each written pair as one pair of sorts, found no common lower sort of A and B and parted the injections: go alone, false in the first model. A missing item of the closure is now read as no pair only off a schema (subOpen, section 18). The twin, the first on axiom{X,R} and the second on axiom{R,X}, reads alike.
+'''
+
+[[end]]
+finals = [
+  '\and{SortS{}}(Lblgo{}(), \not{SortS{}}(\equals{SortS{}, SortS{}}(Lblh{}(inj{SortA{}, SortS{}}(Lblf{}())), Lblh{}(inj{SortB{}, SortS{}}(Lblg{}())))))',
+  '\and{SortS{}}(Lbld{}(), \equals{SortS{}, SortS{}}(Lblh{}(inj{SortA{}, SortS{}}(Lblf{}())), Lblh{}(inj{SortB{}, SortS{}}(Lblg{}()))))',
+]

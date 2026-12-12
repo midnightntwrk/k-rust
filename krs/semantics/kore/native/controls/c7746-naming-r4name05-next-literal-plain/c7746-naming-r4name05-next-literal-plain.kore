@@ -1,0 +1,11 @@
+[]
+module M
+  sort S{} []
+  hooked-sort I{} [hook{}("INT.Int")]
+  symbol a{}() : S{} [functional{}()]
+  symbol b{}(I{}) : S{} [functional{}()]
+  axiom{R} \exists{R}(Val:S{},\equals{S{},R}(Val:S{},b{}(X0:I{}))) []
+  axiom{} \not{S{}}(\and{S{}}(a{}(),b{}(X:I{}))) []
+  axiom{} \implies{S{}}(a{}(),\next{S{}}(b{}(\dv{I{}}("1")))) []
+  axiom{} \rewrites{S{}}(a{}(),b{}(\dv{I{}}("1"))) []
+endmodule []

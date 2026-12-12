@@ -1,0 +1,7 @@
+[]
+module M
+  hooked-sort B{} [hook{}("BOOL.Bool")]
+  hooked-sort I{} [hook{}("INT.Int")]
+  hooked-symbol f{S}(B{},S,S) : S [function{}(),hook{}("KEQUAL.ite")]
+  axiom{} \equals{I{},I{}}(f{I{}}(\dv{B{}}("true"),\dv{I{}}("1"),\dv{I{}}("0")),\dv{I{}}("1")) []
+endmodule []
