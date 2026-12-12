@@ -1,0 +1,11 @@
+module = "C-HOOKS4"
+argument = '''
+HOOKS5, HOOKS4-06 (T2, T3). SortN is INT.Int and shl is INT.shl.
+By kk:t200-int-shift-log2 at a nonnegative distance n, shifting zero left multiplies zero by 2^n, giving zero for every n.
+In particular this holds at 16777216 without constructing that power.
+There is no rewrite, so the sole final is zero by kk:t06-final-configuration (1).
+Charging the shift distance against the size of zero gave a host-size ticket.
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("0")']
