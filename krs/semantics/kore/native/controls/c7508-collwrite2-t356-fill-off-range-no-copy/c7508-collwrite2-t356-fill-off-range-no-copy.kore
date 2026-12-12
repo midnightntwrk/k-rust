@@ -1,0 +1,11 @@
+[]
+module P
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortKItem{} [hook{}("FLOAT.Float")]
+  hooked-sort SortL{} [element{}(Lblel{}()), concat{}(Lblcat{}()), unit{}(Lblnil{}()), hook{}("LIST.List")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), total{}(), hook{}("LIST.element")]
+  hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), total{}(), hook{}("LIST.concat")]
+  hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), total{}(), hook{}("LIST.unit")]
+  hooked-symbol Lblfill{}(SortL{}, SortN{}, SortN{}, SortKItem{}) : SortL{} [function{}(), hook{}("LIST.fill")]
+  hooked-symbol Lblsize{}(SortL{}) : SortN{} [function{}(), hook{}("LIST.size")]
+endmodule []

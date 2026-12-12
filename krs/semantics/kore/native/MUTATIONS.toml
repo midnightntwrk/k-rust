@@ -11090,8 +11090,8 @@ id = "collwrite-role-shape-unread"
 misunderstanding = '''COLLWRITE (kore.k section 12, roleSym, rule [collwrite-role-shape]; ASTRAVERIFY2 REV5-03, REV5-04): a symbol of the role's hook at the result sort writes the role's value whatever its declaration, so the least by name is taken. Against kore-syntax.md's conditions 1a and 1b (kk:t412-ill-sorted-application): the writer applies the unit to nothing and the concatenation to two terms of the result sort, so a unary LIST.unit or a LIST.concat at operands of another sort builds no pattern. Killed by native/controls/c7500-collwrite-t38-unary-unit-beside (b(1, A()) answers the guard ticket KK-END-ILL-FORMED-FINAL, not {b(1, unit())}) and c7501-collwrite-concat-other-operand-sort. [premise: validity]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''roleKept(E, G, roleShape(R, S, roleSigOf(At, K, R, G), Sy:Map [ G ] orDefault G))'''
-  replace = '''roleKept(E, G, true)'''
+  find = '''roleKept(At, E, G, roleShape(R, S, roleSigOf(At, K, R, G), Sy:Map [ G ] orDefault G))'''
+  replace = '''roleKept(At, E, G, true)'''
 
 [[mutation]]
 id = "collwrite-attr-text-spelled"
@@ -11106,8 +11106,8 @@ id = "collwrite-copies-unheld"
 misunderstanding = '''COLLWRITE (kore.k section 12, copyHeld, rule [collwrite-copies-held]; ASTRAVERIFY2 REV5-08): LIST.fill's and LIST.make's value is written with the value argument V at each of its n places whatever V's facts. Against kk:t30-hooks-strict (1): the hook's operation is applied to one element of V's set, and each place of the written concatenation chooses its own, so where V may denote two elements the writing denotes mixed lists no choice gives. Killed by native/controls/c7504-collwrite-t356-fill-held-copies ({cat(el(D), el(D))}, not the start). [premise: collections]'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [collwrite-copies-held]: copyHeld(W, idx(N), _) => evCollHeld requires W =/=K noWhy andBool N >=Int 2'''
-  replace = '''  rule [collwrite-copies-held]: copyHeld(W, idx(N), _) => evCollHeld requires false andBool W =/=K noWhy andBool N >=Int 2'''
+  find = '''  rule [collwrite-copies-held]: copyHeld(W, idx(N), E) => evCollHeld requires W =/=K noWhy andBool N >=Int 2 andBool writesCopies(E)'''
+  replace = '''  rule [collwrite-copies-held]: copyHeld(W, idx(N), E) => evCollHeld requires false andBool W =/=K noWhy andBool N >=Int 2 andBool writesCopies(E)'''
 
 [[mutation]]
 id = "collwrite-range-key-existence-unread"

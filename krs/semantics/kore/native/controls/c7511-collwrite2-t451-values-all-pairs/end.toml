@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c7511-collwrite2-t451-values-all-pairs (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "R2B-03"
+argument = '''
+Lane COLLWRITE2 (ASTRAVERIFY5's R2B-03, probe /artifacts/astra/probes/R2B-03/B). A map M of three bindings
+k1 |-> k0, k2 |-> k9, k3 |-> u(), the keys k(..) constructor terms of distinct Int literals, written
+merge(bind(k3, u()), merge(bind(k1, k0), bind(k2, k9))); vals hooked MAP.values. No rewrite axiom. Start r(vals(M)).
+The value. The keys are pairwise distinct, so the concatenation is defined and is one map whatever the order of
+its operands (kk:t34-collection-values, kk:t36). The values k0 and k9 are apart, so the list of values has two
+orders (kk:t451-collection-member-order), and no list of patterns writes it: the application is the value.
+The end. No rewrite axiom: finals {the start}, the map in kore.k's canonical order of its bindings by key
+(kk:t06-final-configuration [ruling] (1)); the same end as at the order merge(bind(k1, k0), ..) (R2B-03/A).
+What this control tells. Before COLLWRITE2 MAP.values compared each value only with the first in dec's order;
+u() first left every comparison undecided: KK-EQ-SILENT. sameAll now joins every pair (allJoin), so the pair
+k0, k9 decides.
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblvals{}(Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("0"))), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("2")), Lblk{}(\dv{SortN{}}("9"))), Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblu{}())))))''']

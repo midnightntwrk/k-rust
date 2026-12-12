@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7508-collwrite2-t356-fill-off-range-no-copy.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane COLLWRITE2 (the COLLWRITE review's COLLWRITE-08). The text is native/controls/c7504-collwrite-t356-fill-held-copies's
+#   with size at L : N hooked LIST.size (function{}() only). The start is size(fill(cat(el(0.0), el(0.0)), 1, 2, D)),
+#   D = \dv{SortKItem{}}("+NaN"), no Float literal (kk:t90-float-literal-forms (4)).
+#   The value. fillList(l, 1, 2, v) of a two-item list asks for places 1 and 2, past its end: no list, whatever v
+#   (kk:t356-list-off-range (1), (3) and its decided no-value reading). A choice of D's element gives nothing, and an
+#   empty D gives nothing too (kk:t30-hooks-strict (1)); so fill(..) denotes the empty set, and so does size(..).
+#   The end. The start denotes the empty set in every model, so there is no initial state
+#   (kk:t07-undefined-initial-term (2)-(3)): the finals list is empty.
+#   What this control tells. COLLWRITE's copyHeld held the application wherever two copies were requested, even
+#   where the write gives no list, and the outer size could not read the held fill: KK-WAVE0-S2-COLL-ARG. copyHeld
+#   now holds only a written list (writesCopies).
+
+[inputs]
+DEF = { "$file" = "c7508-collwrite2-t356-fill-off-range-no-copy.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "P"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

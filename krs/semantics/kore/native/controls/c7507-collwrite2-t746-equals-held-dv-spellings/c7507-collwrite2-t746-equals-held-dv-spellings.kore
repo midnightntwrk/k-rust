@@ -1,0 +1,12 @@
+[]
+module P
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblok{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \equals{SortN{}, SortS{}} (\dv{SortN{}}("7.0"), \dv{SortN{}}("\x37.0"))), Lblok{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblok{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblok{}())) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lblok{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
