@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+Round 11, R11N-02-B.
+The inner unary union denotes the empty set, unchanged by meeting it with the carrier (kk:t745).
+The union with top is therefore the whole carrier and the requires holds (kk:t234).
+The only rule takes go to c, and the stated disjointness of those singletons makes c final (kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = ['Lblc{}()']

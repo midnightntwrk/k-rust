@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+Round 11, R11N-04-B.
+Meeting the implication with the carrier leaves the same fact (kk:t745).
+Instantiate it at the disjoint singletons a and b. The consequent k(a intersect b) is empty by pointwise application (kk:t10).
+Thus k(a) and k(b) are disjoint. The start k(b) has one value, misses the only left side k(a) and is final (kk:t02, kk:t06).
+For a model take k to be identity and a to step only to itself.
+'''
+
+[[end]]
+finals = ['Lblk{}(Lblb{}())']

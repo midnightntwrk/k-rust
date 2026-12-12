@@ -1,0 +1,10 @@
+[]
+module MAIN
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblf{}() : SortN{} [function{}()]
+  axiom{R} \implies{R}(
+    \in{SortN{}, R}(\dv{SortN{}}("1"), \dv{SortN{}}("1")),
+    \and{R}(
+      \ceil{SortN{}, R}(\dv{SortN{}}("01")),
+      \equals{SortN{}, R}(Lblf{}(), \dv{SortN{}}("1")))) [anywhere{}()]
+endmodule []

@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+Round 11, R11N-05-B.
+The written existential equality gives c exactly one element (kk:t746).
+Intersecting it with the carrier preserves precisely that element (kk:t745).
+There are no rules, so it is final (kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = ['Lblc{}()']

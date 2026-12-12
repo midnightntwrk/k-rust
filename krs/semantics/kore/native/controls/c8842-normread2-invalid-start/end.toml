@@ -1,0 +1,9 @@
+module = "MAIN"
+argument = '''
+The module is valid and both sorts are declared. The second operand of the meet at S has sort T.
+The operand condition fails, so the start is refused (kk:t463-start-not-valid-pattern).
+The meet unit at S is top at S. Dropping top at another sort before checking the body would hide the fault and incorrectly admit the identity fixpoint.
+'''
+
+[[end]]
+refused = "kk:t463-start-not-valid-pattern"

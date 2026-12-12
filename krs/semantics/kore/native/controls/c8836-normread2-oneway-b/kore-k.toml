@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8836-normread2-oneway-b.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 11, R11N-04-B.
+#   Meeting the implication with the carrier leaves the same fact (kk:t745).
+#   Instantiate it at the disjoint singletons a and b. The consequent k(a intersect b) is empty by pointwise application (kk:t10).
+#   Thus k(a) and k(b) are disjoint. The start k(b) has one value, misses the only left side k(a) and is final (kk:t02, kk:t06).
+#   For a model take k to be identity and a to step only to itself.
+
+[inputs]
+DEF = { "$file" = "c8836-normread2-oneway-b.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

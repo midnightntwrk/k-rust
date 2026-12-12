@@ -1,0 +1,17 @@
+module = "MAIN"
+argument = '''
+Round 11, R11N-01.
+The first priority argument is a conjunction containing a string. It is no string itself, and attribute arguments are outside the pattern sort checks (kk:t418, kk:t751).
+Under the unstated default (kk:t409-priority-not-numeral), its number n may be below, equal to or above the second rule's 50.
+The three constants are disjoint singletons. By kk:t02 and kk:t06, from a the respective finals are {b}, {b,c} and {c}.
+Keep the same three elements and interpretations and take n = 40 or 60 with just the corresponding edge.
+No pattern list for the finals can distinguish the models by n, so the default refuses as in c185.
+Reading the argument as 50 would give the tie, so the strict end is open.
+'''
+
+[[end]]
+open = ["kk:t409-priority-not-numeral"]
+
+[default_end]
+refused = "kk:t409-priority-not-numeral"
+defaults = { priority-not-a-numeral = "unstated" }

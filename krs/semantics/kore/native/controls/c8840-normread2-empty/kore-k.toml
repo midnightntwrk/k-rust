@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8840-normread2-empty.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 11, R11N-07.
+#   Bottom is empty, so its ceil fails everywhere (kk:t745, kk:t746).
+#   Intersecting the predicate with the carrier still yields the empty set.
+#   The only equation applies at a and fixes f(a) to that set (kk:t12).
+#   With no initial configuration there are no finals (kk:t07).
+
+[inputs]
+DEF = { "$file" = "c8840-normread2-empty.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

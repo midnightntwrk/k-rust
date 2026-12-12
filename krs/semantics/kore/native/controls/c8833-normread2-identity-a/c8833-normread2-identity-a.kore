@@ -1,0 +1,8 @@
+[]
+module MAIN
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, Lbla{}())) []
+  axiom{R} \implies{R}(\nu{}(@Z:R, @Z:R), \equals{SortS{}, R}(Lblf{}(X:SortS{}), Lbla{}())) []
+endmodule []

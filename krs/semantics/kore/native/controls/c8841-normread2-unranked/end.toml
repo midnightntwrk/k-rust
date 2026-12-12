@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+Round 11, R11N-08.
+The conjunctive conclusion excludes the axiom from the written equation class of kk:t12.
+The implication is a fact with no rank. At the INT.Int hook, 1 and 01 both name the singleton integer one (kk:t405, kk:t466).
+Its membership in itself and its ceil both hold (kk:t746), so the implication forces f() to equal 1.
+The constant function returning 1 satisfies it. No rule steps 1, hence it alone is final (kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']

@@ -1,0 +1,15 @@
+[]
+module MAIN
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblk{}(SortS{}) : SortS{} []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblk{}(K0:SortS{}))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())) []
+  axiom{} \and{SortS{}}(\top{SortS{}}(), \implies{SortS{}}(
+    \and{SortS{}}(Lblk{}(X:SortS{}), Lblk{}(Y:SortS{})),
+    Lblk{}(\and{SortS{}}(X:SortS{}, Y:SortS{})))) []
+  axiom{} \rewrites{SortS{}}(Lblk{}(Lbla{}()), Lbla{}()) []
+endmodule []

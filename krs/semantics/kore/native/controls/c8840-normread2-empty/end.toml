@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+Round 11, R11N-07.
+Bottom is empty, so its ceil fails everywhere (kk:t745, kk:t746).
+Intersecting the predicate with the carrier still yields the empty set.
+The only equation applies at a and fixes f(a) to that set (kk:t12).
+With no initial configuration there are no finals (kk:t07).
+'''
+
+[[end]]
+finals = []

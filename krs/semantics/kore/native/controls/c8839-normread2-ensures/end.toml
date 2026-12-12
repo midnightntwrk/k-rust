@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+Round 11, R11N-06.
+The written result is 1 and the second operand is the ensures (kk:t03, kk:t05).
+The Boolean literal true equals itself, so the ensures denotes the whole carrier (kk:t405, kk:t746).
+The only step from 0 reaches 1, which differs from 0 and admits no step (kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']

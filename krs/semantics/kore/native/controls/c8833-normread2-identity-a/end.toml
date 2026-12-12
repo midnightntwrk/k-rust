@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+Round 11, R11N-03-A.
+Meeting any valuation of Z with the carrier gives Z (kk:t745).
+The operator is the monotone identity. Every subset is fixed, so its greatest fixpoint is the carrier (kk:t690).
+The only equation therefore forces f(a) to equal the singleton a (kk:t12). No rule steps it (kk:t06).
+'''
+
+[[end]]
+finals = ['Lbla{}()']

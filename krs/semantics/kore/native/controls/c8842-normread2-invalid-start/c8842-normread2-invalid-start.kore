@@ -1,0 +1,5 @@
+[]
+module MAIN
+  sort SortS{} []
+  sort SortT{} []
+endmodule []

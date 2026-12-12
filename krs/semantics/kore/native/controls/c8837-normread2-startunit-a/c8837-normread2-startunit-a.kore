@@ -1,0 +1,6 @@
+[]
+module MAIN
+  sort SortS{} []
+  symbol Lblc{}() : SortS{} []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}())) []
+endmodule []

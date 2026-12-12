@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8841-normread2-unranked.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 11, R11N-08.
+#   The conjunctive conclusion excludes the axiom from the written equation class of kk:t12.
+#   The implication is a fact with no rank. At the INT.Int hook, 1 and 01 both name the singleton integer one (kk:t405, kk:t466).
+#   Its membership in itself and its ceil both hold (kk:t746), so the implication forces f() to equal 1.
+#   The constant function returning 1 satisfies it. No rule steps 1, hence it alone is final (kk:t06).
+
+[inputs]
+DEF = { "$file" = "c8841-normread2-unranked.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\"))))" } }]

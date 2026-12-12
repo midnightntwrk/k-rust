@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8830-normread2-priority.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Round 11, R11N-01.
+#   The first priority argument is a conjunction containing a string. It is no string itself, and attribute arguments are outside the pattern sort checks (kk:t418, kk:t751).
+#   Under the unstated default (kk:t409-priority-not-numeral), its number n may be below, equal to or above the second rule's 50.
+#   The three constants are disjoint singletons. By kk:t02 and kk:t06, from a the respective finals are {b}, {b,c} and {c}.
+#   Keep the same three elements and interpretations and take n = 40 or 60 with just the corresponding edge.
+#   No pattern list for the finals can distinguish the models by n, so the default refuses as in c185.
+#   Reading the argument as 50 would give the tie, so the strict end is open.
+
+[inputs]
+DEF = { "$file" = "c8830-normread2-priority.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t409-priority-not-numeral\\\"\",\"String\"))" } }]
