@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c7144-keeps4-nojunk-domain-values-generators
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C7144-KEEPS4-NOJUNK-DOMAIN-VALUES-GENERATORS"
+argument = '''
+Lane KEEPS4 (V-KEEPS3 KEEPS3-06): c1940's text with Exp declared hooked-sort SortExp{} [hook{}("STRING.String"),
+hasDomainValues{}()].
+Write Q for dblExp, j for inj{Int, Exp}. As at c1940 and c7131: Q(j(K0)) = j(dblInt(K0)), dblInt(I) = 2 *Int I, and the rules (1) run(Q(V)) => done(0) and (2) run(W) => done(1) with owise{}(); the start is run(j(3)). The end turns on whether some v of Exp has Q(v) = j(3) (kk:t332-ovl-fun-lhs-int (2); kk:t04-rule-priority-owise); no injected integer has (Q(j(i)) = j(2 *Int i)).
+A model with the preimage. Exp is the finite strings (kk:t405-hook-attribute (D)); its literals are
+generators of Exp (kk:t396-ctor-attribute-alone reasons (13), (14)). Reserve v_n, the string of n letters x
+(n >= 1), and let j be a bijection from the integers onto the other strings. Q(j(i)) = j(2i), Q(v_1) = j(3),
+Q(v_(n+1)) = v_n: Q total and one to one, every string in Q's or j's image, every element a literal
+(kk:t710-ctor-terms-finite (1), (4)); no convention parts an injection from a domain value
+(kk:t401-inj-ctor-distinct [ruling.kore] (4)). With Q(v_1) = j(5), no preimage of j(3).
+In both models run(j(3)) steps by (1) or (2) alone and its successor is final (run apart from done; kk:t02-step-successors, kk:t06-final-configuration). The end is one list conditioned on what each model decides (kk:t423-unstated-fact-conditional-end (6)(ii); Q64), c7131's: {done(1)} unconditioned is false in the first model (OBLIGATIONS.md T3).
+What this control tells. The coverage reader needs Exp plain, with no domain values (kore.k section 3b,
+finPlainSort in ovlInvOf); hasDomainValues{}() alone (t440) gives literals too. Before KEEPS4 kore.k
+answered {done(1)} (measured, main ed94b4d824).
+'''
+
+[[end]]
+finals = [
+  '\and{SortPgm{}}(Lbldone{}(\dv{SortInt{}}("0")), \ceil{SortPgm{}, SortPgm{}}(\and{SortPgm{}}(Lblrun{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3"))), \exists{SortPgm{}}(VarAlpha0:SortExp{}, Lblrun{}(LbldblExp{}(VarAlpha0:SortExp{}))))))',
+  '\and{SortPgm{}}(Lbldone{}(\dv{SortInt{}}("1")), \not{SortPgm{}}(\ceil{SortPgm{}, SortPgm{}}(\and{SortPgm{}}(Lblrun{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3"))), \exists{SortPgm{}}(VarAlpha0:SortExp{}, Lblrun{}(LbldblExp{}(VarAlpha0:SortExp{})))))))',
+]

@@ -7033,8 +7033,8 @@ id = "t456-size-residue-taken"
 misunderstanding = "LIST.sizeMInt at a list longer than the width's unsigned bound (kk:t456-list-mint-variants-off-range (8)'s point) is read as the machine integer whose unsigned value is the size's residue modulo 2^W, truncation carried over from roundMInt's sentence. No reading of t456 names it: (8) finds that no sentence states a residue there, truncation being roundMInt's sentence, of another operation, and the registry's decided policy unsigned-index-else-none (parameter list-mint-variants-off-range) picks no-value. The edit is at the labelled rule t456-size-beyond-bound (kore.k section 12, sizeMIntOut, PARAM3). native/controls/c3599-param3-t456-size-beyond-bound kills it: sz{Sort2} of a list of four is done of the empty set under the policy; taken, q(0p2) (measured 2026-11-30, PARAM3: krust 48414cea98 krun of the mutant's own kcompile; the branch's kore.k gives the default end)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires 2 ^Int W <=Int N'''
-  replace = '''rule [t456-size-beyond-bound]: sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N modInt (2 ^Int W)))) requires 2 ^Int W <=Int N'''
+  find = '''rule [t456-size-beyond-bound]: sizeMIntOut(_, rwN(W), N) => vals(.List) requires hostMIntWidth(W) andBool magBits(N) >Int W'''
+  replace = '''rule [t456-size-beyond-bound]: sizeMIntOut(R:KoreSort, rwN(W), N) => vals(ListItem(mintDv(R, W, N modInt (2 ^Int W)))) requires hostMIntWidth(W) andBool magBits(N) >Int W'''
 
 [[mutation]]
 id = "c1-list-in-empty-true"
@@ -11084,3 +11084,35 @@ misunderstanding = '''K238 (kore.k section 5, begun, rule [k238-zero-step-start-
   file = "kore.k"
   find = '''  rule [k238-zero-step-start-held]: zeroStepHeld(Cx, Rs, P:KorePattern, evStop(unwritable(_, _))) => finalTops(Cx, Rs, ListItem(P))'''
   replace = '''  rule [k238-zero-step-start-held]: zeroStepHeld(Cx, Rs, P:KorePattern, evStop(unwritable(_, _))) => false andBool finalTops(Cx, Rs, ListItem(P))'''
+
+[[mutation]]
+id = "collwrite-role-shape-unread"
+misunderstanding = '''COLLWRITE (kore.k section 12, roleSym, rule [collwrite-role-shape]; ASTRAVERIFY2 REV5-03, REV5-04): a symbol of the role's hook at the result sort writes the role's value whatever its declaration, so the least by name is taken. Against kore-syntax.md's conditions 1a and 1b (kk:t412-ill-sorted-application): the writer applies the unit to nothing and the concatenation to two terms of the result sort, so a unary LIST.unit or a LIST.concat at operands of another sort builds no pattern. Killed by native/controls/c7500-collwrite-t38-unary-unit-beside (b(1, A()) answers the guard ticket KK-END-ILL-FORMED-FINAL, not {b(1, unit())}) and c7501-collwrite-concat-other-operand-sort. [premise: validity]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''roleKept(E, G, roleShape(R, S, roleSigOf(At, K, R, G), Sy:Map [ G ] orDefault G))'''
+  replace = '''roleKept(E, G, true)'''
+
+[[mutation]]
+id = "collwrite-attr-text-spelled"
+misunderstanding = '''COLLWRITE (kore.k section 10, attrText, rule [collwrite-attr-text-decoded]; ASTRAVERIFY2 REV5-07, REV5-09): a hook name or a symbol'Kywd' keyword is read by its spelling, the literal's text between its quotes. Against kore-syntax.md:31-77 and kk:t405-hook-attribute (11): a KORE string literal's escapes write characters, so "BYTES.int2byte\x73" is BYTES.int2bytes and "\x6cittleEndianBytes" is littleEndianBytes. Killed by native/controls/c7503-collwrite-t405-hook-name-escaped (KK-WAVE0-S2-HOOK, not {c(5)}) and c7502-collwrite-t495-keyword-escaped (KK-WAVE0-S2-BYTES-ENUM). [premise: hooks]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [collwrite-attr-text-decoded]: attrTextBy(R) => decText(decodeLit(R), R) [owise]'''
+  replace = '''  rule [collwrite-attr-text-decoded]: attrTextBy(R) => R [owise]'''
+
+[[mutation]]
+id = "collwrite-copies-unheld"
+misunderstanding = '''COLLWRITE (kore.k section 12, copyHeld, rule [collwrite-copies-held]; ASTRAVERIFY2 REV5-08): LIST.fill's and LIST.make's value is written with the value argument V at each of its n places whatever V's facts. Against kk:t30-hooks-strict (1): the hook's operation is applied to one element of V's set, and each place of the written concatenation chooses its own, so where V may denote two elements the writing denotes mixed lists no choice gives. Killed by native/controls/c7504-collwrite-t356-fill-held-copies ({cat(el(D), el(D))}, not the start). [premise: collections]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [collwrite-copies-held]: copyHeld(W, idx(N), _) => evCollHeld requires W =/=K noWhy andBool N >=Int 2'''
+  replace = '''  rule [collwrite-copies-held]: copyHeld(W, idx(N), _) => evCollHeld requires false andBool W =/=K noWhy andBool N >=Int 2'''
+
+[[mutation]]
+id = "collwrite-range-key-existence-unread"
+misunderstanding = '''COLLWRITE (kore.k section 12 (d), rmKeyOne, rule [collwrite-range-key-one]; ASTRAVERIFY2 REV5-01): a RangeMap key whose injection image is apart from every Int's is an existing non-Int element, so t806's answers hold. Against kk:t30-hooks-strict (1): disjointness holds also where the key's \dv denotes nothing, and there every application holding it denotes nothing. Killed by native/controls/c7505-collwrite-t806-key-may-be-empty ({r(false, 9)}, not the start). [premise: ml-meaning]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [collwrite-range-key-one]: rmKeyOne(W, rkNonInt) => rkStop(evRangeRest) requires W =/=K noWhy'''
+  replace = '''  rule [collwrite-range-key-one]: rmKeyOne(W, rkNonInt) => rkStop(evRangeRest) requires false andBool W =/=K noWhy'''
