@@ -1,0 +1,16 @@
+module = "LOOP"
+argument = '''
+T3, R11FIX-01. The bare identity holds at every element, hence on each set by pointwise application (kk:t12-eq-priority-owise, kk:t750-element-variable).
+The two equations with u therefore give r(l) = u = a for every list l.
+The membership also forces equality under the functional default since the two singletons overlap (kk:t746-definedness-equality-membership).
+By kk:t818-kore-anywhere-apart (7) the function id at a side's root can return any head.
+The self equation of r gives no separation from a.
+Take finite lists over a singleton item sort, k constant, S = {A,D}, a = A, d = D, u and r constantly A, id the identity and just A stepping to A.
+This satisfies the constructor default (kk:t396-ctor-attribute-alone) and refutes the final a.
+In every model all initial elements are in the rule source and every successor belongs to a.
+The empty list exists (kk:t356-list-off-range (1)), so each element of a belongs to the source at that list, with an inhabited result.
+No reachable state is final (kk:t02-step-successors, kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = []

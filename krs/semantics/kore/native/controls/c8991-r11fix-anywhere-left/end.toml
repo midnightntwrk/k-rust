@@ -1,0 +1,12 @@
+module = "LOOP"
+argument = '''
+T3, R11FIX-01 with id on the left and no membership.
+The bare identity holds pointwise (kk:t12-eq-priority-owise), so id(r(l)) = u and id(a) = u force r(l) = a at every list.
+The function at either root prevents separation by kk:t818-kore-anywhere-apart (7).
+For example, take S = {A,D} with a = A, d = D, u and r constantly A, id the identity, finite lists over one item and just the loop at A.
+In every model the rule applies at every initial element and at every successor, since the empty list witnesses r(l) = a and the result contains that same element.
+There is no final (kk:t02-step-successors, kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = []

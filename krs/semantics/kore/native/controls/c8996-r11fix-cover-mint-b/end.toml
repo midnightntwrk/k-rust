@@ -1,0 +1,22 @@
+module = "COVER"
+argument = '''
+K-DET, R11FIX-03. Both 7p8 and 007P8 give width eight and value seven (kk:t427-mint-literal-width (2)-(4)).
+The sole rule therefore has exactly the start as source. Call it G.
+At the functional default h denotes one of the distinct elements a and b by the written existential and cover.
+Rank 10 forces f(a) empty and meets the top argument of rank 20, excluding that equation.
+The written premise at 20 is true and top meets b, so 50 is excluded at b even though 20 is excluded (kk:t12-eq-priority-owise, kk:t746-definedness-equality-membership).
+Under rest take h = b, go constantly g in P = {g,p}, f(a) empty, f(b) = {p} and just g stepping to p.
+Closure-none excludes this possibility (kk:t13-fn-no-equation).
+Taking f(b) empty instead leaves G final only under undefined-rhs-does-not-block (kk:t03-applied-rule-blocks).
+Under applied-blocks every element of G steps or has an empty result and is blocked.
+All elements of f(h()) are reached since G is inhabited and the function has at most one result.
+A return to G adds nothing and no other result steps (kk:t02-step-successors, kk:t06-final-configuration).
+The difference holds even if G has several elements.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
+
+[default_end]
+defaults = { rule-blocks-with-undefined-result = "applied-blocks", function-application-without-equation = "rest" }
+finals = ['\and{SortP{}}(Lblf{}(Lblh{}()), \not{SortP{}}(Lblgo{}(\dv{SortM{SortEight{}}}("7p8"))))']

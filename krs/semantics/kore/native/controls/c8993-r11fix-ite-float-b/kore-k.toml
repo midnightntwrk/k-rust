@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8993-r11fix-ite-float-b.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R11FIX-02. Both branches apply lift at the self pair to the same Float literal.
+#   Escaping a digit preserves the decoded string and the literal (kk:t405-hook-attribute (11), kk:t141-float-thin-formats).
+#   Write J for its image. The missing subsort fact allows an empty J (kk:t413-inj-no-subsort-pair (2)-(3)).
+#   If J is empty, strictness leaves the result empty. Otherwise the false conditional projects J times J onto all of J (kk:t30-hooks-strict, kk:t32-keq-ite).
+#   The written separation from b makes every element of k(J) final (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8993-r11fix-ite-float-b.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "OTHER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"lift\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p1x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

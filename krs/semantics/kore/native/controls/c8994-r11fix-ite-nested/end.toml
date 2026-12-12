@@ -1,0 +1,12 @@
+module = "OTHER"
+argument = '''
+K-DET, R11FIX-02 with the shared application inside the selected branch.
+The two strings decode to the same literal (kk:t405-hook-attribute (11), kk:t141-float-thin-formats).
+Let J be its image under lift at the self pair, possibly empty (kk:t413-inj-no-subsort-pair).
+By strictness lift(J) is empty whenever J is empty.
+When J is inhabited the true conditional returns all of lift(J), so it denotes lift(J) in both cases (kk:t30-hooks-strict, kk:t32-keq-ite).
+The only rule has source b, written apart from every k result, so the projected start is final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblk{}(lift{SortF{},SortF{}}(lift{SortF{},SortF{}}(\dv{SortF{}}("1.0p1x8"))))']

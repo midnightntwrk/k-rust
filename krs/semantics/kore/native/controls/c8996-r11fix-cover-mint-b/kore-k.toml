@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8996-r11fix-cover-mint-b.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R11FIX-03. Both 7p8 and 007P8 give width eight and value seven (kk:t427-mint-literal-width (2)-(4)).
+#   The sole rule therefore has exactly the start as source. Call it G.
+#   At the functional default h denotes one of the distinct elements a and b by the written existential and cover.
+#   Rank 10 forces f(a) empty and meets the top argument of rank 20, excluding that equation.
+#   The written premise at 20 is true and top meets b, so 50 is excluded at b even though 20 is excluded (kk:t12-eq-priority-owise, kk:t746-definedness-equality-membership).
+#   Under rest take h = b, go constantly g in P = {g,p}, f(a) empty, f(b) = {p} and just g stepping to p.
+#   Closure-none excludes this possibility (kk:t13-fn-no-equation).
+#   Taking f(b) empty instead leaves G final only under undefined-rhs-does-not-block (kk:t03-applied-rule-blocks).
+#   Under applied-blocks every element of G steps or has an empty result and is blocked.
+#   All elements of f(h()) are reached since G is inhabited and the function has at most one result.
+#   A return to G adds nothing and no other result steps (kk:t02-step-successors, kk:t06-final-configuration).
+#   The difference holds even if G has several elements.
+
+[inputs]
+DEF = { "$file" = "c8996-r11fix-cover-mint-b.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "COVER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"7p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }, { cells = { answer = "unsupported(_)" } }]

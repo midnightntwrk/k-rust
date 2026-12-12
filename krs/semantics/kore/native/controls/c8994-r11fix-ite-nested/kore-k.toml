@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8994-r11fix-ite-nested.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R11FIX-02 with the shared application inside the selected branch.
+#   The two strings decode to the same literal (kk:t405-hook-attribute (11), kk:t141-float-thin-formats).
+#   Let J be its image under lift at the self pair, possibly empty (kk:t413-inj-no-subsort-pair).
+#   By strictness lift(J) is empty whenever J is empty.
+#   When J is inhabited the true conditional returns all of lift(J), so it denotes lift(J) in both cases (kk:t30-hooks-strict, kk:t32-keq-ite).
+#   The only rule has source b, written apart from every k result, so the projected start is final (kk:t06-final-configuration).
+
+[inputs]
+DEF = { "$file" = "c8994-r11fix-ite-nested.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "OTHER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"lift\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"lift\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p1x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
