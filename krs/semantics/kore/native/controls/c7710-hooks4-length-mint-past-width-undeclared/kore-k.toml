@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7710-hooks4-length-mint-past-width-undeclared.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: pad is BYTES.padRight, len BYTES.lengthMInt at MInt{8} declared function and hook only, el and
+#   size LIST's element and size, total, and SortM{Sort8} below SortKItem by a written subsort. The start
+#   counts the one-item list of len(pad(.Bytes, 256, 0)).
+#   pad gives 256 zero bytes (kk:t181-pad-at-least, decided fewest). At n = 256 >= 2^8 lengthBytes at MInt{8}
+#   has a value only by the library production's total (kk:t538-bytes-mint-signedness (9)-(10)), and that
+#   existence is carried by the written one-value sentence alone (kk:t296-total-silent-hook [ruling.kore]:
+#   the hook attribute adds a value only where K's text states one). This text writes none, so in a model
+#   where len has no value from 256 on, inj, el and size have none there either (kk:t30-hooks-strict) and
+#   the start denotes nothing; where len has a value the count is 1. No axiom rewrites anything, so the end
+#   is the start as written (kk:t06-final-configuration (1)), which denotes exactly that in every model.
+#   What kore.k answers. Before HOOKS4 it took the unnamed value unconditionally ([t296-length-mint-unnamed]
+#   gave hUnnamed) and counted 1, a value no model of the first kind gives (OBLIGATIONS T3). Since HOOKS4
+#   the rule gives hDeclSilent, decided by the written fact: here none, so the residual of t468's rest,
+#   and the count's value does not hold it: the silent ticket (KK-EQ-SILENT), waived in FLOW.toml as N3 debt.
+#   What this control tells. The value 1 again (an existence no sentence states).
+
+[inputs]
+DEF = { "$file" = "c7710-hooks4-length-mint-past-width-undeclared.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C-HOOKS4"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"size\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"el\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"len\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"pad\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"256\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

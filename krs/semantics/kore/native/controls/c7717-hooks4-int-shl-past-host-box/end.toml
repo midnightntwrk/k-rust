@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c7717-hooks4-int-shl-past-host-box (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKS4, T2HALT's open host halt, shl(1, 100000000)); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-HOOKS4"
+argument = '''
+The text: N hooked INT.Int and one symbol hooked INT.shl, declared function. The start is shl(1, 100000000).
+The arguments are literals inside the hook's domain, where K's text states the value (kk:t200-int-shift: the left shift at a non-negative amount), so the start
+denotes exactly one element, 2^100000000, an integer of 100000001 bits. No axiom rewrites anything, so the end is the start as written
+(kk:t06-final-configuration (1)), a pattern of the text's own symbols that denotes that element.
+What kore.k answers. Before HOOKS4 it handed the call to the host, which refuses a result past its bound
+and leaves the application unevaluated; no rule turned that into an Answer, so the run halted with none
+(OBLIGATIONS T2; kink excluded it as short-circuit-reading, the unevaluated term having reached the explore
+rule's Fs ==K .Set). Since HOOKS4 kore.k decides the host's box by integer constants before the call and
+answers KK-WAVE0-S2-HOST-SIZE past it, an implementation limit waived in FLOW.toml as N3 debt.
+What this control tells. A halt again (a host call past the box), or a value other than the start.
+'''
+
+[[end]]
+finals = ['shl{}(\dv{SortN{}}("1"), \dv{SortN{}}("100000000"))']

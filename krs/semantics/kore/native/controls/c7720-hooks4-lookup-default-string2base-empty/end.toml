@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c7720-hooks4-lookup-default-string2base-empty (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKS4, Astra's R4SB-4); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "HIT"
+argument = '''
+The text: SortKItem hooked INT.Int, S STRING.String, M a Map of KItems; pair MAP.element, get
+MAP.lookupOrDefault and parse STRING.string2base. The start is get(0 |-> 7, 0, parse("", \dv{SortKItem}("x"))).
+"x" is no Int literal, so the radix D denotes some set of integers (kk:t405-hook-attribute (11)). At a
+radix outside 2..36 String2Base has no value (kk:t173-string2base-radix (3)-(4)); inside it the digits of
+"" are empty, and String2Base of the empty string is not defined (kk:t466 (8)(b)). So parse("", D) is
+empty at every element of D, and lookupOrDefault, strict in every argument the default included
+(kk:t30-hooks-strict), denotes nothing: no initial element and no final (kk:t07-undefined-initial-term
+(2)-(3)).
+What kore.k answers. Before DEFDROP the hit returned 7 and dropped the default. Since DEFDROP the value 7
+does not hold the default's held application, so the silent ticket (KK-EQ-SILENT), waived in FLOW.toml as
+N3 debt. It closes when string2base's stated no value at the empty string is read at a held radix, as
+[t177-get-empty-any-index] reads BYTES.get's.
+What this control tells. The value 7 again (a hit that drops the default's strictness).
+'''
+
+[[end]]
+finals = []

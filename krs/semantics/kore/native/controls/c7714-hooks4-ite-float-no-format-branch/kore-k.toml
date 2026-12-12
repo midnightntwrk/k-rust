@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7714-hooks4-ite-float-no-format-branch.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: B hooked BOOL.Bool, F hooked FLOAT.Float, i KEQUAL.ite. The start is i(true, 0.0p2x8, 0.0p0x8).
+#   The literal 0.0p0x8 names no format (a field of 0; kk:t90-float-literal-forms (1)-(2)), so no literal
+#   sentence is written for it: it lacks a literal sentence and is not stated empty (DECISIONS F7), a \dv
+#   only the text's sentences constrain. ite is strict in each argument (kk:t30-hooks-strict, kk:t32-keq-ite):
+#   where the \dv denotes nothing the start denotes nothing, and where it denotes an element the start is
+#   the positive zero of p2x8. No axiom rewrites anything, so the end is the start as written
+#   (kk:t06-final-configuration (1); F7: "its end is the held start").
+#   What kore.k answers. Before DEFDROP it answered {0.0p2x8}, which the first kind of model refutes. Since
+#   DEFDROP (heldDvsIn) the chosen branch does not hold the unconstrained \dv, so the silent ticket
+#   (KK-EQ-SILENT), waived in FLOW.toml as N3 debt.
+#   What this control tells. The positive zero again (a branch not chosen read as a value).
+
+[inputs]
+DEF = { "$file" = "c7714-hooks4-ite-float-no-format-branch.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "R4-ARITH-01"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblite\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p2x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p0x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

@@ -45,6 +45,7 @@ use equations::{
 };
 use roles::{Declaration, SymbolClaims, SymbolRoles};
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -934,16 +935,14 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
         {
             continue;
         }
-        let owner = sentence_owner(definition, rule).unwrap_or(module_id);
-        let propagated = propagate_macro_attribute(rule, &productions);
-        if owner == module_id {
-            module_rules.push(propagated);
-            continue;
-        }
-        module_rules.push(propagated);
+        module_rules.push(propagate_macro_attribute(rule, &productions));
     }
     if options.generate_map_ceil_axioms {
-        module_rules.extend(generate_map_ceil_rules(&productions)?);
+        module_rules.extend(
+            generate_map_ceil_rules(&productions)?
+                .into_iter()
+                .map(Cow::Owned),
+        );
     }
     let mut generated_axioms =
         generated_axioms(&productions, &sorts, &overloads, &subsorts, &roles)?;
@@ -1007,7 +1006,7 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
     if all_sentences
         .iter()
         .copied()
-        .chain(&module_rules)
+        .chain(module_rules.iter().map(Cow::as_ref))
         .any(|sentence| {
             (matches!(sentence, Sentence::Configuration { .. })
                 || matches!(sentence, Sentence::Rule { attributes, .. }
@@ -1022,6 +1021,7 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
                 .into(),
         });
     }
+    let projection_heads = selectors::ProjectionHeads::new(module_rules.iter().map(Cow::as_ref));
     // Invariant: `modules.macros` and `modules.semantics.sentences` hold the emitted sentences of the rules of `module_rules` before `rule`, and `owise_competitors` holds the module's owise competitors once an owise equation has scanned for them; each rule is emitted once.
     for rule in &module_rules {
         let mut emitted =
@@ -1053,7 +1053,8 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
             modules.semantics.sentences.push(emitted);
         }
         emitted_sources.push(rule.attributes().clone());
-        for (contract, source) in selectors::contracts(rule, &emission_context)? {
+        for (contract, source) in selectors::contracts(rule, &emission_context, &projection_heads)?
+        {
             check_variable_sorts(&contract, &|| describe_source_sentence(rule))?;
             #[cfg(any(debug_assertions, feature = "kompile-invariant-checks"))]
             check_emitted_rule(&semantics_theory, &contract, rule);
@@ -1427,9 +1428,12 @@ fn is_macro_rule(sentence: &Sentence) -> bool {
     sentence.attributes().has_any(&AttributeKey::MACRO_LIKE)
 }
 
-fn propagate_macro_attribute(sentence: &Sentence, productions: &ProductionCatalog<'_>) -> Sentence {
+fn propagate_macro_attribute<'a>(
+    sentence: &'a Sentence,
+    productions: &ProductionCatalog<'_>,
+) -> Cow<'a, Sentence> {
     if is_macro_rule(sentence) || sentence.attributes().has(AttributeKey::Simplification) {
-        return sentence.clone();
+        return Cow::Borrowed(sentence);
     }
     let Sentence::Rule {
         body,
@@ -1438,16 +1442,16 @@ fn propagate_macro_attribute(sentence: &Sentence, productions: &ProductionCatalo
         attributes,
     } = sentence
     else {
-        return sentence.clone();
+        return Cow::Borrowed(sentence);
     };
     // The head as every stage reads it ([`RuleHead::of`]). Unlike the pipeline's propagation,
     // which needs a top rewrite to expand, this reading also marks a body without one, so the
     // emitter treats a macro production's rule as a macro axiom whatever its shape.
     let Some((application, label, _)) = RuleHead::of(body).application() else {
-        return sentence.clone();
+        return Cow::Borrowed(sentence);
     };
     let Ok(production) = resolve_equation_production(application, label, productions) else {
-        return sentence.clone();
+        return Cow::Borrowed(sentence);
     };
     let Sentence::Production {
         attributes: production_attributes,
@@ -1460,16 +1464,16 @@ fn propagate_macro_attribute(sentence: &Sentence, productions: &ProductionCatalo
         .into_iter()
         .find(|attribute| production_attributes.has(*attribute))
     else {
-        return sentence.clone();
+        return Cow::Borrowed(sentence);
     };
     let mut attributes = attributes.clone();
     attributes.mark(attribute);
-    Sentence::Rule {
+    Cow::Owned(Sentence::Rule {
         body: body.clone(),
         requires: requires.clone(),
         ensures: ensures.clone(),
         attributes,
-    }
+    })
 }
 
 /// The labels the emitted definition declares `impure` ([`impure_labels`]).

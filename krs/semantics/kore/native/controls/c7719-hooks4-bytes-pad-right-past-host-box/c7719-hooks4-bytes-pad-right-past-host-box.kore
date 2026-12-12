@@ -1,0 +1,7 @@
+[]
+module C-HOOKS4
+  // N and B are Int's and Bytes' domains, by their sort hooks
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-symbol padRight{}(SortB{}, SortN{}, SortN{}) : SortB{} [function{}(), hook{}("BYTES.padRight")]
+endmodule []

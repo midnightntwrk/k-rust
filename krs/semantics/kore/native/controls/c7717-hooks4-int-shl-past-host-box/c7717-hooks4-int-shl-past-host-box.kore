@@ -1,0 +1,6 @@
+[]
+module C-HOOKS4
+  // N is Int's domain, by its sort hook
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-symbol shl{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.shl")]
+endmodule []
