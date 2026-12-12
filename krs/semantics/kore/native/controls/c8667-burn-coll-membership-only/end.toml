@@ -1,0 +1,18 @@
+module = "OVERLAP"
+argument = '''
+COLL-01 without the bare equality, testing the common apartness reader independently of lists.
+The start a and the nullary r each denote one element by their written functional axioms.
+Membership only requires r and b to overlap (kk:t746-definedness-equality-membership (1)).
+There is no equation carrying anywhere, so kk:t493-injective-attribute-alone and kk:t818-kore-anywhere-apart (5),(7)
+give no reason to put r apart from a. Only a and d carry constructor (kk:t396-ctor-attribute-alone).
+Both possibilities occur. Take S = {A,D}, a = {A}, d = {D}, b = {A,D} and r either {A} or {D}.
+The declaration of b permits both elements (kk:t490-anywhere-symbol-attribute, kk:t400-ctor-functional (3)).
+Give the model just the edge from r's element to A. In the first model the start steps to itself.
+In the second it is final.
+In every model the sole rule applies at a exactly where it is r, and there it takes a back to a
+(kk:t02-step-successors, kk:t06-final-configuration). The final states are precisely the elements
+of a outside r, the conditioned end of kk:t423-unstated-fact-conditional-end as at c85.
+'''
+
+[[end]]
+finals = ['\and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblr{}()))']
