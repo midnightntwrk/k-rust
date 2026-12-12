@@ -309,6 +309,34 @@ program = "native/controls/c6903-acread2-t493-premise-equation-second/kore-k.tom
 same_theory_as = "native/controls/c6902-acread2-t493-premise-equation-first/kore-k.toml"
 relation = "reorder"
 
+# Lane NAMING's twins (ASTRAVERIFY7, R4-NAME-05..08; DECISIONS F2). c7747 and c7749 write one \dv
+# literal with an escape where their twins write it plainly, one string (reprint). c7751 lists M's two
+# imports in the other order (the import closure is a set), and c7753 writes the constant's two
+# symbol'Kywd' attributes in the other order (attribute order): kink-flow has no relation kind of its
+# own for either, so they are declared reorder, the order of an unordered collection's members. The
+# twins R4-NAME-01 (c7740|c7741, an axiom's sort variable renamed), R4-NAME-03 (c7742|c7743, a binder
+# renamed) and R4-NAME-04 (c7744|c7745, a symbol renamed) are not declared: F2's alpha-renaming and
+# consistent renaming have no relation kind yet, and renaming compares answers up to the renaming.
+[[same_theory]]
+program = "native/controls/c7747-naming-r4name05-next-literal-escaped/kore-k.toml"
+same_theory_as = "native/controls/c7746-naming-r4name05-next-literal-plain/kore-k.toml"
+relation = "reprint"
+
+[[same_theory]]
+program = "native/controls/c7749-naming-r4name06-ite-literal-escaped/kore-k.toml"
+same_theory_as = "native/controls/c7748-naming-r4name06-ite-literal-plain/kore-k.toml"
+relation = "reprint"
+
+[[same_theory]]
+program = "native/controls/c7751-naming-r4name07-imports-v-u/kore-k.toml"
+same_theory_as = "native/controls/c7750-naming-r4name07-imports-u-v/kore-k.toml"
+relation = "reorder"
+
+[[same_theory]]
+program = "native/controls/c7753-naming-r4name08-kywd-other-first/kore-k.toml"
+same_theory_as = "native/controls/c7752-naming-r4name08-kywd-enum-first/kore-k.toml"
+relation = "reorder"
+
 
 # A start that is no valid pattern (t463's document) is refused by kore.k since L2, and a request
 # that names no module of a valid text (t462, c82) since INTEG-E, so both waivers are gone.
@@ -3643,6 +3671,27 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-E
 cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
 reason = "Lane EQPRIO2 (EQPRIO-03): the end is [9] (end.toml's argument); the priority-40 premise needs a witness Y apart from X under a negation, which kore.k does not search, and EQWIT's closed marks give the missing witness's ticket. It closes when kore.k finds a witness under a negated conjunction."
+
+# NAMING (a8, 2026-12-12): expectation waivers at c7740 and c7741, one theory written two ways (F2, F4). Both now
+# answer the same sound ticket where main answered a final on c7741. The end is [] under Q71: each instance of P{R}
+# is below A and below B, so the start's two injections meet. kore.k does not yet match a schematic subsort pair at
+# an instance (R4-NAME-01-B, queued), so it answers the injection ticket. Measured with kink-flow run --baselines-only,
+# a whole-corpus run of naming-land 966059ccdf against main ed94b4d824 (1818 shared programs, 0 differ).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7740-naming-r4name01-axiom-sortvar-same/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-INJ"
+reason = "Lane NAMING (R4-NAME-01): the end is [] (end.toml's argument, Q71: a subsort attribute on an axiom{R} applies at each instance). kore.k reads a schematic subsort pair by its written sorts only, so the two injections' meet is not established and the injection ticket stands. It closes with R4-NAME-01-B (instance matching in subBelow, commonBelow and convWith)."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7741-naming-r4name01-axiom-sortvar-renamed/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-INJ"
+reason = "Lane NAMING (R4-NAME-01): c7740's text with the last axiom's sort variable renamed, one theory (F2), so the end is c7740's, [], and kore.k answers c7740's ticket. Main before NAMING answered a final here, which no model gives. It closes as c7740's does."
 
 [[waiver]]
 check = "expectation"

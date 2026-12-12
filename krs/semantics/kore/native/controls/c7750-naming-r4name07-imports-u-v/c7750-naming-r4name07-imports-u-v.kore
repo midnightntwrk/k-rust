@@ -1,0 +1,20 @@
+[]
+module D
+  sort S{} []
+  symbol a{}() : S{} []
+  symbol b{}() : S{} []
+  symbol k{}(S{}) : S{} []
+endmodule []
+module U
+  import D []
+  axiom{} \equals{S{},S{}}(k{}(X:S{}),a{}()) []
+endmodule []
+module V
+  import D []
+  axiom{} \equals{S{},S{}}(k{}(X:S{}),b{}()) []
+endmodule []
+module M
+  import U []
+  import V []
+  axiom{} \rewrites{S{}}(a{}(),a{}()) []
+endmodule []

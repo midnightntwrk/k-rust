@@ -10437,8 +10437,8 @@ id = "t790-declared-sort-unread"
 misunderstanding = '''N3S3 (kore.k section 15, rule [t790-declared-sort]; k-rust-a8's ruling of 2026-12-10 on c4900): a constant whose id or symbol'Kywd' names one of BYTES' Endianness or Signedness constants read as that constant whatever its declared sort, as if a symbol's name were a semantic fact. Against kk:t405-hook-attribute [ruling.kore] (3): a constant declared at a sort hooked INT.Int denotes an integer, whatever its id. At native/controls/c4900-covctrl-bytesowise-get-enum-index the mutant reads n as hEnum("bigEndianBytes") and answers KK-WAVE0-S2-UNBUILT (bGetDom's owise) against the end {}. [premise: hooks]'''
 [[mutation.edit]]
 file = "kore.k"
-find = '''    requires (isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F)))) andBool enumSorted(At, resultAt(Sy, F))'''
-replace = '''    requires (isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F))))'''
+find = '''    requires (kwEnumsOf(At, F) =/=K .Set orBool isEnumKw(idKw(symString(F)))) andBool enumSorted(At, resultAt(Sy, F))'''
+replace = '''    requires (kwEnumsOf(At, F) =/=K .Set orBool isEnumKw(idKw(symString(F))))'''
 
 [[mutation]]
 id = "t177-get-empty-any-index-unread"
