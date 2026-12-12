@@ -1519,8 +1519,8 @@ id = "t423-condnf-nojunk-inj-passed-taken"
 misunderstanding = "an injection applied at S in a sentence kore.k reads is taken to put no element in S's carrier that the no-junk sentence's generators do not build, as if inj's values at S were left to the written subsort relation alone, so a read sentence of a covered form that applies inj{E, S} lets the sentence be set aside where no pair is written below S (against k-rust-a8's ruling of 2026-12-01 on CONDNF6: the inj hole is a soundness hole; kk:t399-inj-coherence-convention [ruling.kore] (4): the subsort relation is what the subsort attributes write, and inj{E, S} applied off it is a symbol at S all the same; kk:t423-unstated-fact-conditional-end, settled, (6)(ii); no model is its own end, k-rust-a8's ruling (5) of 2026-11-30). The edit makes the labelled rule t423-condnf-nojunk-inj (kore.k section 5b) find no such application, kore.k before CONDNFINJ. native/controls/c4190-condnfinj-nojunk-inj-equation-nomodel tells it apart from kore.k: \\or{D}(a, \\bottom{D}()) makes a's, one element, all of D, the read equation f(inj{E, D}(X)) = X alone makes inj{E, D}(x) nonempty at every x of E (a symbol applied to the empty set is empty), so inj{E, D}(e1) and inj{E, D}(e2) are a's and f makes e1 and e2 share an element, which their apart axiom denies, so the end is nomodel; kore.k holds the sentence as bearing (the equation applies inj{E, D} at D) and answers KK-WAVE0-L3-UNSTATED, and taken, the sentence is set aside, the split on whether ys(z) is ys(w)'s element is made and the answer is the conditioned list of ys(z) cut by ys(w) and q under their meet, a value at a text with no model (krust krun of a kcompile of the mutant's edit and answer.ts --expect, CONDNFINJ). c4190's expectation is waived (FLOW.toml), so the mutant rests on a mutation waiver while_waived c4190"
   [[mutation.edit]]
   file = "kore.k"
-  find = "rule [t423-condnf-nojunk-inj]: njInjAt(S:KoreSort, D:SymDecl, Ss:KoreSorts)\n    => finVarResult(D) andBool (instResult(D, Ss) ==K S orBool sortVarsOf(instResult(D, Ss)) =/=K .Set)"
-  replace = "rule [t423-condnf-nojunk-inj]: njInjAt(_:KoreSort, _:SymDecl, _:KoreSorts)\n    => false"
+  find = "rule [t423-condnf-nojunk-inj]: njInjTargets(D:SymDecl, Ss:KoreSorts)\n    => njTarget(instResult(D, Ss)) requires finVarResult(D)"
+  replace = "rule [t423-condnf-nojunk-inj]: njInjTargets(_:SymDecl, _:KoreSorts)\n    => .Set"
 
 [[mutation]]
 id = "t423-condnf-pred-canon-dropped"
@@ -10954,7 +10954,7 @@ id = "k224d-kept-nojunk-whole-unread"
 misunderstanding = '''K224D (kore.k section 7, keptWhole, rule [k224d-kept-nojunk-whole]; k-rust-a8's rulings of 2026-12-12 on K224C's no-junk caveat): a no-junk sentence states only which terms a sort's elements are, so it states nothing of F(.., eps, ..) beyond what the free term model holds and is set aside with the facts. Against the free model itself: the sentence holds there only where every term of its sort is a listed generator's. Where a symbol of the sort is unlisted, its terms must be identified with listed ones, and beside one-way facts that identification can force a collapse: \or{Q}(q, \bottom) beside h : T -> Q, one-valued and one-way, makes Q = {q}, so h(c(eps)) = h(a) and c(eps) = a. The edit drops the completeness test, setting aside every no-junk sentence. Killed by native/controls/c6290-k224d-nojunk-unlisted-projection-collapse-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))); also distinguished at native/controls/c6288-k224d-nojunk-unlisted-symbol-nomodel (end nomodel, ruled p3, which kink-flow does not count).'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule keptWholeOne(true, At, Sy, Ps, P:KorePattern) => keptNjWhole(At, Sy, Ps, P)'''
+  find = '''  rule keptWholeOne(true, At, Sy, Is, P:KorePattern) => keptNjWhole(At, Sy, Is, P)'''
   replace = '''  rule keptWholeOne(true, _, _, _, _) => true'''
 
 [[mutation]]
@@ -10962,24 +10962,24 @@ id = "k224e-kept-hook-fact-unread"
 misunderstanding = '''K224E, restated at K224F (kore.k section 7, keptFree, rule [k224f-kept-free]; DEEPREVIEW V-K224D, K224D-A; k-rust-a8's rulings of 2026-12-12): every unhooked-or-hooked symbol into a plain sort is freely interpreted, so its facts hold in the free term model and are set aside by form. Against the hooks: a hooked symbol is interpreted by its hook, not as a free constructor. MAP.lookup, at its library signature (M, KItem) : KItem with KItem plain, gives lk({x |-> v}, x) = v = lk({y |-> v}, y) (kk:t405-hook-attribute [ruling.kore] (2)), so lk's one-way sentence makes KItem one element, and g's one-way sentence at T -> KItem then gives c(mk(0, k(0))) = a. The edit drops the hook test from keptFree, on the sentence path and the attribute path alike. Killed by native/controls/c6298-k224f-hooked-lookup-oneway-collapse-over-make (end {d(a)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))). Since K224F, c6291 no longer distinguishes it: mk's result sort L is hooked, which keptPlain refuses whatever the hook test.'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
-  replace = '''    => keptFreeBy(keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
+  find = '''    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Is, Sy:Map [ G ] orDefault G)'''
+  replace = '''    => keptFreeBy(keptFreeAttrs(At, G), At, Is, Sy:Map [ G ] orDefault G)'''
 
 [[mutation]]
 id = "k224f-kept-free-result-unread"
 misunderstanding = '''K224F (kore.k section 7, keptFree, rule [k224f-kept-plain]; DEEPREVIEW V-K224E, K224E-A; k-rust-a8's ruling of 2026-12-12): a symbol with no hook attribute is a free constructor in the model the set-aside class is argued in, whatever its result sort, so its one-value, one-way and apartness facts hold there. Against the carriers: an unhooked u into a sort hooked BOOL.Bool takes its values in that two-element carrier (kk:t405-hook-attribute [ruling.kore] (3)), where it is no tree constructor: u and v one-valued, one to one and apart force u constant, and then u's one-way sentence makes T one element, so c(mk(0, k(0))) = a. The edit reads keptFree without the result sort. Killed by native/controls/c6294-k224f-bool-oneway-collapse-over-make (end {d(a)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule keptFreeBy(true, At, Sy, Ps, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => keptPlain(At, Sy, Ps, R)'''
-  replace = '''  rule keptFreeBy(true, _, _, _, sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _)) => true'''
+  find = '''  rule keptFreeBy(true, At, Is, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => keptPlain(At, Is, R)'''
+  replace = '''  rule keptFreeBy(true, _, _, sym(.KoreSortVars, _:KoreSorts, _:KoreSort, _)) => true'''
 
 [[mutation]]
 id = "k224f-kept-free-hookof"
 misunderstanding = '''K224F (kore.k section 7, keptFree, rule [k224f-kept-free]; DEEPREVIEW V-K224E, K224E-B; k-rust-a8's ruling of 2026-12-12): a symbol is hooked where hookOf names its hook, so a symbol whose hook attributes differ (hookOf answers "") is free. Against kk:t405-hook-attribute [ruling.kore] (2): the convention applies to a symbol declared with hook{}("H"), so lk declared with hook{}("MAP.lookup") and hook{}("NOSUCH.hook") is MAP.lookup's operation at its library signature, and its one-way sentence collapses KItem, and with it T, as at c6298. The edit tests hookOf for the hook's presence. Killed by native/controls/c6297-k224f-twohook-lookup-oneway-collapse-over-make (end {d(a)}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))). native/controls/c6295-k224f-twohook-make-oneway-collapse (V-K224E's q3) does not distinguish it: mk2's result sort L is hooked, which keptPlain refuses whatever the hook test.'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
-  replace = '''    => keptFreeBy(hookOf(At, G) ==String "" andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)'''
+  find = '''    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Is, Sy:Map [ G ] orDefault G)'''
+  replace = '''    => keptFreeBy(hookOf(At, G) ==String "" andBool keptFreeAttrs(At, G), At, Is, Sy:Map [ G ] orDefault G)'''
 
 [[mutation]]
 id = "k224g-kept-ctor-whole-unread"

@@ -12601,13 +12601,19 @@ module KORE-NATIVE
     => njInjAt(S, Sy:Map [ F ] orDefault F, Ss) orBool njInjIntoAll(Sy, S, patList(Ps))
     requires F in_keys(Sy)
   rule njInjIntoA(Sy, S:KoreSort, P:KorePattern) => njInjIntoAll(Sy, S, subPatterns(P)) [owise]
-  rule [t423-condnf-nojunk-inj]: njInjAt(S:KoreSort, D:SymDecl, Ss:KoreSorts)
-    => finVarResult(D) andBool (instResult(D, Ss) ==K S orBool sortVarsOf(instResult(D, Ss)) =/=K .Set)
-  // An entry that is no SymDecl answers false (CASTS3, k-rust-a8's ruling 1 of 2026-12-04), so
-  // njInjIntoA answers njInjIntoAll at the arguments, its answer at an absent key (subPatterns of
-  // an application is patList of its arguments). No text reaches it: the symbol map's writer
-  // invariant beside readSentence.
-  rule njInjAt(_, _, _) => false [owise]
+  // Represent the same test for all S at once. Only a declaration with a sort variable as
+  // result contributes. Its instance counts at that result alone if ground, at every S if
+  // any sort variable remains. keptAnySort is a separate KItem, never a KoreSort.
+  syntax Set ::= njInjTargets(KItem, KoreSorts) [function, total, symbol(njInjTargets)]
+               | njTarget(KoreSort)             [function, total, symbol(njTarget)]
+  syntax Bool ::= njTargetsSort(Set, KoreSort)  [function, total, symbol(njTargetsSort)]
+  rule njInjAt(S:KoreSort, D, Ss:KoreSorts) => njTargetsSort(njInjTargets(D, Ss), S)
+  rule [t423-condnf-nojunk-inj]: njInjTargets(D:SymDecl, Ss:KoreSorts)
+    => njTarget(instResult(D, Ss)) requires finVarResult(D)
+  rule njInjTargets(_, _) => .Set [owise]   // includes a non-SymDecl entry (CASTS3)
+  rule njTarget(R:KoreSort) => SetItem(keptAnySort) requires sortVarsOf(R) =/=K .Set
+  rule njTarget(R:KoreSort) => SetItem(R) [owise]
+  rule njTargetsSort(Is:Set, S:KoreSort) => keptAnySort in Is orBool S in Is
   rule njInjIntoAll(_, _, .List) => false
   rule njInjIntoAll(Sy, S:KoreSort, ListItem(P:KorePattern) L) => njInjIntoA(Sy, S, P) orBool njInjIntoAll(Sy, S, L)
   rule njInjIntoAll(Sy, S:KoreSort, ListItem(_) L) => njInjIntoAll(Sy, S, L) [owise]
@@ -16641,8 +16647,20 @@ module KORE-NATIVE
   rule keptMemoOf(Cx) => keptMemoAt(cxAt(Cx):Map [ keptMemoKey ] orDefault keptMemoKey, Cx)
   rule keptMemoAt(keptMemo(Fs:Set, Ws:List, Ks:Set), _) => keptMemo(Fs, Ws, Ks)
   rule keptMemoAt(_, Cx) => keptMemoBuild(Cx) [owise]
-  rule keptMemoBuild(Cx) => keptMemoWith(Cx, keptFrees(cxAt(Cx), cxSy(Cx), keptSenPats(cxSens(Cx)) stepTermsIn(cxAt(Cx)), symIds(cxAt(Cx))))
-  rule keptMemoWith(Cx, Fs:Set) => keptMemo(Fs, keptWhole(cxAt(Cx), cxSy(Cx), cxSens(Cx), Fs), keptCtorWhole(cxAt(Cx), cxSy(Cx), Fs, symIds(cxAt(Cx))))
+  // Both keptFrees and keptWholeIn ask njMcInjAll with no exempt generator instances.
+  // Walk the sentences and step terms once. For each S, njTargetsSort distributes over
+  // union and is false on .Set, so the union answers the disjunction of njInjAt at all
+  // applications. A missing key gives F itself, no SymDecl, and the children still count.
+  rule keptMemoBuild(Cx) => keptMemoFor(cxAt(Cx), cxSy(Cx), keptSenPats(cxSens(Cx)))
+  rule keptMemoFor(At, Sy, Ps) => keptMemoTargets(At, Sy, Ps, keptTargets(Sy, Ps stepTermsIn(At)))
+  rule keptMemoTargets(At, Sy, Ps, Is) => keptMemoWith(At, Sy, Ps, Is, keptFrees(At, Sy, Is, symIds(At)))
+  rule keptMemoWith(At, Sy, Ps, Is, Fs) => keptMemo(Fs, keptWholeIn(At, Sy, Is, Ps, Fs), keptCtorWhole(At, Sy, Fs, symIds(At)))
+  rule keptTargets(_, .List) => .Set
+  rule keptTargets(Sy, ListItem(P:KorePattern) L)
+    => keptTarget(Sy, P) |Set keptTargets(Sy, subPatterns(P)) |Set keptTargets(Sy, L)
+  rule keptTargets(Sy, ListItem(_) L) => keptTargets(Sy, L) [owise]
+  rule keptTarget(Sy, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => njInjTargets(Sy:Map [ F ] orDefault F, Ss)
+  rule keptTarget(_, _) => .Set [owise]
   rule keptCx(ectx(facts(Fu, Di, In, At, Sy), E:Map, Q:Map, U:Set, Us, L))
     => keptCxBy(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L), keptMemoBuild(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)))
   rule keptCx(Cx) => Cx [owise]
@@ -16829,21 +16847,21 @@ module KORE-NATIVE
                 | keptMeetsBy(Bool, List, Set)                          [function, total, symbol(keptMeetsBy)]
                 | keptOneBy(Bool, Bool, Bool)                           [function, total, symbol(keptOneBy)]   // applies F, a sort variable, a sort of the component
                 | keptForm(List, KorePattern, KoreSymbolId)             [function, total, symbol(keptForm)]     // keptWhole, the sentence, F
-                | keptNjWhole(Map, Map, List, KorePattern)              [function, total, symbol(keptNjWhole)]  // attributes, symbols, the scope's sentences and step terms, the sentence
+                | keptNjWhole(Map, Map, Set, KorePattern)               [function, total, symbol(keptNjWhole)]  // attributes, symbols, injection targets, the sentence
                 | keptHasBelow(List, KoreSort)                          [function, total, symbol(keptHasBelow)] // the written pairs, S
-                | keptWholeOne(Bool, Map, Map, List, KorePattern)       [function, total, symbol(keptWholeOne)] // njAt and njLists, then as keptNjWhole
+                | keptWholeOne(Bool, Map, Map, Set, KorePattern)        [function, total, symbol(keptWholeOne)] // njAt, then as keptNjWhole
                 | isTopSen(KorePattern)                                 [function, total, symbol(isTopSen)]
                 | keptDeclared(Map, KoreSymbolId)                       [function, total, symbol(keptDeclared)]
                 | keptDeclOf(KItem)                                     [function, total, symbol(keptDeclOf)]
                 | keptAsideBy(Bool, Bool, Map, Map, Set, KorePattern)   [function, total, symbol(keptAsideBy)]    // a fact form, a whole no-junk sentence, attributes, symbols, keptFree's Set, the sentence
                 | keptScan(Ctx, KoreSymbolId, KeptMemo, Set)            [function, total, symbol(keptScan)]       // F, the scan's part F does not change, the component
                 | keptScanBy(Bool, Ctx, KoreSymbolId, KeptMemo, Set)    [function, total, symbol(keptScanBy)]
-                | keptFree(Map, Map, List, KoreSymbolId)                [function, total, symbol(keptFree)]       // attributes, symbols, the scope's sentences and step terms, G
-                | keptFreeBy(Bool, Map, Map, List, KItem)               [function, total, symbol(keptFreeBy)]     // no hook and no equation attribute, .., G's declaration
+                | keptFree(Map, Map, Set, KoreSymbolId)                 [function, total, symbol(keptFree)]       // attributes, symbols, injection targets, G
+                | keptFreeBy(Bool, Map, Set, KItem)                     [function, total, symbol(keptFreeBy)]     // no hook and no equation attribute, attributes, targets, G's declaration
                 | keptFreeAttrs(Map, KoreSymbolId)                      [function, total, symbol(keptFreeAttrs)]
                 | keptOneVal(Map, Map, KoreSymbolId)                    [function, total, symbol(keptOneVal)]     // attributes, symbols, G: a one-value fact at G is aside (rows R2 and R4)
                 | keptConstBy(Bool, Map, KItem)                         [function, total, symbol(keptConstBy)]
-                | keptPlain(Map, Map, List, KoreSort)                   [function, total, symbol(keptPlain)]
+                | keptPlain(Map, Set, KoreSort)                         [function, total, symbol(keptPlain)]
                 | keptFreeAll(Map, Map, Set, List, Bool)                [function, total, symbol(keptFreeAll)]    // attributes, symbols, keptFree's Set, the symbols it applies, a one-value sentence
                 | keptFreeAllBy(Bool, Map, Map, Set, List, Bool)        [function, total, symbol(keptFreeAllBy)]
                 | keptFreeAt(Map, Map, Set, KoreSymbolId, Bool)         [function, total, symbol(keptFreeAt)]
@@ -16861,7 +16879,9 @@ module KORE-NATIVE
   syntax KeptMemo ::= keptMemoOf(Ctx)                                   [function, total, symbol(keptMemoOf)]
                     | keptMemoAt(KItem, Ctx)                            [function, total, symbol(keptMemoAt)]    // At's keptMemoKey entry (keptMemoKey itself at none), the context
                     | keptMemoBuild(Ctx)                                [function, total, symbol(keptMemoBuild)]
-                    | keptMemoWith(Ctx, Set)                            [function, total, symbol(keptMemoWith)]  // .., keptFree's Set
+                    | keptMemoFor(Map, Map, List)                       [function, total, symbol(keptMemoFor)]     // attributes, symbols, sentence patterns
+                    | keptMemoTargets(Map, Map, List, Set)              [function, total, symbol(keptMemoTargets)] // .., injection targets
+                    | keptMemoWith(Map, Map, List, Set, Set)            [function, total, symbol(keptMemoWith)]    // .., keptFree's Set
   syntax Ctx      ::= keptCx(Ctx)                                       [function, total, symbol(keptCx)]
                     | keptCxBy(Ctx, KeptMemo)                           [function, total, symbol(keptCxBy)]
   syntax Set      ::= keptCtorWhole(Map, Map, Set, List)                [function, total, symbol(keptCtorWhole)]  // attributes, symbols, keptFree's Set, symIds
@@ -16870,7 +16890,9 @@ module KORE-NATIVE
                     | keptCtorOffDecl(Map, KoreSymbolId, KItem)         [function, total, symbol(keptCtorOffDecl)] // attributes, D, D's entry
   syntax List     ::= keptCtors(Map, Set, List)                         [function, total, symbol(keptCtors)]      // attributes, keptFree's Set, symIds left
   syntax KItem    ::= "keptAnySort"                                     [symbol(keptAnySort)]
-  syntax Set  ::= keptFrees(Map, Map, List, List)                       [function, total, symbol(keptFrees)]      // attributes, symbols, the scope's sentences and step terms, symIds left
+  syntax Set  ::= keptTargets(Map, List)                                [function, total, symbol(keptTargets)]
+                | keptTarget(Map, KorePattern)                          [function, total, symbol(keptTarget)]
+                | keptFrees(Map, Map, Set, List)                        [function, total, symbol(keptFrees)]      // attributes, symbols, injection targets, symIds left
                 | keptFreeAdd(Bool, KoreSymbolId, Set)                  [function, total, symbol(keptFreeAdd)]
   syntax List ::= keptSenPats(List)                                     [function, total, symbol(keptSenPats)]
                 | keptPatSorts(Map, KorePattern)                        [function, total, symbol(keptPatSorts)]   // symbols, the sentence: its sorts with no sort variable
@@ -16880,8 +16902,7 @@ module KORE-NATIVE
                 | keptDeclListOf(KItem)                                 [function, total, symbol(keptDeclListOf)]
                 | keptInstList(KItem, KoreSorts)                        [function, total, symbol(keptInstList)]   // the declaration, the instance's sort arguments
                 | keptInstBy(Inst, KoreSorts, KoreSort)                 [function, total, symbol(keptInstBy)]     // instOf's answer, the declared argument sorts, the declared result
-                | keptWhole(Map, Map, List, Set)                        [function, total, symbol(keptWhole)]      // attributes, symbols, cxSens, keptFree's Set
-                | keptWholeIn(Map, Map, List, List, Set)                [function, total, symbol(keptWholeIn)]    // .., the scope's sentences and step terms, the sentences left, keptFree's Set
+                | keptWholeIn(Map, Map, Set, List, Set)                 [function, total, symbol(keptWholeIn)]    // attributes, symbols, injection targets, sentences left, keptFree's Set
                 | keptWholeAdd(Bool, KorePattern, List)                 [function, total, symbol(keptWholeAdd)]
   syntax Set  ::= keptSorts(Map, Map, List, KoreSymbolId)               [function, total, symbol(keptSorts)]   // attributes, symbols, cxSens, F
                 | keptSeed(KItem)                                       [function, total, symbol(keptSeed)]
@@ -16907,14 +16928,11 @@ module KORE-NATIVE
   rule [k224c-kept-fact-aside]: keptForm(Ws, P:KorePattern, _:KoreSymbolId)
     => isTopSen(P) orBool P in Ws
   // K224D: the no-junk sentences of the scope, at any sort, that list every source of their sort's
-  // elements (keptNjWhole; k-rust-a8's ruling of 2026-12-12: listing F is not required). The scope's
-  // sentences and the step terms are walked for an injection into S once per no-junk sentence, at an
-  // unwritable end alone.
-  rule keptWhole(At, Sy, Us, Fs:Set) => keptWholeIn(At, Sy, keptSenPats(Us) stepTermsIn(At), keptSenPats(Us), Fs)
+  // elements (keptNjWhole, k-rust-a8's ruling of 2026-12-12 that listing F is not required).
   rule keptWholeIn(_, _, _, .List, _) => .List
-  rule keptWholeIn(At, Sy, Ps, ListItem(P:KorePattern) L, Fs:Set)
-    => keptWholeAdd(keptAsideBy(keptTreeFact(P), keptWholeOne(njAt(P), At, Sy, Ps, P), At, Sy, Fs, P), P, keptWholeIn(At, Sy, Ps, L, Fs))
-  rule keptWholeIn(At, Sy, Ps, ListItem(_) L, Fs:Set) => keptWholeIn(At, Sy, Ps, L, Fs) [owise]
+  rule keptWholeIn(At, Sy, Is, ListItem(P:KorePattern) L, Fs:Set)
+    => keptWholeAdd(keptAsideBy(keptTreeFact(P), keptWholeOne(njAt(P), At, Sy, Is, P), At, Sy, Fs, P), P, keptWholeIn(At, Sy, Is, L, Fs))
+  rule keptWholeIn(At, Sy, Is, ListItem(_) L, Fs:Set) => keptWholeIn(At, Sy, Is, L, Fs) [owise]
   // Only the one-value, disjoint-head and one-way facts of section 3
   // hold of free trees. In particular X:S = Y:S has no applied symbols
   // for keptFreeAll to check, but bounds the carrier itself. Leave it
@@ -16928,7 +16946,7 @@ module KORE-NATIVE
   rule keptSeparation(\implies { _:KoreSort } ( \and { _:KoreSort } ( _:KorePatterns ) , _:KorePattern )) => true
   rule keptSeparation(_) => false [owise]
   rule keptWholeOne(false, _, _, _, _) => false
-  rule keptWholeOne(true, At, Sy, Ps, P:KorePattern) => keptNjWhole(At, Sy, Ps, P)
+  rule keptWholeOne(true, At, Sy, Is, P:KorePattern) => keptNjWhole(At, Sy, Is, P)
   rule keptWholeAdd(true, P:KorePattern, Ws) => ListItem(P) Ws
   rule keptWholeAdd(false, _, Ws) => Ws
   // K224F (k-rust-a8's ruling of 2026-12-12 after V-K224E, its blocks K224E-A and K224E-B): a fact form
@@ -16954,14 +16972,14 @@ module KORE-NATIVE
   // apart from other heads over any non-empty argument sets (the matrix's note). keptFrees collects
   // the Set once per scan, over symIds.
   rule keptFrees(_, _, _, .List) => .Set
-  rule keptFrees(At, Sy, Ps, ListItem(G:KoreSymbolId) L) => keptFreeAdd(keptFree(At, Sy, Ps, G), G, keptFrees(At, Sy, Ps, L))
-  rule keptFrees(At, Sy, Ps, ListItem(_) L) => keptFrees(At, Sy, Ps, L) [owise]
+  rule keptFrees(At, Sy, Is, ListItem(G:KoreSymbolId) L) => keptFreeAdd(keptFree(At, Sy, Is, G), G, keptFrees(At, Sy, Is, L))
+  rule keptFrees(At, Sy, Is, ListItem(_) L) => keptFrees(At, Sy, Is, L) [owise]
   rule keptFreeAdd(true, G:KoreSymbolId, Fs:Set) => SetItem(G) |Set Fs
   rule keptFreeAdd(false, _, Fs:Set) => Fs
-  rule [k224f-kept-free]: keptFree(At, Sy, Ps, G:KoreSymbolId)
-    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Sy, Ps, Sy:Map [ G ] orDefault G)
-  rule keptFreeBy(true, At, Sy, Ps, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => keptPlain(At, Sy, Ps, R)
-  rule keptFreeBy(_, _, _, _, _) => false [owise]
+  rule [k224f-kept-free]: keptFree(At, Sy, Is, G:KoreSymbolId)
+    => keptFreeBy(notBool symHasNamed(At, G, #token("hook", "KoreId")) andBool keptFreeAttrs(At, G), At, Is, Sy:Map [ G ] orDefault G)
+  rule keptFreeBy(true, At, Is, sym(.KoreSortVars, _:KoreSorts, R:KoreSort, _)) => keptPlain(At, Is, R)
+  rule keptFreeBy(_, _, _, _) => false [owise]
   // K224F (k-rust-a8's ruling of 2026-12-12 on K224F): a one-value fact (1v, fn, tot, dflt) is aside at
   // a keptHookOne row (R4) and at an R2 symbol: unhooked, no sort parameter, no equation attribute, its
   // result sort hooked or with domain values (cycUnhooked false). M interprets an R2 symbol as the
@@ -16986,8 +17004,8 @@ module KORE-NATIVE
   // A plain result sort (rows R2 and R3 fail it): no sort argument, no hook, no hasDomainValues{}()
   // (finPlainSort), no written subsort pair below it, and no injection into it applied in the scope's
   // sentences or step terms (njMcInjAll, as keptNjWhole asks it).
-  rule [k224f-kept-plain]: keptPlain(At, Sy, Ps, R:KoreSort)
-    => finPlainSort(At, R) andBool notBool keptHasBelow(writtenPairs(At), R) andBool notBool njMcInjAll(Sy, R, .Set, Ps)
+  rule [k224f-kept-plain]: keptPlain(At, Is, R:KoreSort)
+    => finPlainSort(At, R) andBool notBool keptHasBelow(writtenPairs(At), R) andBool notBool njTargetsSort(Is, R)
   // The hooks whose symbol has exactly one value at every argument tuple of its carrier, at the library's
   // signature (c1Sig over cSigOf, kk:t405-hook-attribute [ruling.kore] (2)'s test): K's text states the
   // hook's value at every tuple there, and t405 (2) holds G(v1, .., vn) = w, one element, at each, so a
@@ -17065,10 +17083,9 @@ module KORE-NATIVE
   rule keptHookMeets(_, _) => true [owise]
   // K224F: at least one generator is listed (njGens not empty). With none, the sentence states S empty,
   // which no model has (every sort is not empty), and M's S is not empty; so it bears.
-  rule [k224d-kept-nojunk-whole]: keptNjWhole(At, Sy, Ps, \or { S:KoreSort } ( Ds:KorePatterns ))
+  rule [k224d-kept-nojunk-whole]: keptNjWhole(At, Sy, Is, \or { S:KoreSort } ( Ds:KorePatterns ))
     => njNoOther(At, Sy, S, njGens(Ds), symIds(At)) andBool njGens(Ds) =/=K .Set
-       andBool finPlainSort(At, S) andBool notBool keptHasBelow(writtenPairs(At), S)
-       andBool notBool njMcInjAll(Sy, S, .Set, Ps)
+       andBool keptPlain(At, Is, S)
   rule keptNjWhole(_, _, _, _) => false [owise]
   // A written pair A < S (the facts' sortHasBelow(S), read from the written pairs themselves).
   rule keptHasBelow(.List, _) => false
