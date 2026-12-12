@@ -2508,14 +2508,29 @@ fn load_definition_impl(
             Ok::<_, Box<dyn Error>>((resolver, entry, load_options))
         })?;
     let loaded = match selection {
-        SourceLoad::Compilation { syntax_module } => load_for_compilation_timed(
-            entry,
-            &options.module,
-            syntax_module,
-            &mut resolver,
-            &load_options,
-        )
-        .map(|(loaded, syntax, timings)| (loaded, Some(syntax), timings)),
+        SourceLoad::Compilation { syntax_module } => {
+            let cache = env::var_os("KRUST_RULE_PARSE_CACHE")
+                .filter(|path| !path.is_empty())
+                .and_then(|path| {
+                    let settings =
+                        format!("{options:?} {backend:?} {syntax_module:?} {load_options:?}");
+                    k_rust::inner::BubbleParseCache::for_kcompile(path.into(), &settings)
+                });
+            let load = || {
+                load_for_compilation_timed(
+                    entry,
+                    &options.module,
+                    syntax_module,
+                    &mut resolver,
+                    &load_options,
+                )
+            };
+            match cache {
+                Some(cache) => k_rust::inner::with_bubble_parse_cache(&cache.into(), load),
+                None => load(),
+            }
+            .map(|(loaded, syntax, timings)| (loaded, Some(syntax), timings))
+        }
         SourceLoad::Closure(roots) => {
             load_import_closure_timed(entry, &options.module, roots, &mut resolver, &load_options)
                 .map(|(loaded, timings)| (loaded, None, timings))
@@ -2803,10 +2818,18 @@ fn write_kcompile_artifacts(
                         k_rust_kore::json_tree::to_string_pretty(&manifest)?,
                     )?;
                 }
-                fs::write(
-                    options.output_directory.join("definition.kore"),
-                    &artifacts.definition_kore,
-                )?;
+                // Only ordinary Rust definitions publish a runnable artifact. Its atomic
+                // writer owns definition.kore. Keep the old write-access check on an
+                // existing file, since permission to rename over it need not imply that.
+                let runnable = options.backend == CompilationBackend::Rust && !options.for_proving;
+                let definition_path = options.output_directory.join("definition.kore");
+                if !runnable {
+                    fs::write(definition_path, &artifacts.definition_kore)?;
+                } else if let Err(error) = fs::File::options().write(true).open(definition_path)
+                    && error.kind() != io::ErrorKind::NotFound
+                {
+                    return Err(error.into());
+                }
                 fs::write(
                     options.output_directory.join("syntaxDefinition.kore"),
                     &artifacts.syntax_definition_kore,
@@ -2815,10 +2838,7 @@ fn write_kcompile_artifacts(
                     options.output_directory.join("macros.kore"),
                     &artifacts.macros_kore,
                 )?;
-                // Proof preparation has its own parsed-definition contract and can combine source tables
-                // from a prepared semantics and a new specification. It is not an executable definition
-                // compilation, so publish the krun payload only for ordinary Rust definitions.
-                if options.backend == CompilationBackend::Rust && !options.for_proving {
+                if runnable {
                     write_runnable_artifact(
                         &options.output_directory,
                         &options.common.module,

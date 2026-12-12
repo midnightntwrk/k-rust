@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c7711-hooks4-length-mint-past-width-functional (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKS4, the fact-bearing twin of Astra's R4SB-1); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-HOOKS4"
+argument = '''
+c7710's text with the one-value sentence of len written (the F1 sentence kompile writes for a total
+declaration). Then len(B) has exactly one value at every Bytes (kk:t296-total-silent-hook: existence
+carried by the written sentence), at 256 bytes one no sentence names; inj at the written subsort, el and
+size are total, so the start denotes the count of a one-item list, 1 (kk:t34-collection-values,
+kk:t405-hook-attribute (A)). No axiom rewrites anything (kk:t06-final-configuration (1)).
+What kore.k answers. hDeclSilent read against the written fact gives the unnamed value, and the list
+holds one item: {1}.
+What this control tells. A ticket or another value where the fact is written (the declSilent reader
+ignoring the written sentence).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']

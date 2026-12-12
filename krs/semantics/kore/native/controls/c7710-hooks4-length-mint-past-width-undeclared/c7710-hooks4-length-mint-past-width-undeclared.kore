@@ -1,0 +1,17 @@
+[]
+module C-HOOKS4
+  // B, N and M are Bytes', Int's and MInt's domains by their sort hooks; L a List of KItems
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort8{} [nat{}("8")]
+  sort SortKItem{} []
+  hooked-sort SortL{} [element{}(el{}()), hook{}("LIST.List")]
+  // len is declared function and hook only: no sentence states its one value
+  hooked-symbol pad{}(SortB{},SortN{},SortN{}) : SortB{} [function{}(), hook{}("BYTES.padRight")]
+  hooked-symbol len{}(SortB{}) : SortM{Sort8{}} [function{}(), hook{}("BYTES.lengthMInt")]
+  symbol inj{From,To}(From) : To [sortInjection{}()]
+  hooked-symbol el{}(SortKItem{}) : SortL{} [function{}(), functional{}(), total{}(), hook{}("LIST.element")]
+  hooked-symbol size{}(SortL{}) : SortN{} [function{}(), functional{}(), total{}(), hook{}("LIST.size")]
+  axiom{R} \exists{R}(V:SortKItem{},\equals{SortKItem{},R}(V:SortKItem{},inj{SortM{Sort8{}},SortKItem{}}(X:SortM{Sort8{}}))) [subsort{SortM{Sort8{}},SortKItem{}}()]
+endmodule []
