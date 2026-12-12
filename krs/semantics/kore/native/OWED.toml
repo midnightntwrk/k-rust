@@ -1,10 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-<<<<<<< HEAD
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 928.
-=======
 # Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 913.
->>>>>>> main
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -885,12 +881,7 @@ programs = [
   "native/controls/c820-kddefcite-t712-chrchar-surrogate/kore-k.toml",
   "native/controls/c821-kddefcite-t448-replaceat-empty-below/kore-k.toml",
   "native/controls/c822-kddefcite-t448-replaceat-empty-past/kore-k.toml",
-<<<<<<< HEAD
-  "native/controls/c8260-burnhost-ite-bool/kore-k.toml",
-  "native/controls/c8261-burnhost-round-schema/kore-k.toml",
-=======
   "native/controls/c8231-r9t423-injection-constructor/kore-k.toml",
->>>>>>> main
   "native/controls/c830-kdfloat8-t144-infinity-sign/kore-k.toml",
   "native/controls/c831-kdfloat8-range-one-value/kore-k.toml",
   "native/controls/c832-kdfloat8-range-match-range/kore-k.toml",
@@ -899,22 +890,8 @@ programs = [
   "native/controls/c840-selfcyc-self-application-final/kore-k.toml",
   "native/controls/c850-cases1-t714-bool-table/kore-k.toml",
   "native/controls/c851-cases1-t715-int-min-max-abs/kore-k.toml",
-  "native/controls/c8510-burneq-held-int-ite/kore-k.toml",
-  "native/controls/c8511-burneq-witness-shared/kore-k.toml",
-  "native/controls/c8512-burneq-empty-numeral/kore-k.toml",
-  "native/controls/c8513-burneq-make-priority/kore-k.toml",
-  "native/controls/c8514-burneq-in-decoded/kore-k.toml",
-  "native/controls/c8515-burneq-anywhere-extra/kore-k.toml",
-  "native/controls/c8516-burneq-negative-witness/kore-k.toml",
-  "native/controls/c8518-burneq-closed-count/kore-k.toml",
-  "native/controls/c8519-burneq-list-empty-input/kore-k.toml",
   "native/controls/c852-cases1-t30-orelse-undefined/kore-k.toml",
-  "native/controls/c8520-burneq-comm-result/kore-k.toml",
   "native/controls/c853-cases1-t30-implies-undefined/kore-k.toml",
-  "native/controls/c8660-burn-coll-empty-argument/kore-k.toml",
-  "native/controls/c8661-burn-coll-step-other-sort/kore-k.toml",
-  "native/controls/c8662-burn-coll-cut-back/kore-k.toml",
-  "native/controls/c8665-burn-coll-name-other-sort/kore-k.toml",
   "native/controls/c870-cases2-t730-string-concat/kore-k.toml",
   "native/controls/c871-cases2-t731-string-ne-le-gt-ge/kore-k.toml",
   "native/controls/c872-cases2-t732-string-count-replace/kore-k.toml",
