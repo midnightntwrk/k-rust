@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1791; inside 1040, outside 463, unjudged 288.
+# Programs: 1801; inside 1050, outside 463, unjudged 288.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -9688,12 +9688,52 @@ id = "native/controls/c8046-ctlland-t90-nan-literal-sign-rest-taken"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c8047-ctlland-unstated-tok-at-most-ticket"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8049-ctlland-unstg4-keq-ask-unasked"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c805-minthooks-padrightmint-host"
 verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C805-MINTHOOKS-PADRIGHTMINT-HOST#8: Lblc" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C805-MINTHOOKS-PADRIGHTMINT-HOST#7: SortS{}, Lblgo, Lblc" },
 ]
+
+[[program]]
+id = "native/controls/c8050-ctlland-unstg4-key-ask-unasked"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8051-ctlland-unstg4-meet-cut-unread"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8052-ctlland-unstg4-meet-held-unread"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8053-ctlland-unstg4-meet-split-ticket"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8054-ctlland-unstg6-meet-key-asks-ticket"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8055-ctlland-unstg7-meet-pair-whole-unnamed"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8056-ctlland-forcedeq-written-dropped"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c8057-ctlland-hookkept-library-lemma-kept"
+verdict = "inside"
 
 [[program]]
 id = "native/controls/c806-minthooks-t538-substrmint-top-bit"

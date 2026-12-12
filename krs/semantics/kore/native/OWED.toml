@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 829.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 839.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -794,6 +794,16 @@ programs = [
   "native/controls/c8044-ctlland-t837-pow-declaration-taken/kore-k.toml",
   "native/controls/c8045-ctlland-t90-nan-literal-identity-occurrence-distinct-taken/kore-k.toml",
   "native/controls/c8046-ctlland-t90-nan-literal-sign-rest-taken/kore-k.toml",
+  "native/controls/c8047-ctlland-unstated-tok-at-most-ticket/kore-k.toml",
+  "native/controls/c8049-ctlland-unstg4-keq-ask-unasked/kore-k.toml",
+  "native/controls/c8050-ctlland-unstg4-key-ask-unasked/kore-k.toml",
+  "native/controls/c8051-ctlland-unstg4-meet-cut-unread/kore-k.toml",
+  "native/controls/c8052-ctlland-unstg4-meet-held-unread/kore-k.toml",
+  "native/controls/c8053-ctlland-unstg4-meet-split-ticket/kore-k.toml",
+  "native/controls/c8054-ctlland-unstg6-meet-key-asks-ticket/kore-k.toml",
+  "native/controls/c8055-ctlland-unstg7-meet-pair-whole-unnamed/kore-k.toml",
+  "native/controls/c8056-ctlland-forcedeq-written-dropped/kore-k.toml",
+  "native/controls/c8057-ctlland-hookkept-library-lemma-kept/kore-k.toml",
   "native/controls/c81-h2-int-powmod/kore-k.toml",
   "native/controls/c820-kddefcite-t712-chrchar-surrogate/kore-k.toml",
   "native/controls/c821-kddefcite-t448-replaceat-empty-below/kore-k.toml",
