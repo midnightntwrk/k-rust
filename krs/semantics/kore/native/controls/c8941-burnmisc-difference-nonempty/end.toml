@@ -1,0 +1,11 @@
+module = "C6265-K224-SIZE-OF-SET-DIFFERENCE"
+argument = '''
+c6265 with only k(1) in the subtrahend.
+The written one-value and injectivity sentences for k and the two distinct Int data make k(1) and k(2) distinct singleton items.
+Their disjoint concatenation is defined by kk:t35-set-concat-overlap.
+By kk:t503-set-difference-intersection (2) precisely k(2) remains, so kk:t34-collection-values (3) gives size one.
+No rewrite applies and r has a written one-value sentence, hence r(1) is the sole final by kk:t06-final-configuration.
+Reversing the difference or using the absence of SET.unit to infer that every difference is empty gives zero instead.
+'''
+[[end]]
+finals = ['Lblr{}(\dv{SortN{}}("1"))']
