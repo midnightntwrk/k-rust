@@ -3390,6 +3390,38 @@ reason = "Lane KEEPS3 (V-KEEPS2 KEEPS2-07): c7126's text with Exp's no-junk \\or
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c7140-keeps4-nojunk-third-subsort-injection-generator/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-01): c1940's text with a third sort Aux below Exp by a written subsort axiom, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (ovlLowsOnly: a written pair into Exp other than (Int, Exp)), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7142-keeps4-nojunk-parametric-nullary-instances/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-04): c1940's text with seed{A}() : Exp, a constructor at each of infinitely many instances, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (ovlGensOnly: a nullary symbol of Exp), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7143-keeps4-nojunk-result-sort-application-instance/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-05): c1940's text with Exp written SortExp{SortInt{}} and extra{A}(Int) : SortExp{A}, a constructor of it at A = Int, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (finPlainSort: Exp has a sort argument), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7144-keeps4-nojunk-domain-values-generators/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-06): c1940's text with Exp hooked to STRING.String with hasDomainValues{}(), its literals, another generator of Exp beside the cover's dblExp and inj{Int, Exp} (kk:t396-ctor-attribute-alone reason (14); Q73), so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is c7131's conditioned list (end.toml's argument). Main ed94b4d824 answered {done(1)}. ovlInvOf now leaves the no-junk sentence unread as coverage there (finPlainSort: Exp has a hook and domain values), and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS4). It closes when kore.k splits on the match and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c6303-survkill-t493-anywhere-top-first/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t818-kore-anywhere-apart"

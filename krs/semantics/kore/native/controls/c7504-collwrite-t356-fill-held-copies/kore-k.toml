@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7504-collwrite-t356-fill-held-copies.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane COLLWRITE (ASTRAVERIFY2's REV5-08). The text declares N (INT.Int), KItem (FLOAT.Float), the
+#   list sort L (LIST.List) with el, cat and nil at the library signatures, and fill at
+#   (L, N, N, KItem) : L hooked LIST.fill, function{}() only; no axiom. The start is
+#   fill(cat(el(0.0), el(0.0)), 0, 2, D), D = \dv{SortKItem{}}("+NaN").
+#   D. "+NaN" is none of the Float literal forms (kk:t90-float-literal-forms (4)), and under
+#   kk:t815-dv-outside-domain's decided default no-sentence no sentence constrains D: in some model D
+#   denotes two floats, say {1.0, 2.0}.
+#   The value. fill is LIST.fill's operation applied to one element of each argument's set, and an
+#   application to sets is the union over the choices (kk:t30-hooks-strict (1)); fillList(l, 0, 2, v)
+#   is [v, v] (kk:t356-list-off-range (1)). In that model the start denotes {[1.0, 1.0], [2.0, 2.0]},
+#   and cat(el(D), el(D)), whose two places choose apart, denotes also [1.0, 2.0] and [2.0, 1.0]: no
+#   writing of the value. No term of the text writes the one v the two places share.
+#   The end. No rewrite axiom is written, so Fin is exactly what the start denotes in every model
+#   (kk:t06-final-configuration [ruling] (1)): the finals list holding the start, its Float literal
+#   0.0 written 0.0p53x11, its one value at the default double precision (kore.k's spelling, as at
+#   native/controls/c1001-float-integral-max-min-root; kk:t90-float-literal-forms).
+#   What this control tells. Before COLLWRITE fill wrote its value with D at both places
+#   (finals {cat(el(D), el(D))}). copyHeld (kore.k section 12) holds the application where V has no
+#   one-value fact and is written at two places or more.
+
+[inputs]
+DEF = { "$file" = "c7504-collwrite-t356-fill-held-copies.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7504-COLLWRITE-T356-FILL-HELD-COPIES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblfill\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"+NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]
