@@ -1,0 +1,15 @@
+[]
+module C6950-MINTCENSUS3-T463-START-BINDER-UNUSED-ALIAS-ARGUMENT
+  // VMINT-05: the start binds X:SortB and uses X:SortS, in the argument ignore drops
+  sort SortS{} []
+  sort SortB{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  alias fwd{A}(A, A) : A where fwd{A}(X:A, Y:A) := \rewrites{A} (X:A, Y:A) []
+  alias back{B}(B, B) : B where back{B}(X:B, Y:B) := fwd{B}(Y:B, X:B) []
+  alias ignore{}(SortS{}) : SortS{} where ignore{}(@X:SortS{}) := Lbla{}() []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} back{SortS{}}(Lblb{}(), Lbla{}()) []
+endmodule []

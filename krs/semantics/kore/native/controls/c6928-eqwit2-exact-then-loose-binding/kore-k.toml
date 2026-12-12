@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6928-eqwit2-exact-then-loose-binding.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5590-eqtwice-args-twice-below-not-one-way (c with no one-way fact, written one-value and apartness facts, N hooked INT.Int) with g from S and N to N and g(A, B) = 0 [owise], go => e(g(c(0), 0)), and e1: g(X0, W) = 1 under \exists Y. (E and A1 and \not E): c6927 with its first two conjuncts swapped.
+#   {e(0)}, as c6927 argues (kk:t745-propositional-connectives-quantifiers, kk:t746-definedness-equality-membership, kk:t11-eq-applies, kk:t12-eq-priority-owise, kk:t06-final-configuration).
+#   What kore.k reaches. {e(0)}, as c6927, in this order on main and EQWIT too (measured, astra EQWIT-06).
+
+[inputs]
+DEF = { "$file" = "c6928-eqwit2-exact-then-loose-binding.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6928-EQWIT2-EXACT-THEN-LOOSE-BINDING"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

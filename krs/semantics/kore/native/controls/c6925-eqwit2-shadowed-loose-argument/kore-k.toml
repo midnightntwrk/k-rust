@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6925-eqwit2-shadowed-loose-argument.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5590-eqtwice-args-twice-below-not-one-way (c with no one-way fact, written one-value and apartness facts, N hooked INT.Int) with g from S and N to N and g(A, B) = 0 [owise], go => e(g(c(0), 5)), and e1: g(c(X), W) = 1 under \exists X. ((\exists Y. Y = X) and X = W), the binder X shadowing the argument pattern's X, all of sort N.
+#   {e(1)}. The argument pattern matches at the outer X = 0, W = 5; in the premise take the inner X = W = 5 and Y = 5 (kk:t750-element-variable (2)-(4), kk:t746-definedness-equality-membership (1), kk:t745-propositional-connectives-quantifiers (2), kk:t405-hook-attribute (D)). e1 applies and excludes e2 (kk:t11-eq-applies, kk:t12-eq-priority-owise); e(1) is final (kk:t06-final-configuration).
+#   What kore.k reaches. The binder X takes the argument's loose mark off with its value (EQWIT2, exBind), and the binding pass repeats while it changes the valuation: X = W binds X = 5, the next pass Y = X binds Y = 5, and the premise holds: {e(1)}. EQWIT kept a stale loose(X), so binding X left the valuation's size unchanged, the repeat stopped and Y named the missing witness (measured, astra EQWIT-05).
+
+[inputs]
+DEF = { "$file" = "c6925-eqwit2-shadowed-loose-argument.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6925-EQWIT2-SHADOWED-LOOSE-ARGUMENT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

@@ -1,0 +1,12 @@
+# The end the native kore.k must give the control c6924-eqwit2-sibling-binders-witness-second (README.md,
+# "Controls"; EQWIT2, astra EQWIT-04). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6924-EQWIT2-SIBLING-BINDERS-WITNESS-SECOND"
+argument = '''
+The text: c3622-rename3-exists-witness-premise (a, c and f of sort S, f a function, a and c one value each), start f(a()), and the one equation f(X) = c() under \exists Y. (B and A): c6923 with the two siblings swapped.
+{c()}, as c6923 argues (kk:t750-element-variable, kk:t746-definedness-equality-membership, kk:t745-propositional-connectives-quantifiers: \and commutes, kk:t11-eq-applies, kk:t06-final-configuration).
+What kore.k reaches. As c6923: KK-WAVE0-S2-EXISTS-WITNESS, whatever the siblings' order (measured, astra EQWIT-04).
+'''
+
+[[end]]
+finals = ['''Lblc{}()''']

@@ -1,0 +1,12 @@
+# The end the native kore.k must give the control c6926-eqwit2-shadowed-loose-argument-twin (README.md,
+# "Controls"; EQWIT2, astra EQWIT-05). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6926-EQWIT2-SHADOWED-LOOSE-ARGUMENT-TWIN"
+argument = '''
+The text: c5590-eqtwice-args-twice-below-not-one-way (c with no one-way fact, written one-value and apartness facts, N hooked INT.Int) with g from S and N to N and g(A, B) = 0 [owise], go => e(g(c(0), 5)), and e1: g(c(X), W) = 1 under \exists X. (X = W and (\exists Y. Y = X)): c6925 with the outer conjunction's operands swapped.
+{e(1)}, as c6925 argues (kk:t750-element-variable, kk:t746-definedness-equality-membership, kk:t745-propositional-connectives-quantifiers, kk:t405-hook-attribute, kk:t11-eq-applies, kk:t12-eq-priority-owise, kk:t06-final-configuration).
+What kore.k reaches. {e(1)}, as c6925, in this order on main and EQWIT too (measured, astra EQWIT-05).
+'''
+
+[[end]]
+finals = ['''Lble{}(\dv{SortN{}}("1"))''']
