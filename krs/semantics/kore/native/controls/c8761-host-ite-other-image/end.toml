@@ -1,0 +1,12 @@
+module = "OTHER"
+argument = '''
+The negative axiom makes only the self instance empty (kk:t413-inj-no-subsort-pair (2)).
+The apparent negation at the Bool to Int instance is a claim by kk:t217-simp-ens and contributes no sentence.
+At this instance the existential equality gives exactly one result for each Boolean by kk:t750-element-variable and kk:t746-definedness-equality-membership.
+For example map both booleans to zero and leave the self instance empty.
+Thus the unchosen first branch has an element in every model. The condition is false, so the conditional denotes 3 by kk:t30-hooks-strict and kk:t32-keq-ite.
+No rewrite applies (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("3")']

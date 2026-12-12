@@ -1,0 +1,10 @@
+[]
+module MAIN
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-symbol Lblite{SortSort}(SortB{}, SortSort, SortSort) : SortSort [function{}(), total{}(), hook{}("KEQUAL.ite"), functional{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortN{}, R}(Lblite{SortN{}}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), \dv{SortN{}}("1"))) [priority{}("40")]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortN{}, R}(Lblite{SortN{}}(\dv{SortB{}}("true"), \dv{SortN{}}("1"), \dv{SortN{}}("2")), \dv{SortN{}}("2"))) [priority{}("50")]
+  axiom{} \not{SortN{}}(inj{SortN{}, SortN{}}(X:SortN{})) []
+endmodule []

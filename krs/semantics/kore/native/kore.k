@@ -35934,7 +35934,34 @@ module KORE-NATIVE
                  | iteStrict(Bool, Map, EvArgs)            [function, total, symbol(iteStrict)]
                  | iteVal(HArgs, EvRes, EvRes)             [function, total, symbol(iteVal)]    // the condition read, the two branches' values
   rule iteAt(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns)))))
-    => iteKept(Sg, plainHook(Cx, F), cxAt(Cx), ev(Cx, Sg, Stk, Th, C), ev(Cx, Sg, Stk, Th, X), ev(Cx, Sg, Stk, Th, Y))
+    => iteChecked(cxFa(Cx), Sg, plainHook(Cx, F), ev(Cx, Sg, Stk, Th, C), ev(Cx, Sg, Stk, Th, X), ev(Cx, Sg, Stk, Th, Y))
+  // t30, t32. At this call a branch can be discarded only where it has
+  // an element whenever the result does. iteKept accounts for residuals and
+  // held literals (including the conditions in a dropMark). An application
+  // such as inj{A,B}(x) may still be empty at an element x (t413). Check
+  // each discarded head at its actual instance and recurse on its arguments.
+  // A part held by the result already carries its emptiness by strictness.
+  // With no proof keep the missing fact's ticket. At zero steps heldStartEnd
+  // can then use the exact start, or prove its image empty (c8760, c8762).
+  syntax EvRes ::= iteChecked(Facts, Map, Bool, EvRes, EvRes, EvRes) [function, total, symbol(iteChecked)]
+                 | iteResult(Facts, Map, EvRes, EvRes, EvRes) [function, total, symbol(iteResult)]
+  syntax Bool ::= iteCanDrop(Facts, Map, KorePattern, KorePattern) [function, total, symbol(iteCanDrop)]
+                | iteCanDropAll(Facts, Map, KorePatterns, KorePattern) [function, total, symbol(iteCanDropAll)]
+  rule iteChecked(Fa, Sg, Pl, EC, EX, EY)
+    => iteResult(Fa, Sg, EX, EY, iteKept(Sg, Pl, cxAtOf(Fa), EC, EX, EY))
+  rule iteResult(Fa, Sg, vals(ListItem(X:KorePattern)), vals(ListItem(Y:KorePattern)), vals(ListItem(V:KorePattern)))
+    => #if iteCanDrop(Fa, Sg, X, V) andThenBool iteCanDrop(Fa, Sg, Y, V)
+       #then vals(ListItem(V)) #else evStop(unsupported(ticketUnstated())) #fi
+  rule iteResult(_, _, _, _, E) => E [owise]
+  rule iteCanDrop(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), V:KorePattern)
+    => heldIn(`kore'App`(F, Ss, Ps), V) orElseBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
+       orElseBool (headValueAt(Fa, F, Ss, Ps) ==K noWhy andThenBool iteCanDropAll(Fa, Sg, Ps, V))
+  rule iteCanDrop(Fa, Sg, dropMark(P:KorePattern, _), V:KorePattern) => iteCanDrop(Fa, Sg, P, V)
+  rule iteCanDrop(_, _, \dv { _:KoreSort } ( _:KoreString ), _) => true
+  rule iteCanDrop(_, _, _, _) => false [owise]
+  rule iteCanDropAll(_, _, .KorePatterns, _) => true
+  rule iteCanDropAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), V:KorePattern)
+    => iteCanDrop(Fa, Sg, P, V) andThenBool iteCanDropAll(Fa, Sg, Ps, V)
   rule iteKept(Sg, Pl, At, EC, EX, EY) => keptIn(Sg, evResids(At, Sg, EC) evResids(At, Sg, EX) evResids(At, Sg, EY), iteBy(Pl, At, EC, EX, EY))
   rule iteAt(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // evParam passes three arguments only
   rule [t30-ite-strict]: iteBy(Pl, At, EC, EX, EY) => iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))
