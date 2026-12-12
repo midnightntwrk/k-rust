@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8242-r9inj-membership-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   X in c(Y) precedes the equality Y = 0. No one-way fact for c is needed.
+#   At every X the first premise requires a single Y equal to both 0 and 1, distinct
+#   integers by kk:t405-hook-attribute (3). Each intersection is empty, so the union
+#   over Y is empty in either order (kk:t750-element-variable (4),
+#   kk:t745-propositional-connectives-quantifiers (2),(3a),
+#   kk:t746-definedness-equality-membership (1)). Therefore only the priority-60
+#   equation applies and gives 0 (kk:t11-eq-applies, kk:t12-eq-priority-owise).
+#   The written one-value sentence gives c(0) one element, so f(c(0)) denotes exactly 0.
+#   There is no rewrite, hence 0 is final (kk:t06-final-configuration).
+#   For example S may be a singleton with c constant and f constant 0.
+
+[inputs]
+DEF = { "$file" = "c8242-r9inj-membership-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "LITERAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\"))))" } }, { cells = { answer = "unsupported(_)" } }]

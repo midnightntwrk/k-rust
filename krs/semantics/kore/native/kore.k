@@ -16066,7 +16066,7 @@ module KORE-NATIVE
   // heads over the writer evaluates its arguments about 2^d times. That cost is met at an
   // unwritable end alone.
   syntax EvArgs ::= keptArgs(EvArgs, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(keptArgs)]
-  syntax EvRes  ::= keptBy(Bool, EvRes)                                         [function, total, symbol(keptBy)]
+  syntax EvRes  ::= keptBy(Bool, Bool, Ctx, KoreSymbolId, EvRes)               [function, total, symbol(keptBy)]
   syntax Bool   ::= keepsStop(Ctx, KoreSymbolId)                                [function, total, symbol(keepsStop)]
                   | sibsHold(Ctx, Map, List, Map, KorePatterns)                 [function, total, symbol(sibsHold)]
                   | sibHolds(Ctx, Map, EvRes)                                   [function, total, symbol(sibHolds)]
@@ -16075,10 +16075,38 @@ module KORE-NATIVE
   rule evArgsAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => keptArgs(evArgsKept(Cx, Sg, Stk, Th, Ps), Cx, Sg, Stk, Th, F, Ps)
   rule evArgsAt(false, Cx, Sg, Stk, Th, _:KoreSymbolId, Ps:KorePatterns) => evArgs(Cx, Sg, Stk, Th, Ps)
   rule keptArgs(argStop(evStop(unwritable(S, E))), Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
-    => argStop(keptBy(keepsStop(Cx, F) andBool sibsHold(Cx, Sg, Stk, Th, Ps), evStop(unwritable(S, E))))
+    => argStop(keptBy(keepsStop(Cx, F), sibsHold(Cx, Sg, Stk, Th, Ps), Cx, F, evStop(unwritable(S, E))))
   rule keptArgs(A, _, _, _, _, _, _) => A [owise]
-  rule keptBy(true, X) => X
-  rule keptBy(false, X) => readStop(X)
+  rule keptBy(true, true, _, _, X) => X
+  // R9INJ-01. Every argument has an element (sibsHold). If the result
+  // carrier is a singleton by a written equality of independent variables
+  // (t750), a one-valued F gives its sole element. A one-valued constant
+  // of that sort writes it without naming the argument. Require a unique
+  // such name so declaration order never picks the final. Here argStop
+  // delivers the result of the entire application to evCtor.
+  rule keptBy(false, true, Cx, F:KoreSymbolId, X)
+    => keptNamed(keptNames(cxFa(Cx), resultIn(cxSy(Cx):Map [ F ] orDefault F), symIds(cxAt(Cx))), X)
+    requires keptSingleton(cxFa(Cx), cxSy(Cx):Map [ F ] orDefault F)
+     andThenBool (oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
+                  andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List)
+  rule keptBy(_, _, _, _, X) => readStop(X) [owise]
+  syntax Bool ::= keptSingleton(Facts, KItem) [function, total, symbol(keptSingleton)]
+                | keptNullary(KItem, KoreSort) [function, total, symbol(keptNullary)]
+  syntax List ::= keptNames(Facts, KoreSort, List) [function, total, symbol(keptNames)]
+  syntax EvRes ::= keptNamed(List, EvRes) [function, total, symbol(keptNamed)]
+  rule keptSingleton(facts(_, Di, _, _, _), sym(.KoreSortVars, _, S:KoreSort, _)) => singletonSort(S) in Di
+  rule keptSingleton(_, _) => false [owise]
+  rule keptNullary(sym(.KoreSortVars, .KoreSorts, S:KoreSort, _), S) => true
+  rule keptNullary(_, _) => false [owise]
+  rule keptNames(_, _, .List) => .List
+  rule keptNames(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(G:KoreSymbolId) L)
+    => ListItem(G) keptNames(facts(Fu, Di, In, At, Sy), S, L)
+    requires keptNullary(Sy:Map [ G ] orDefault G, S)
+     andThenBool (ctorSym(Sy, At, G) andBool notBool symHasNamed(At, G, #token("hook", "KoreId"))
+                  andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy)
+  rule keptNames(Fa, S:KoreSort, ListItem(_) L) => keptNames(Fa, S, L) [owise]
+  rule keptNamed(ListItem(G:KoreSymbolId), _) => vals(ListItem(`kore'App`(G, .KoreSorts, .KorePatterns)))
+  rule keptNamed(_, X) => readStop(X) [owise]
   rule [k224b-kept-head]: keepsStop(Cx, F:KoreSymbolId)
     => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))
        andBool keptDeclared(cxSy(Cx), F)
@@ -16377,8 +16405,20 @@ module KORE-NATIVE
   rule keptWhole(At, Sy, Us, Fs:Set) => keptWholeIn(At, Sy, keptSenPats(Us) stepTermsIn(At), keptSenPats(Us), Fs)
   rule keptWholeIn(_, _, _, .List, _) => .List
   rule keptWholeIn(At, Sy, Ps, ListItem(P:KorePattern) L, Fs:Set)
-    => keptWholeAdd(keptAsideBy(factOf(noFacts(), P) =/=K noFacts(), keptWholeOne(njAt(P), At, Sy, Ps, P), At, Sy, Fs, P), P, keptWholeIn(At, Sy, Ps, L, Fs))
+    => keptWholeAdd(keptAsideBy(keptTreeFact(P), keptWholeOne(njAt(P), At, Sy, Ps, P), At, Sy, Fs, P), P, keptWholeIn(At, Sy, Ps, L, Fs))
   rule keptWholeIn(At, Sy, Ps, ListItem(_) L, Fs:Set) => keptWholeIn(At, Sy, Ps, L, Fs) [owise]
+  // Only the one-value, disjoint-head and one-way facts of section 3
+  // hold of free trees. In particular X:S = Y:S has no applied symbols
+  // for keptFreeAll to check, but bounds the carrier itself. Leave it
+  // in the component scan even when factInst has read it.
+  syntax Bool ::= keptTreeFact(KorePattern) [function, total, symbol(keptTreeFact)]
+  rule keptTreeFact(P:KorePattern) => factOf(noFacts(), P) =/=K noFacts()
+    requires keptOneValSen(P) orBool keptSeparation(P)
+  rule keptTreeFact(_) => false [owise]
+  syntax Bool ::= keptSeparation(KorePattern) [function, total, symbol(keptSeparation)]
+  rule keptSeparation(\not { _:KoreSort } ( \and { _:KoreSort } ( _:KorePatterns ) )) => true
+  rule keptSeparation(\implies { _:KoreSort } ( \and { _:KoreSort } ( _:KorePatterns ) , _:KorePattern )) => true
+  rule keptSeparation(_) => false [owise]
   rule keptWholeOne(false, _, _, _, _) => false
   rule keptWholeOne(true, At, Sy, Ps, P:KorePattern) => keptNjWhole(At, Sy, Ps, P)
   rule keptWholeAdd(true, P:KorePattern, Ws) => ListItem(P) Ws
@@ -18577,15 +18617,22 @@ module KORE-NATIVE
     requires wLive(Th, `kore'ElemVar`(Y, S)) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool `kore'ElemVar`(X, S) in_keys(Th)
   // A decoded Bool or Int literal is one element (t405). As with X above,
   // Y must take that value throughout its scope. Leave the equality to
-  // judgeRest, including where a second conjunct also fixes Y.
+  // judgeRest, including where a second conjunct also fixes Y. If an
+  // earlier membership suggested that very value below a head with no
+  // one-way fact, this equality now fixes it (R9INJ-02). Never replace
+  // a different binding: earlier judgments were made at that binding.
+  syntax Map ::= fixLiteral(Map, KorePattern, KorePattern) [function, total, symbol(fixLiteral)]
+  rule fixLiteral(Th, V:KorePattern, D:KorePattern) => removeAll(Th:Map [ V <- D ], SetItem(loose(V)))
+    requires (Th:Map [ V ] orDefault D) ==K D
+  rule fixLiteral(Th, _, _) => Th [owise]
   rule bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S:KoreSort , R:KoreSort } ( `kore'ElemVar`(Y:KoreId, S) , \dv { S } ( L:KoreString ) )) Cs, Rest, J)
-    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- \dv { S } ( L ) ], Cs,
+    => bindIns(Cx, Sg, Stk, fixLiteral(Th, `kore'ElemVar`(Y, S), \dv { S } ( L )), Cs,
                Rest ListItem(\equals { S , R } ( `kore'ElemVar`(Y, S) , \dv { S } ( L ) )), J)
-    requires wLive(Th, `kore'ElemVar`(Y, S)) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool hbHasVal(hbLit(litOf(cxAt(Cx), S, L)))
+    requires wLive(Th, `kore'ElemVar`(Y, S)) andBool hbHasVal(hbLit(litOf(cxAt(Cx), S, L)))
   rule bindIns(Cx, Sg, Stk, Th, ListItem(\equals { S:KoreSort , R:KoreSort } ( \dv { S } ( L:KoreString ) , `kore'ElemVar`(Y:KoreId, S) )) Cs, Rest, J)
-    => bindIns(Cx, Sg, Stk, Th:Map [ `kore'ElemVar`(Y, S) <- \dv { S } ( L ) ], Cs,
+    => bindIns(Cx, Sg, Stk, fixLiteral(Th, `kore'ElemVar`(Y, S), \dv { S } ( L )), Cs,
                Rest ListItem(\equals { S , R } ( \dv { S } ( L ) , `kore'ElemVar`(Y, S) )), J)
-    requires wLive(Th, `kore'ElemVar`(Y, S)) andBool notBool `kore'ElemVar`(Y, S) in_keys(Th) andBool hbHasVal(hbLit(litOf(cxAt(Cx), S, L)))
+    requires wLive(Th, `kore'ElemVar`(Y, S)) andBool hbHasVal(hbLit(litOf(cxAt(Cx), S, L)))
   // EQWIT2 (astra EQWIT-06): \equals(A, B) of two element variables valued at one term, one bound
   // loosely (loose, EQONEWAY: the premise may hold at another value of it) and the other one way. At
   // every valuation where the conjunction holds, this conjunct holds, so A's element is B's, and B's
@@ -18680,8 +18727,21 @@ module KORE-NATIVE
     requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) ==K (Th2:Map [ V ] orDefault noValuation())
   rule merged(Fa, Th, Th2, T, W0, ListItem(V) Vs, J)
     => merged(Fa, Th, Th2, T, W0, Vs, jAnd(J, looseJd(worse(looseOf(Th, V), varWhy(Fa, T, V, W0)),
-                                                     sameOne(match(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation())))))
+                                                     sameBound(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation()))))
     requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) =/=K (Th2:Map [ V ] orDefault noValuation())
+  // R9INJ-03. Two values of the same element variable must agree.
+  // At two ground singleton terms either direction proves that equality
+  // or their apartness. In particular t406 can read the diagonal as the
+  // state whichever membership was visited first. A match that could
+  // bind variables stays directional.
+  syntax Jd ::= sameBound(Facts, KItem, KItem) [function, total, symbol(sameBound)]
+              | sameReverse(Match, Facts, KItem, KItem) [function, total, symbol(sameReverse)]
+  rule sameBound(Fa, P, Q) => sameReverse(match(Fa, P, Q), Fa, P, Q)
+  rule sameReverse(undecided(_), Fa, P:KorePattern, Q:KorePattern) => sameOne(match(Fa, Q, P))
+    requires fcPlain(Fa, P) andThenBool fcPlain(Fa, Q)
+     andThenBool (valuesIn(Fa, P) ==K noWhy andBool valuesIn(Fa, Q) ==K noWhy
+                  andBool someIn(Fa, P) ==K noWhy andBool someIn(Fa, Q) ==K noWhy)
+  rule sameReverse(M, _, _, _) => sameOne(M) [owise]
   syntax Jd ::= sameOne(Match) [function, total, symbol(sameOne)]
   rule sameOne(apart) => jFails
   rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
