@@ -14,3 +14,7 @@ open = "kk:t411-rewrite-free-set-variable"
 [default_end]
 undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
 defaults = { rewrite-free-set-variable = "model-condition" }
+
+[[count_release]]
+rule = '''\rewrites{SortS{}} (Lbla{}(@X:SortS{}), Lblb{}(@X:SortS{}))'''
+reason = "A gap of the binding, not of the text (READORD2, a8's note of 2026-12-12): z's one-value sentence is written, so b(z)'s count is fixed in every model as at c402, but the binding's statedFactAxioms does not read that sentence where z's declaration carries the name-only attribute label{}(\"z\"), and countopen counts b. The argument's paragraph on the two texts stating one theory holds. To be removed once the binding reads one-value sentences independently of presentation."
