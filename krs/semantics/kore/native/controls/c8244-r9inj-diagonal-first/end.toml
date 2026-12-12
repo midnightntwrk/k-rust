@@ -1,0 +1,25 @@
+# R9INJ-03. c8243 and c8244 exchange the memberships binding Y.
+module = "DIAGONAL"
+argument = '''
+There is no rewrite, so under every reading the finals are exactly the elements
+of the written start (kk:t06-final-configuration). With the count left open
+(kk:t400-ctor-functional, kk:t397-functional-attribute-alone), a can have several
+elements. In that case the occurrences in c(a,a) range independently and
+idempotence says nothing about off-diagonal pairs. Keep the start for the strict end.
+Z in Y precedes X in Y. Under kk:t397-functional-attribute-alone's decided
+functional-axiom reading, a and c(a,a) each have one value. The diagonal is
+defined, so idem{}() gives c(a,a) = a by kk:t406-ctor-algebraic-attribute (5).
+At the start X and Z therefore denote the same element. Taking that element
+for Y satisfies both memberships at once (kk:t746-definedness-equality-membership (1),
+kk:t745-propositional-connectives-quantifiers (2), kk:t750-element-variable (2),(4)).
+The sole equation gives exactly 1 (kk:t11-eq-applies, kk:t405-hook-attribute (3)),
+final since there is no rewrite (kk:t06-final-configuration). For example take
+S a singleton with the unique total a and c, and f constant 1.
+'''
+
+[[end]]
+finals = ['Lblf{}(Lbla{}(), Lblc{}(Lbla{}(), Lbla{}()))']
+
+[default_end]
+finals = ['\dv{SortI{}}("1")']
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

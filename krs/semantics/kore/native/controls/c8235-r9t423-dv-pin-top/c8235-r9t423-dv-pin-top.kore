@@ -1,0 +1,10 @@
+[]
+module PIN
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [functional{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(X:SortN{}))) []
+  axiom{} \rewrites{SortS{}}(Lblgo{}(), Lblc{}(\dv{SortN{}}("7.0"))) []
+  axiom{Z} \equals{Z, Z}(\dv{Z}("7.0"), \and{Z}(\top{Z}(), \dv{Z}("2"))) []
+endmodule []

@@ -1,0 +1,17 @@
+# R9INJ-02. c8241 and c8242 exchange the first two factors of the same meet.
+module = "LITERAL"
+argument = '''
+The equality Y = 0 precedes X in c(Y). No one-way fact for c is needed.
+At every X the first premise requires a single Y equal to both 0 and 1, distinct
+integers by kk:t405-hook-attribute (3). Each intersection is empty, so the union
+over Y is empty in either order (kk:t750-element-variable (4),
+kk:t745-propositional-connectives-quantifiers (2),(3a),
+kk:t746-definedness-equality-membership (1)). Therefore only the priority-60
+equation applies and gives 0 (kk:t11-eq-applies, kk:t12-eq-priority-owise).
+The written one-value sentence gives c(0) one element, so f(c(0)) denotes exactly 0.
+There is no rewrite, hence 0 is final (kk:t06-final-configuration).
+For example S may be a singleton with c constant and f constant 0.
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("0")']

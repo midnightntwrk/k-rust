@@ -1,0 +1,35 @@
+module = "OVL-DIAGONAL"
+argument = '''
+R9-OVL-02. Write i for inj and j for inj2. By kk:t841-several-sort-injections (2)-(4)
+only i has the subsort axiom. The two applications of m agree by kk:t406-ctor-algebraic-attribute
+[ruling.kore] (5), so the lifted arguments denote the same set j(m(a,b)). Application takes
+the union over independent choices from that set. By kk:t17-nonlinear (1) the repeated Y
+instead requires one element in both positions. Neither Q nor L has a lower bound from
+anywhere (kk:t490-anywhere-symbol-attribute, kk:t400-ctor-functional [ruling.kore] (3)).
+L and R lack a member at their meet (V,V,V), so kk:t407-overload-uncovered [default] selects
+covered-only. Their written restrictions equate the start T to the union of L(a,y,z) over
+y and z in j(m(a,b)). This meets both least members since T has one element. Separating
+them at uncovered arguments by overload-equal would contradict this.
+Take V = {a,b}, E = {0,1}, S = {h,c}, i bijective, j(v) = E, m constantly a, R constantly
+{h}. Give Q and L {h} at y unequal to z and the empty set otherwise. The first restriction
+holds pointwise and the second by the union over E times E. All elements are generated,
+L is apart from c, and h is final. Giving Q and L {h} also on the diagonal satisfies both
+equalities and makes h step to c. Thus neither a definite match nor separation follows.
+Let H = exists X,Y. L(X,Y,Y). By kk:t02-step-successors (1)-(2) T steps exactly when it
+meets H. Its only successor then is c, final by the written separation (kk:t06-final-configuration
+(1)-(2)). This gives T cut by H and c conditioned on that meet by kk:t423-unstated-fact-conditional-end
+(5), (6)(ii). The functional attributes give one element under kk:t397-functional-attribute-alone,
+including m, R and c. The constructor c also has kk:t400-ctor-functional's default count.
+No written sentence fixes c's count. With stated-laws-only and at-least-one together, c can
+have two elements in the second model extended by a second c successor, so both points bear.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(LblR{}(inj{SortV{}, SortE{}}(Lbla{}()), Lblm{}(Lbla{}(), Lblb{}()), Lblm{}(Lblb{}(), Lbla{}())), \not{SortS{}}(\exists{SortS{}}(X:SortV{}, \exists{SortS{}}(Y:SortE{}, LblL{}(X:SortV{}, Y:SortE{}, Y:SortE{})))))''',
+  '''\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(LblR{}(inj{SortV{}, SortE{}}(Lbla{}()), Lblm{}(Lbla{}(), Lblb{}()), Lblm{}(Lblb{}(), Lbla{}())), \exists{SortS{}}(X:SortV{}, \exists{SortS{}}(Y:SortE{}, LblL{}(X:SortV{}, Y:SortE{}, Y:SortE{}))))))''',
+]
+defaults = { overload-uncovered-arguments = "overload-equal-covered-only", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

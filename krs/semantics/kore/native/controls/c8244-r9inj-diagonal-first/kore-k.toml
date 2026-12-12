@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8244-r9inj-diagonal-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   There is no rewrite, so under every reading the finals are exactly the elements
+#   of the written start (kk:t06-final-configuration). With the count left open
+#   (kk:t400-ctor-functional, kk:t397-functional-attribute-alone), a can have several
+#   elements. In that case the occurrences in c(a,a) range independently and
+#   idempotence says nothing about off-diagonal pairs. Keep the start for the strict end.
+#   Z in Y precedes X in Y. Under kk:t397-functional-attribute-alone's decided
+#   functional-axiom reading, a and c(a,a) each have one value. The diagonal is
+#   defined, so idem{}() gives c(a,a) = a by kk:t406-ctor-algebraic-attribute (5).
+#   At the start X and Z therefore denote the same element. Taking that element
+#   for Y satisfies both memberships at once (kk:t746-definedness-equality-membership (1),
+#   kk:t745-propositional-connectives-quantifiers (2), kk:t750-element-variable (2),(4)).
+#   The sole equation gives exactly 1 (kk:t11-eq-applies, kk:t405-hook-attribute (3)),
+#   final since there is no rewrite (kk:t06-final-configuration). For example take
+#   S a singleton with the unique total a and c, and f constant 1.
+
+[inputs]
+DEF = { "$file" = "c8244-r9inj-diagonal-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "DIAGONAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\"))))" } }]

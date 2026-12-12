@@ -1,0 +1,20 @@
+module = "HELD"
+argument = '''
+Round 9, T423-03 A (c8232 and c8233). Both "1" and "01" denote the integer 1. D, the Int domain
+value "7.0", has no literal sentence (kk:t405-hook-attribute (D), (11)). At go the only rule
+applies. The axiom not next(Y) for all Y forbids every edge (kk:t421-next-control (4)-(5)).
+If D had an element, c(1,D) would have a value and kk:t02-step-successors (1) would require
+an edge. Hence D is empty. A model takes S to consist of go and disjoint c terms, D empty
+and no edges. This argument needs only nonemptiness of c on elements, given even by t400's
+lower bound, so no constructor count changes the result.
+Under kk:t03-applied-rule-blocks's applied-blocks, go is nonfinal with no successor. Under
+undefined-rhs-does-not-block, go itself is final (kk:t06-final-configuration). The two spellings
+therefore agree at each reading, in particular at the default (K-DET F1 and F6).
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }
