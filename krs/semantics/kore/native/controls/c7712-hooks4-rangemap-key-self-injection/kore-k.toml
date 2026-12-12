@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7712-hooks4-rangemap-key-self-injection.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: SortKItem hooked INT.Int, a RangeMap sort R, K's Range constructor, el RANGEMAP.elementRng
+#   and get RANGEMAP.lookupOrDefault. Every bound and key is inj{SortKItem, SortKItem} of an Int literal,
+#   and no sentence writes subsort{SortKItem, SortKItem}(). The start looks key i(1) up in [i(0), i(2)) |-> 7,
+#   default 9.
+#   No sentence writes the self pair, so the relation does not hold it and inj{SortKItem, SortKItem} is an
+#   ordinary symbol there, any function of the integers, not the identity (kk:t413-inj-no-subsort-pair
+#   (2)-(4); kk:t399 and t401 add nothing off the relation). Where it fixes 0, 1 and 2 the lookup is 7; where
+#   it exchanges 1 and 2 the range is [0, 1), the key 2, and the default 9 (kk:t735 (1), (3)-(4)); where it
+#   has no value at 1 the start denotes nothing (kk:t30-hooks-strict). No axiom rewrites anything, so the end
+#   is the start as written (kk:t06-final-configuration (1)), which denotes exactly that in every model.
+#   What kore.k answers. Before HOOKS4 rmKey read n through any injection and answered {7}, a value the
+#   exchanging model refutes (OBLIGATIONS T3). Since HOOKS4 a key or bound is read as n only through an
+#   injection at a pair of the relation (injLink), so here the argument's ticket KK-WAVE0-S2-RANGE-ARG, waived
+#   in FLOW.toml as N3 debt.
+#   What this control tells. A value again (a key read through an injection no subsort writes).
+
+[inputs]
+DEF = { "$file" = "c7712-hooks4-rangemap-key-self-injection.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "ORDER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"get\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"el\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

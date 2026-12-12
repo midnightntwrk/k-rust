@@ -1,0 +1,6 @@
+[]
+module R4-ARITH-01
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-symbol Lblite{SortSort}(SortB{}, SortSort, SortSort) : SortSort [function{}(), total{}(), hook{}("KEQUAL.ite")]
+endmodule []
