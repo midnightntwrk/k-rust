@@ -20594,7 +20594,14 @@ module KORE-NATIVE
   // names no hook (foreignHook); kore-syntax.k's KoreString token lets no such text through.
   syntax String ::= attrText(KoreString)    [function, total, symbol(attrText)]
                   | decText(DecLit, String) [function, total, symbol(decText)]
-  rule [collwrite-attr-text-decoded]: attrText(S) => decText(decodeLit(unquote(kstring(S))), unquote(kstring(S)))
+  // Every escape of KORE's string literals begins with a backslash (kore-syntax.md:31-77), so a
+  // text with none is its own decoding (decodeLit gives it back, or decBad, where decText keeps it
+  // too): attrTextBy returns such a text at once and decodes only one with a backslash, the same
+  // string either way, without a walk of every hook name each time an attribute is read.
+  syntax String ::= attrTextBy(String) [function, total, symbol(attrTextBy)]
+  rule attrText(S) => attrTextBy(unquote(kstring(S)))
+  rule attrTextBy(R) => R requires findString(R, "\\", 0) ==Int -1
+  rule [collwrite-attr-text-decoded]: attrTextBy(R) => decText(decodeLit(R), R) [owise]
   rule decText(decOk(T), _) => T
   rule decText(_, R) => R [owise]
 
