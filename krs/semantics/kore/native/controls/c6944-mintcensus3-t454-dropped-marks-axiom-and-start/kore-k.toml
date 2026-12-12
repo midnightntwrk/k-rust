@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6944-mintcensus3-t454-dropped-marks-axiom-and-start.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c4080-param7-t823-census-no-claim's without its simplification axiom, with an
+#   alias boot{}(SortM{SortEight}) : S := go whose argument its right side does not use, and with
+#   boot{}(0p16) in place of go in the go/c apart axiom. The start is boot{}(0p8).
+#   The marks. kk:t454-sort-parametric-hook-signature [ruling.kore] (4) and reason (6): an MInt literal
+#   marks X at SortMInt{X} "wherever the literal is written", a reading of its notation and not of what
+#   the pattern denotes; kk:t419-alias-sentence (3) permits the unused argument, and it changes what the
+#   axiom and the start denote (go), not what was written. So SortEight carries literals of two suffixes,
+#   16 in the axiom and 8 in the start, and its name writes no width: the instance round{SortEight,
+#   Sort16} is unruled (Q35 (c)).
+#   The end. boot{}(0p8) denotes go (kk:t480-alias-sort-instance (2)); go's one step is the rewrite
+#   (kk:t02-step-successors [ruling.kore] (2)-(3)) to c(round{SortEight, Sort16}(5p16)). The written
+#   one-value sentence of round at that instance makes the application one element in every model,
+#   whatever width a model reads (kk:t823-mint-no-width (3)-(5) where the hook states no graph,
+#   kk:t562-mint-round (2) where it states one), and the apart axiom with c a constructor makes it final
+#   (kk:t06-final-configuration). So the unnamed application is the exact end in every model. kore.k
+#   answers KK-WAVE0-S2-MINT-WIDTH, the ticket Q35 (c) rules at an unruled instance (waived in
+#   FLOW.toml). A census that reads the axioms only after alias expansion sees the start's 8 alone and
+#   computes 5p8, a value some model refutes (VMINT-01: the T3 defect this control tells).
+
+[inputs]
+DEF = { "$file" = "c6944-mintcensus3-t454-dropped-marks-axiom-and-start.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6944-MINTCENSUS3-T454-DROPPED-MARKS-AXIOM-AND-START"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblround\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p16\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -1,0 +1,9 @@
+[]
+module C6918-EQWIT-EXISTS-SIBLING-BINDERS-ONE-NAME
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblf{}(SortB{}, SortB{}) : SortI{} [function{}()]
+  // f(X, Z) = 1 where (some U equals X) and (some U equals Z): two binders of one name, two variables
+  axiom{R} \implies{R} (\exists{R} (Y:SortB{}, \and{R} (\exists{R} (U:SortB{}, \equals{SortB{}, R} (U:SortB{}, X:SortB{})), \exists{R} (U:SortB{}, \equals{SortB{}, R} (U:SortB{}, Z:SortB{})))), \equals{SortI{}, R} (Lblf{}(X:SortB{}, Z:SortB{}), \dv{SortI{}}("1"))) []
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblf{}(X:SortB{}, Z:SortB{}), \dv{SortI{}}("0"))) [priority{}("60")]
+endmodule []

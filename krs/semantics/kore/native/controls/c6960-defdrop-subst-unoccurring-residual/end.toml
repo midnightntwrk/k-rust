@@ -1,0 +1,52 @@
+# The ends the native kore.k must give the control c6960-defdrop-subst-unoccurring-residual (README.md,
+# "Controls"): the module whose theory is read, its strict end and its default end, and the argument
+# for them from the entries' rulings. Written by hand (lane DEFDROP, finding REV6-01); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6960-DEFDROP-SUBST-UNOCCURRING-RESIDUAL"
+argument = '''
+The text: native/controls/c1490-kdsubst-t476-substone's sorts, subsort axioms (KVar < Exp, Val < Exp,
+each of KVar, Val and Exp below KItem), lambda, app, go and c with their one-value axioms and the apart
+axiom of go and c, and subst{Sort}(Sort, KItem, KItem) : Sort declared with
+hook{}("SUBSTITUTION.substOne") (substitution.md:95), at t405 [ruling.kore] (2)'s signature at Exp;
+with f() : KItem declared function{}() alone, no sentence applying it, and the one rewrite axiom
+go => c(z[f() / x], z[f() / x], z[f() / x], z[f() / x]), each KVar a \dv of KVar injected where it
+stands at Exp or KItem. The start is go.
+At f(). No equation applies to f(): kk:t13-fn-no-equation's point, decided rest
+(function-application-without-equation): the application stays, a residual that denotes, per
+interpretation, none or one element (as in native/controls/c182-t13-residual-in-successor).
+The KVars. x and z are two different KVars (kk:t742-kvar-sort), z injected into Exp along the written
+relation KVar < Exp (kk:t399-inj-coherence-convention), so z at Exp is the KVar z.
+The value of z[f() / x] under kk:t476-substitution-capture-aware's decided default variable-last
+(substitution-variable-position: B, x, is the KVar replaced, A, f(), put in its place). subst is
+interpreted as a function from elements to sets of elements, extended to argument sets by the union
+over their elements (kk:t30-hooks-strict (1)). At an element w of KItem, z[w / x] is z: x occurs
+free nowhere in z, and every reading of t476 replaces free occurrences only and changes nothing else
+(t476 (2)). So where f() is one element, z[f() / x] is z; where f() is none, it is the empty set,
+though the operation would not use A.
+The end, per interpretation. Where f() is one element, go steps to c(z, z, z, z), final (no left side
+holds a c-term; go is apart from every c-term): {c(z, z, z, z)}. Where f() is none, c's arguments and
+go's right side denote nothing: {} under kk:t03-applied-rule-blocks's applied-blocks (go is no final
+configuration, kk:t06-final-configuration), {go} under undefined-rhs-does-not-block.
+The strict end. t13's other readings fix f(): closure-none gives it no value ({} or {go}),
+any-member one element ({c(z, z, z, z)}). Under t476's variable-first A, f(), is the KVar place, and
+whether f()'s element is a KVar is not fixed by the text, so the value differs again. So the end is
+open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and kk:t476-substitution-capture-aware
+(../SCHEMA.md 2.3, "Where a point bears"). The count is fixed by the written one-value sentences of go
+and c.
+The end under the registry's decided defaults, rest, applied-blocks and variable-last: c(z, z, z, z)
+conjoined with the predicate \ceil(f()) (introduction-to-matching-logic.tex:836-845), one
+conditioned final (kk:t423-unstated-fact-conditional-end (5)); the successor does not hold f(), so
+absorption does not carry the condition (../SCHEMA.md 2.3, CONDNF). The [default_end] below.
+kore.k writes it (lane DEFDROP): substAt checks the walk's value against the parts of unknown
+definedness its arguments hold (keptIn over keptResids, kore.k SUBSTSLICE), the value z does not hold
+the marked residual f(), so keptIn marks it and the step's successor is conditioned on its \ceil (rule
+t423-cond-end-hook-dropped). Before DEFDROP kore.k answered the unconditioned {c(z, z, z, z)}, false in
+every model where f() is empty (finding REV6-01).
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t476-substitution-capture-aware"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lblc{}(inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("z")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("z")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("z")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("z"))), \ceil{SortKItem{}, SortS{}}(f{}()))']
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", substitution-variable-position = "variable-last" }

@@ -1,0 +1,18 @@
+# The end the native kore.k must give the control c6952-mintcensus3-t454-getmint-nested-mint-width
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane MINTCENSUS3, ASTRA VMINT-07); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6952-MINTCENSUS3-T454-GETMINT-NESTED-MINT-WIDTH"
+argument = '''
+The text: c6309's list and constructors, gm{W}(L, SortM{W}), go => c(gm{SortM{SortW}}(cat(el(k(1)),
+el(k(2))), 1p8)) with the index at SortM{SortM{SortW}}, and simplification axioms writing 1p8 and
+0p16 at SortM{SortW}. The start is go. kk:t454-sort-parametric-hook-signature [ruling.kore] (1), (4):
+the instance's MInt place is SortM{X} with X = SortM{SortW}, and the only literal at SortM{X} is the
+index 1p8, so X writes 8 (reason (6), kk:t800-mint-kore-width (3a)). The two suffixes at SortW mark
+SortW, a different sort, not X. At width 8 the index is 1, inside the list of two, and
+kk:t456-list-mint-variants-off-range (2) gives its second item, k(2). go's one step is the rewrite
+(kk:t02-step-successors [ruling.kore] (2)-(3)); c(k(2)) is final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblk{}(\dv{SortN{}}("2")))']

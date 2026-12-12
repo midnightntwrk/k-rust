@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6961-defdrop-ite-held-dv-not-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BOOL.Bool") and a sort I declared with hook{}("INT.Int");
+#   go and r of one I argument, constructors of S, with their one-value axioms and the apart axiom of go
+#   and r; ite{Sort}(B, Sort, Sort) : Sort declared with hook{}("KEQUAL.ite"), the library's signature,
+#   applied at I; the one rewrite axiom go => r(ite(true, 1, D)), D the \dv of I whose string is "x".
+#   The start is go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   At D. "x" is no literal of Int, so D is a pattern of I that K's text gives no denotation and that
+#   only the text's own sentences constrain (kk:t405-hook-attribute (11), settled). No sentence of this
+#   text mentions D, so in some model D denotes no element of Int's carrier, in another one, in another
+#   several.
+#   The value of ite(true, 1, D). ite's interpretation is a function from elements to sets of elements,
+#   extended to argument sets by the union over their elements (kk:t30-hooks-strict (1)), and at the
+#   elements true, 1 and d it is 1 (kk:t32-keq-ite). So where D denotes one element or several,
+#   ite(true, 1, D) is the union of {1} over them, {1}; where D denotes none it is the empty set, the
+#   branch not taken included (kk:t30-hooks-strict's own example, #if true #then 1 #else 1 /Int X #fi
+#   at X = 0, has no value).
+#   The end, per interpretation. Where D has an element, go steps to r(1), which no left side holds (go
+#   is apart from every r-term): it is final, {r(1)}. Where D has none, r of the empty set is empty, so
+#   go's right side denotes nothing: under kk:t03-applied-rule-blocks's applied-blocks go's rule applies
+#   and gives no successor, and go is no final configuration (kk:t06-final-configuration): {}; under
+#   undefined-rhs-does-not-block go's rule fails, no other applies, and go is final: {go}.
+#   The strict end. The finals differ between the two readings of kk:t03-applied-rule-blocks where D is
+#   empty, so the end is open on it (../SCHEMA.md 2.3, "Where a point bears"). The count is fixed: go's
+#   and r's one-value sentences are written, so no reading of kk:t397-functional-attribute-alone or
+#   kk:t400-ctor-functional parts the end.
+#   The end under the registry's decided default applied-blocks (rule-blocks-with-undefined-result): in
+#   every model the finals are exactly what r(1) conjoined with the predicate \ceil(D) denotes
+#   (introduction-to-matching-logic.tex:836-845): r(1)'s element where D has one or more elements and
+#   nothing where it has none, one conditioned final, one list in every model while what it denotes
+#   varies (kk:t423-unstated-fact-conditional-end (5)). The [default_end] below. The successor r(1) does
+#   not hold D, so the condition is not carried by the term (../SCHEMA.md 2.3, CONDNF absorption reads a
+#   \ceil of a subterm of the state only).
+#   kore.k writes it (lane DEFDROP): ite's chosen branch 1 does not hold D, a \dv with no one-value fact
+#   in an argument's value (keptResids, kore.k section 12), so keptIn marks the dropped D and the step's
+#   successor is conditioned on its \ceil (rule t423-cond-end-hook-dropped). Before DEFDROP kore.k
+#   answered the unconditioned {r(1)}, false in every model where D is empty (finding REV6-02); the
+#   residual control native/controls/c794-resid-dropped-by-ite is the same shape with a marked residual
+#   f(c) in place of D.
+
+[inputs]
+DEF = { "$file" = "c6961-defdrop-ite-held-dv-not-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6961-DEFDROP-ITE-HELD-DV-NOT-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\"))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

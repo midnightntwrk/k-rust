@@ -1,0 +1,49 @@
+# The ends the native kore.k must give the control c6963-defdrop2-subst-marked-nested (README.md,
+# "Controls"): the module whose theory is read, its strict end and its default end, and the argument
+# for them from the entries' rulings. Written by hand (lane DEFDROP2, finding DEFDROP-01); it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6963-DEFDROP2-SUBST-MARKED-NESTED"
+argument = '''
+The text: native/controls/c1492-kdsubst-t476-uncovered's sorts, subsort axioms (KVar < Exp, Exp <
+KItem, KVar < KItem, Nat < KItem), zero, go and c with their one-value axioms and the apart axiom of
+go and c, and subst{Sort}(Sort, KItem, KItem) : Sort hooked SUBSTITUTION.substOne
+(substitution.md:95); with N hooked INT.Int and box(N) : KItem a constructor with its one-value
+axiom. D is \dv{N}("7.0"), no literal of Int and constrained by no sentence
+(kk:t405-hook-attribute (11)), and A is box(D). Two rewrite axioms of one priority, unguarded:
+go => c(x[y[A / x] / x]) and go => c(z[A / x]), each KVar a \dv of KVar injected where it stands
+(x and y at KItem inside, x, z at Exp outside). The start is go.
+At D. Per interpretation D denotes no element, one, or several (t405 (11)); box is one-valued, so
+A is empty exactly where D is, and otherwise each element of A is box of an element of D.
+The values, under kk:t476-substitution-capture-aware's decided default variable-last (B, after the
+slash, is the KVar replaced) and kk:t30-hooks-strict (1) (a hook's interpretation extended to sets by
+the union over argument elements). y[a / x] is y at every element a: x occurs free nowhere in y
+(t476 (2)). So y[A / x] is y where A is nonempty and empty where A is. Then x[y / x] is y, put at Exp
+along the written triangle KVar < Exp < KItem (kk:t399-inj-coherence-convention [ruling.kore] (2) to
+(4), kk:t742-kvar-sort), which no case of t476 (7) bars; and z[A / x] is z where A is nonempty, empty
+otherwise.
+The end, per interpretation. Where D is nonempty both rules give a successor, c(y) and c(z), each
+final (no left side holds a c-term; go is apart from every c-term): {c(y), c(z)}
+(kk:t02-step-successors (2), (3), kk:t06-final-configuration). Where D is empty both right sides
+denote nothing: {} under kk:t03-applied-rule-blocks's applied-blocks, {go} under
+undefined-rhs-does-not-block.
+The strict end is open on kk:t03-applied-rule-blocks and kk:t476-substitution-capture-aware (under
+variable-first the replaced KVar is A's place, and the values differ); ../SCHEMA.md 2.3.
+The end under the decided defaults, applied-blocks and variable-last: c(y) and c(z) each conjoined
+with \ceil(D) (introduction-to-matching-logic.tex:836-845), two conditioned finals
+(kk:t423-unstated-fact-conditional-end (5)); neither successor holds D, so absorption carries no
+condition (../SCHEMA.md 2.3, CONDNF). box(D)'s \ceil is D's, box being one-valued, so the operand is
+written as D. The [default_end] below.
+kore.k writes it (lane DEFDROP2): at the step's second evaluation the inner value is the marked
+dropMark(y, [D]); substAt substitutes over the unmarked arguments and marks the value with the same
+D (rule defdrop2-subst-marked), so the outer x is replaced by y and both successors are kept. Before
+DEFDROP2 the branch defdrop read the mark as a term, placed it as uncovered (no value) and answered
+the one final c(z) conjoined with \ceil(D), dropping c(y) (finding DEFDROP-01); main answers the
+unconditioned {c(y), c(z)}.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t476-substitution-capture-aware"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lblc{}(inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y"))), \ceil{SortN{}, SortS{}}(\dv{SortN{}}("7.0")))', '\and{SortS{}}(Lblc{}(inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("z"))), \ceil{SortN{}, SortS{}}(\dv{SortN{}}("7.0")))']
+defaults = { rule-blocks-with-undefined-result = "applied-blocks", substitution-variable-position = "variable-last" }

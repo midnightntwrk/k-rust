@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c6915-eqwit-exists-or-witnesses-apart (README.md,
+# "Controls"; EQWIT, a8's zoom-out ZOOM-03). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6915-EQWIT-EXISTS-OR-WITNESSES-APART"
+argument = '''
+The text: sort S, constants a and c, f a function into S; written sentences state that a and c
+have one value each, and the axiom \not(a and c) states that they are apart. The one equation is f(X, Z) = c and E under \top, E = \exists Y. (D(X) and D(Z)),
+D(T) = (Y = T and \top) or \bottom. The start is f(a, c).
+{}. At X = a's element and Z = c's (kk:t750-element-variable (3)), \bottom adds nothing to an \or
+(kk:t745-propositional-connectives-quantifiers), so D(T) holds exactly at y = T's element
+(kk:t746-definedness-equality-membership (1)), and E is the union over y of the meet of D(a) and
+D(c) (kk:t750-element-variable (4)): one y for both. No element is both a's and c's (they are
+apart), so the meet is empty at every y and E fails. c and E is then empty (kk:t15-eq-ensures),
+f(a, c) denotes nothing, and the start has no initial configuration (kk:t07-undefined-initial-term).
+A model: f(x, z) = {c} where x = z and empty elsewhere (f is a function only, kk:t244-eq-many-valued-no-functional).
+Before EQWIT each \or picked its own y and E held: {c()} (zoom-out ZOOM-03).
+What kore.k reaches. Each \or is judged after E's binding pass with Y's mark closed (EQWIT), so the
+\and inside it does not bind Y, and Y, with no value, names the witness kore.k lacks:
+KK-WAVE0-S2-EXISTS-WITNESS, sound.
+'''
+
+[[end]]
+finals = []

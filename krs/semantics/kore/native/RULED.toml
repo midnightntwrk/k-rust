@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 669 (p3 338, ticket-value 331).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 677 (p3 338, ticket-value 339).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -620,6 +620,14 @@ programs = [
   { program = "native/controls/c6801-acread-t340-keq-ground-false-ac/kore-k.toml", why = "p3" },
   { program = "native/controls/c6802-acread-t836-c-functional-attribute-ac/kore-k.toml", why = "p3" },
   { program = "native/controls/c69-d1-set-and-map/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6916-eqwit-exists-unvalued-pair-a/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6917-eqwit-exists-unvalued-pair-b/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6923-eqwit2-sibling-binders-witness-first/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6924-eqwit2-sibling-binders-witness-second/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6925-eqwit2-shadowed-loose-argument/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6926-eqwit2-shadowed-loose-argument-twin/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6927-eqwit2-loose-then-exact-binding/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c6928-eqwit2-exact-then-loose-binding/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c701-inj-inj-apart/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c702-inj-inj-common-lower/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c71-nomodel-one-id/kore-k.toml", why = "p3" },

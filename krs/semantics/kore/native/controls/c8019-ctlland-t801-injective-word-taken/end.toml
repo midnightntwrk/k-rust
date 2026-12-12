@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c8019-ctlland-t801-injective-word-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T801-INJECTIVE-WORD-TAKEN"
+argument = '''
+The written functional axiom gives k one output per pair. Commutativity identifies k(a,b) and k(b,a) (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)).
+With function and no anywhere mark, kk:t801-injective-function-symbol (2), (4) governs k.
+Its default withholds injectivity at this law. For instance k may be constantly a on the two-element carrier.
+The injective-word reading would require a = b from the common output, contrary to written apartness.
+Under the default, binding X to that common output makes g(X,X) match (kk:t17-nonlinear (1)).
+The only result d is apart from all g-terms, hence final (kk:t02-step-successors [ruling.kore] (2)–(3), kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+open = "kk:t801-injective-function-symbol"
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { injective-function-symbol-meaning = "injectivity-unless-equated" }

@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c8007-ctlland-t13-link-cut-dropped-taken
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T13-LINK-CUT-DROPPED-TAKEN"
+argument = '''
+Both membership premises hold at the integer 0 (kk:t405-hook-attribute [ruling.kore] (3), kk:t11-eq-applies (1)–(3)).
+The functional sentence makes f(0) one element w. The bare equation g(0) = f(0) fixes g(0) to that same singleton (kk:t13-fn-no-equation (6) and [ruling.kore]).
+The other equation requires w = h(w). The unmarked h is an operation on integers, outside the constructor family of S (kk:t710-ctor-terms-finite (5)).
+For example, take h to be the identity, both functions constantly zero and S the free terms go, d and c(n) for integers n.
+In every model the first rule takes go to c(f(0)), and the second takes that state to d (kk:t02-step-successors [ruling.kore] (2)–(3)).
+The written exclusions separate d from both left sides, so d alone is final (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+finals = ['Lbld{}()']

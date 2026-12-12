@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6924-eqwit2-sibling-binders-witness-second.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3622-rename3-exists-witness-premise (a, c and f of sort S, f a function, a and c one value each), start f(a()), and the one equation f(X) = c() under \exists Y. (B and A): c6923 with the two siblings swapped.
+#   {c()}, as c6923 argues (kk:t750-element-variable, kk:t746-definedness-equality-membership, kk:t745-propositional-connectives-quantifiers: \and commutes, kk:t11-eq-applies, kk:t06-final-configuration).
+#   What kore.k reaches. As c6923: KK-WAVE0-S2-EXISTS-WITNESS, whatever the siblings' order (measured, astra EQWIT-04).
+
+[inputs]
+DEF = { "$file" = "c6924-eqwit2-sibling-binders-witness-second.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6924-EQWIT2-SIBLING-BINDERS-WITNESS-SECOND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]
