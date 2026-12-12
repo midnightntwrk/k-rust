@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7847-naming3-r7a06-sibling-binders-renamed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort S, functional a and c, a function f : S -> S, and the one equation f(X) = c under the premise exists Y. ((exists U. U = X and Y = U) and (exists U. U = X)); in c7847 the second binder is V. Start f(a).
+#   The two existential binders have disjoint scopes, so the second binder's name is bound apart from the first's, and renaming it changes no sentence (DECISIONS F2, alpha-renaming of bound element variables).
+#   At every X the premise holds: take Y = X and each witness equal to X (kk:t750 (2)-(4), kk:t745 (2), kk:t746 (1)). So f(a) = c by the equation (kk:t11), and c heads no rewrite, so it is final (kk:t06-final-configuration (1)). The end is {c}.
+#   A model: S = {0}, a = c = 0, f the constant 0.
+#   What this pair tells (NAMING3, R7A-06): the sibling-binder exclusion read the two binders' shared spelling as one name, so in c7846 neither scope was merged and the premise's Y stayed unvalued (KK-WAVE0-S2-EXISTS-WITNESS), while c7847 gave {c}: one theory, a ticket against a value (DECISIONS F1).
+
+[inputs]
+DEF = { "$file" = "c7847-naming3-r7a06-sibling-binders-renamed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"c\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

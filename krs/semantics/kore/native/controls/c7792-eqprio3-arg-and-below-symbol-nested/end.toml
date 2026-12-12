@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c7792-eqprio3-arg-and-below-symbol-nested
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO3, Astra VEQPRIO2-03 (K-DET): a top-padded argument below a plain symbol); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "MAIN"
+argument = '''
+c7701/c7702's text with h : I -> I plain (its written one-value axiom) and the 50 left side d(h(W),
+0), W = \and(-7, \and(\top, \top)) in c7792 and \and(-7, \top, \top) in c7793; d(X, 0) = \bottom at
+40, g() = 9, start g(). The two W denote the same singleton {-7}
+(kk:t745-propositional-connectives-quantifiers (2), (3)(a)), so h(W) denotes one element, and
+choosing it for X witnesses A_50 (kk:t12-eq-priority-owise [ruling.kore] bullets 4-6): the 50 axiom
+states nothing. The 40 axiom holds by kk:t31-int-division (3); g's equation gives the final
+(kk:t06-final-configuration [ruling]): {9}, for both texts (DECISIONS.md, determinacy by pairs).
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']

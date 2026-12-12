@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7683-endkind3-split-stated-nested-and.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c44-h1-bool-not-literal with a disjoint sort W of distinct constants l, r stated apart as
+#   \not(\and(\and(l), r)). kk:t745-propositional-connectives-quantifiers (2), (3)(a) gives a one-operand conjunction
+#   its operand's set, so this is the flat \not(\and(l, r)), one theory (DECISIONS F2). c44's pair stands: W = {l, r},
+#   S = {g, t, f}, go = g, c(true) = t, c(false) = f, D both Booleans (kk:t405-hook-attribute reason (13)); g steps
+#   to t in one model and to f in the other (kk:t02-step-successors [ruling.kore] (2)-(3)), each target final
+#   (kk:t06-final-configuration), every nonmodal pattern alike, so undetermined by kk:t423 (7).
+#   Since ENDKIND3 heldSplitStated reads an apart axiom's conjunction flattened (appConj).
+#   What this control tells. The flat and nested spellings answer alike (K-DET, VENDKIND-03).
+
+[inputs]
+DEF = { "$file" = "c7683-endkind3-split-stated-nested-and.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7683-ENDKIND3-SPLIT-STATED-NESTED-AND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

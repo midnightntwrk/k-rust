@@ -3398,6 +3398,14 @@ reason = "Lane KEEPS4 (V-KEEPS3 KEEPS3-01): c1940's text with a third sort Aux b
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c7860-keeps5-nojunk-rewrite-subsort-generator/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "KEEPS5 (R7B-01). The first rewrite axiom gives Aux below Exp under kk:t399-inj-coherence-convention (4). As in c7140, the Aux injection is a third generator, so the cover leaves the preimage of inj(3) undecided. Main bc4001fbb6 answered unconditional done(1). The corrected census leaves the match at the unstated fact's ticket. This closes when kore.k splits on the match and returns the two conditioned finals in end.toml."
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c7142-keeps4-nojunk-parametric-nullary-instances/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t332-ovl-fun-lhs-int"
@@ -3612,6 +3620,16 @@ cites = "kk:t411-rewrite-free-set-variable"
 ticket = "KK-SETVAR-RHS"
 reason = "Lane ENDKIND3 (Astra UND-01, ENDKIND's c7600): the end is b(\\top) less a(\\top) under the decided model-condition (end.toml's argument); the hook attribute fixes S to the two Booleans, so svPair's witness with new elements of S is not a model and the free set variable keeps its ticket. It closes when kore.k reads a t411 rule over a hooked carrier."
 
+# ENDKIND3 phase 2 (Astra ENDKIND2-02): c7682 is unjudged (BOUNDARY.toml); its end is [c(z())] and kore.k answers
+# the missing one-value fact's ticket where it answered [b] (manyAcc). Measured with kink-flow run --baselines-only.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7682-endkind3-eq-binding-premise/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane ENDKIND3 (ENDKIND2-02): the end is [c(z())] (end.toml's argument); X = z() is judged at the binding z() whole, which may hold two elements, so kore.k answers the missing one-value fact's ticket. It closes when kore.k judges a premise at each element of a binding's value."
+
 # HOOKS4 (lane of a8, 2026-12-12; Astra R4-ARITH-01, R4SB-1..5, T2HALT's open host halts): expectation waivers at the
 # tickets kore.k answers where the argued end is the start as written or {}; each is N3 debt on an owed program.
 
@@ -3760,6 +3778,50 @@ cites = "kk:t399-inj-coherence-convention"
 ticket = "KK-WAVE0-S2-INJ"
 reason = "Lane NAMING (R4-NAME-01): c7740's text with the last axiom's sort variable renamed, one theory (F2), so the end is c7740's, [], and kore.k answers c7740's ticket. Main before NAMING answered a final here, which no model gives. It closes as c7740's does."
 
+# NAMING3 (2026-12-12): expectation waivers at the round-7 controls whose end is [] and where kore.k now answers a
+# sound ticket (main answered a final no model gives at c7840 and c7842), and at the ground twins c7843 and c7845,
+# whose ticket main gave already. Measured with kink-flow run --baselines-only, branch naming3 against main bc4001fbb6.
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7840-naming3-r7a01-rule-param-escapes/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SORTVAR\\\"\",\"String\"))" } }] }
+cites = "kk:t02-step-successors"
+ticket = "KK-WAVE0-S2-SORTVAR"
+reason = "Lane NAMING3 (R7A-01): the end is [] (end.toml's argument: each rewrite axiom's operand-only sort parameter stands for every instance, DECISIONS F4). kore.k forms no instance at such a parameter, so prepare answers the sort-variable rule's ticket (rule t02-sort-residual); main answered {finish}, which no model gives. It closes when the step reads a residual parameter instance by instance."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7841-naming3-r7a01-eq-param-twin/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-INJ"
+reason = "Lane NAMING3 (R7A-01): the equation twin of c7840, end {finish} under the defaults. Main and the branch answer the injection ticket: the equation f() = t_X(a) at every X is not read at an instance, so its value is not compared with t_S(a). Sound; the twin shows the equation entry gives no wrong value."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7842-naming3-r7a02-schema-reverse-edge/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane NAMING3 (R7A-02): the end is [] (end.toml's argument: the schema B < P{X} supplies B < P{B}, so the pair is cyclic and t401 parts nothing). injCtorApart now reads strictness as subAsk = no, and a schema may supply the reverse pair, so the injection against c asks apartWhy and the unstated fact's ticket stands; main answered {c}. As at the ground twin c7843."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7843-naming3-r7a02-ground-reverse-edge/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane NAMING3 (R7A-02): the ground twin of c7842, end []. Main and the branch answer the unstated fact's ticket: the singleton carrier B makes inj{P{B},B}(a) and c one element, which kore.k does not read from X:B = Y:B."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7845-naming3-r7a03-ground-unit-places/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t100-ctor-unit"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane NAMING3 (R7A-03): the ground twin of c7844, end []. Main and the branch answer the unstated fact's ticket, the same answer c7844 now gives (c7844's own end accepts a ticket)."
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c7780-hostsize2-bitrange/kore-k.toml"
@@ -3823,6 +3885,16 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-F
 cites = "kk:t827-rat2float-nonpositive-denominator"
 ticket = "KK-WAVE0-S2-FLOAT-FORMAT"
 reason = "HOSTSIZE2 (T2HALT-02). The quotient is exactly one, but each raw operand exceeds the host rounding budget. Close when the evaluator can return binary32 one without asking the host to round the unreduced pair."
+# EQPRIO3 (lane of a8, review veqprio2 VEQPRIO2-02, T2): an expectation waiver at the ticket kore.k answers at
+# c7791, whose end is [9] (end.toml's argument). Main did not end: the priority restriction of the equality held
+# at g evaluated a sibling premise applying g at a strictly larger argument, at every depth.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7791-eqprio3-restriction-recurs-larger-arg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\"))" } }] }
+cites = "kk:t12-eq-priority-owise"
+ticket = "KK-EQ-CYCLE"
+reason = "Lane EQPRIO3 (VEQPRIO2-02): the end is [9] (end.toml's argument). A_50 is judged by evaluating the priority-40 premise g(s(X)) = 9, whose evaluation meets the restriction of the same axiom again (rankMark on the stack), so kore.k answers the cycle's ticket instead of recursing without end (measured, kink-flow run --baselines-only, EQPRIO3). It closes when kore.k reads g's own equation beside the restriction without re-entering it."
 
 # COLLWRITE3 landing (a8, 2026-12-12): c7506 was measured by COLLWRITE3 on main 0446356cd7, where it gave its
 # argued end [start]. On main c83f28e38a, which has HOOKS5, it answers the RANGE-ARG ticket: HOOKS5 requires

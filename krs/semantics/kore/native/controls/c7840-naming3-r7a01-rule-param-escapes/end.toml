@@ -1,0 +1,15 @@
+# The end the native kore.k must give the control c7840-naming3-r7a01-rule-param-escapes (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# NAMING3, from Astra's round-7 review finding R7A-01); it has no catalogue entry, and its twin is native/controls/c7841-naming3-r7a01-eq-param-twin.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "M"
+argument = '''
+The text: sorts S and A, a functional injection symbol inj{U,V}(U) : V (sortInjection) and no subsort axiom, a : A, the constructors go, box(A) and finish of S. Write t_D(z) for inj{D,A}(inj{A,D}(z)). One axiom says t_A(Z) and t_S(Z) differ at every Z. The rewrites at S: go => box(t_X(a)) on axiom{X}, box(V) and V != t_Y(a) => go on axiom{Y}, and box(V) => finish at priority 60. Start go.
+Each axiom's sort variables are bound by its own list, so each rewrite axiom is a schema that stands for its instances, each axiom's variables quantified on their own (kk:t02-step-successors [ruling.kore] (1)-(3), instance by instance at (2); DECISIONS F4). So go steps to box(t_D(a)) for each ground D, and from box(v) the instance at Y steps to go wherever v differs from t_Y(a).
+For every reached box(v) at least one of Y = A and Y = S gives a t_Y(a) other than v, since t_A(a) and t_S(a) differ by the written axiom (kk:t746 (1)). So every box state has a priority-50 successor, go, which blocks the priority-60 rule, and go has a successor too: every reachable state has a successor, and no final configuration is reachable (kk:t06-final-configuration (1)). The end is [].
+A model: A = {0, 1}, a = 0, S = {go, box(0), box(1), finish}, inj{A,A} constant 0, inj{A,S} constant go, inj{S,A} constant 1, inj{S,S} the identity; no subsort is written, so kk:t413 (2)-(4) leave the injections ordinary functional symbols (kk:t397's functional-axiom default), and the constructors keep kk:t396's decided default.
+What this control tells (NAMING3, R7A-01): NAMING renamed each axiom's sort variables by place, so both rewrite axioms read X and Y as SortVarBound0; a ground rewrite sort kept the whole rule, its operands' parameter included, so the successor box(t_SortVarBound0(a)) met the other rule's t_SortVarBound0(a) and the requires was judged by syntactic identity: finals {finish}, which no model gives.
+'''
+
+[[end]]
+finals = []

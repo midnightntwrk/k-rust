@@ -1,0 +1,15 @@
+# The end the native kore.k must give the control c7842-naming3-r7a02-schema-reverse-edge (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# NAMING3, from Astra's round-7 review finding R7A-02); it has no catalogue entry, a variant of native/controls/c445; its ground twin is native/controls/c7843-naming3-r7a02-ground-reverse-edge.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "M"
+argument = '''
+The text: sorts B and P{X}, the injection symbol inj{U,V}(U) : V (sortInjection), functional constants a : P{B} and c : B. Two subsort axioms: P{B} < B on axiom{R}, and the schema B < P{X} on axiom{X,R}. The equality X:B = Y:B is an axiom. The sole rewrite is inj{P{B},B}(a) => c. Start c.
+The schema's sort variables are bound by its list, so it stands for each instance (DECISIONS F4, Q71; kk:t418-variable-binding reason (2)); at X = B it puts B below P{B}. With P{B} < B the pair is cyclic, so kk:t401-inj-ctor-distinct [ruling.kore] (4), (6) adds no apartness of the injection from P{B} against the constructor-like c there.
+The equality with two free variables makes B a singleton. a and c are functional, so inj{P{B},B}(a) and c are the one element of B, and the rule's left side denotes c. So c's only step is to c itself (kk:t02-step-successors (1)-(2)), and no final configuration is reachable (kk:t06-final-configuration (1)). The end is [].
+A model: every carrier a singleton and every function the unique one; the injections are then injective and coherent along the relation (kk:t399-inj-coherence-convention).
+What this control tells (NAMING3, R7A-02): the closure held B < P{SortVarBound0} as written and lacked B < P{B}, and injCtorApart read that missing reverse item as proof of a strict subsort, so the injection was parted from c and c was final: finals {c}, which no model gives.
+'''
+
+[[end]]
+finals = []

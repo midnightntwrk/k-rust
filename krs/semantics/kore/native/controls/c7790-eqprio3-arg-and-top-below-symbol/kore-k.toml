@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7790-eqprio3-arg-and-top-below-symbol.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   A plain sort S with z() marked anywhere alone, a() and h : S -> I ordinary with written one-value
+#   axioms, k : S -> S a function with k(U) = U and k(U) = a(); d hooked INT.tdiv; g over a two-entry
+#   map. Axioms: k(Y) = a() -> d(h(Y), 0) = \bottom at 40; P(X) -> d(h(W), 0) = g(X) at 50, W =
+#   \and(z(), \top), P the map split membership; \top -> g(X) = \bottom. Take S = {a}, z empty, k the
+#   identity and h(a) = 1. The anywhere mark adds no sentence (kk:t490-anywhere-symbol-attribute
+#   [ruling]) and z is no constructor (kk:t400-ctor-functional [ruling.kore] (3)). The two k sentences
+#   agree at every element (kk:t750-element-variable (2)-(3), kk:t12-eq-priority-owise [ruling.kore]
+#   bullets 2-3). The 40 equation holds by kk:t31-int-division (3). W is empty, so h(W) and d(h(W), 0)
+#   are empty (kk:t10-fn-innermost (2)), and no Y witnesses A_50's membership
+#   (kk:t746-definedness-equality-membership (1)); the 50 equality holds at both splits
+#   (kk:t38-collection-patterns (3)) with g constantly empty. So there is a model, and in every model
+#   g's own equation makes the start empty (kk:t128-eq-rhs-bottom [ruling.kore],
+#   kk:t07-undefined-initial-term (2)-(3)): {}.
+
+[inputs]
+DEF = { "$file" = "c7790-eqprio3-arg-and-top-below-symbol.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

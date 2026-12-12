@@ -1,0 +1,19 @@
+# The end the native kore.k must give the control c7841-naming3-r7a01-eq-param-twin (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# NAMING3, from Astra's round-7 review finding R7A-01); it has no catalogue entry, and it is the twin of native/controls/c7840-naming3-r7a01-rule-param-escapes, with the operand-only sort parameter entering through an equation.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "M"
+argument = '''
+The text: sorts S and A, a functional injection symbol inj{U,V}(U) : V (sortInjection) and no subsort axiom, a : A, a function f : A, the constructors go, box(A) and finish of S. Write t_D(z) for inj{D,A}(inj{A,D}(z)). The equation f() = t_X(a) is written on axiom{X,R}. The rewrites at S: go => box(f()), box(V) and V != t_S(a) => go, and box(V) => finish at priority 60. Start go.
+The equation axiom's sort variables are bound by its list, so it is a schema: f() = t_D(a) at every ground sort D (DECISIONS F4; kk:t418-variable-binding reason (2)). In particular f() = t_S(a).
+go steps to box(f()) (kk:t02-step-successors (1)). There V is f(), which is t_S(a), so the conjunct V != t_S(a) denotes nothing and the second rule does not apply (kk:t234-lhs-and-pred reasons (1)-(2)); nothing of priority 50 applies, so the priority-60 rule steps box(f()) to finish. finish heads no left side, so it is final (kk:t06-final-configuration (1)). The end is {finish}.
+A model: A = {0}, a = 0, f = 0, every injection constant at its one target value where the target is A and go where it is S, S = {go, box(0), finish}. Every instance of the equation holds, since A has one element.
+What this twin tells (NAMING3, R7A-01): the sort parameter X occurs only in the equation's right side, as the rewrite parameter does in c7840; a reading that keeps t_SortVarBound0(a) as one opaque term would part it from t_S(a) and step back to go.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['finish{}()']
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

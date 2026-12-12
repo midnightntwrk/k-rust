@@ -1,0 +1,9 @@
+[]
+module MAIN
+  sort SortK{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblk{}() : SortK{} []
+  hooked-symbol Lbleqk{}(SortK{},SortK{}) : SortB{} [function{}(),total{}(),hook{}("KEQUAL.eq")]
+  axiom{R} \exists{R}(V:SortK{},\equals{SortK{},R}(V:SortK{},Lblk{}())) []
+  axiom{R} \implies{R}(\top{R}(),\equals{SortB{},R}(Lbleqk{}(\and{SortK{}}(\top{SortK{}}(),\top{SortK{}}(),\top{SortK{}}()),Lblk{}()),\dv{SortB{}}("false"))) []
+endmodule []
