@@ -48,7 +48,7 @@ pub(super) struct RuleEmissionContext<'a, 'definition> {
     pub productions: &'a ProductionCatalog<'definition>,
     pub injector: &'a SortInjector<'definition, 'definition>,
     pub converter: &'a TermConverter<'definition, 'definition>,
-    pub module_rules: &'a [Sentence],
+    pub module_rules: &'a [Cow<'definition, Sentence>],
     /// The modality the emitted module's own `one-path` or `all-path` attribute gives its claims.
     pub module_reachability: Option<ReachabilityMode>,
     /// The modality of a claim that neither it nor the module marks
@@ -538,7 +538,7 @@ fn emit_equation(
     converter: &TermConverter<'_, '_>,
     productions: &ProductionCatalog<'_>,
     injector: &SortInjector<'_, '_>,
-    module_rules: &[Sentence],
+    module_rules: &[Cow<'_, Sentence>],
     owise_competitors: &mut OwiseCompetitors,
     sort_variables: &SentenceSortVariables,
     condition_form: ConditionForm,
@@ -747,7 +747,7 @@ fn emit_owise_equation(
     converter: &TermConverter<'_, '_>,
     productions: &ProductionCatalog<'_>,
     injector: &SortInjector<'_, '_>,
-    module_rules: &[Sentence],
+    module_rules: &[Cow<'_, Sentence>],
     owise_competitors: &mut OwiseCompetitors,
     sort_variables: &SentenceSortVariables,
     avoid_variables: &BTreeSet<String>,
@@ -1135,7 +1135,7 @@ impl OwiseCompetitors {
 
     fn scan_once(
         &mut self,
-        module_rules: &[Sentence],
+        module_rules: &[Cow<'_, Sentence>],
         injector: &SortInjector<'_, '_>,
         productions: &ProductionCatalog<'_>,
     ) {
@@ -1156,7 +1156,7 @@ impl OwiseCompetitors {
 
     fn scan(
         &mut self,
-        module_rules: &[Sentence],
+        module_rules: &[Cow<'_, Sentence>],
         injector: &SortInjector<'_, '_>,
         productions: &ProductionCatalog<'_>,
     ) {
