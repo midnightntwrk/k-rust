@@ -1,0 +1,12 @@
+module = "C8260-BURNHOST-ITE-BOOL"
+argument = '''
+At the Bool instance of pick the three literals each denote one element (kk:t405-hook-attribute).
+The unconditional equation at 35 therefore witnesses A_50 and A_200 by reflexive membership at all three arguments (kk:t12-eq-priority-owise).
+Neither the equation naming true nor the one naming g() constrains this instance.
+The equation at 35 agrees with kk:t454-sort-parametric-hook-signature and kk:t32-keq-ite since the condition is false and the last argument is false.
+The separate equation of g fixes it to true. The ordinary booleans with the conditional and g true give a model.
+Thus in every model the start chooses false and no rewrite applies (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['\dv{SortB{}}("false")']

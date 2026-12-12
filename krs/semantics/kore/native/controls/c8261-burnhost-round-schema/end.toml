@@ -1,0 +1,12 @@
+module = "C8261-BURNHOST-ROUND-SCHEMA"
+argument = '''
+The simplification axioms assert no equality (kk:t217-simp-ens), but their notation marks the same result sort at both 8 and 32.
+Its parameter has no numeral. kk:t454-sort-parametric-hook-signature (6) gives no unique width here.
+The input 7p16 denotes one machine integer by kk:t427-mint-literal-width and kk:t800-mint-kore-width.
+The existential equality holds at every instance of A and B, in particular at SortW and Sort16 respectively, and for every input (kk:t823-mint-no-width (5)).
+Thus the application denotes a singleton in every model even where the hook names no result.
+With no rewrites the application itself writes the exact final (kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = ['resize{SortW{}, Sort16{}}(\dv{SortM{Sort16{}}}("7p16"))']

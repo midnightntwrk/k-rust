@@ -1,0 +1,10 @@
+[]
+module C8261-BURNHOST-ROUND-SCHEMA
+  sort SortW{} []
+  sort Sort16{} []
+  hooked-sort SortM{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  hooked-symbol resize{A, B}(SortM{B}) : SortM{A} [function{}(), hook{}("MINT.round")]
+  axiom{R, A, B} \exists{R}(V:SortM{A}, \equals{SortM{A}, R}(V:SortM{A}, resize{A, B}(X:SortM{B}))) []
+  axiom{R} \equals{SortM{SortW{}}, R}(\dv{SortM{SortW{}}}("0p8"), \dv{SortM{SortW{}}}("0p8")) [simplification{}()]
+  axiom{R} \equals{SortM{SortW{}}, R}(\dv{SortM{SortW{}}}("0p32"), \dv{SortM{SortW{}}}("0p32")) [simplification{}()]
+endmodule []

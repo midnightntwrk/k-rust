@@ -15905,7 +15905,41 @@ module KORE-NATIVE
   // computed once (ctxBy, Ex and Eq), and so are the facts, which section 3b's ovlInvRecord
   // completes (ctxRead) and whose record ovlInvSens reads back (ctxSens, Rd); both read the
   // sentences as written, as before T244STEP.
-  rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
+  // t12 restricts an equation at a ground KEQUAL.ite instance even though eqsOf
+  // has no index for that instance. A smaller unconditional equation with the
+  // identical application witnesses A_p in every model when every argument is
+  // a singleton. Each membership then holds by reflexivity (t746). Compare the
+  // entire application, including sort arguments (t454), and only decoded Bool
+  // or Int literals. A partial argument need not belong even to itself.
+  // The restricted implication is vacuous for every valuation, whatever its
+  // right side. Omit it from both the equality and unread-sentence readers.
+  // Keep its place for eqOffOf and the written list for mentions and conventions.
+  syntax KItem ::= "withdrawnIte" [symbol(withdrawnIte)]
+  syntax List ::= iteLive(List, List, Map, Map) [function, total, symbol(iteLive)]
+  syntax Bool ::= iteWithdrawn(KItem, List, Map, Map) [function, total, symbol(iteWithdrawn)]
+                | iteEarlier(List, KorePattern, Num) [function, total, symbol(iteEarlier)]
+                | iteLiteralArgs(Map, KorePatterns) [function, total, symbol(iteLiteralArgs)]
+  rule iteLive(.List, _, _, _) => .List
+  rule iteLive(ListItem(H) L, St, At, Sy)
+    => ListItem(#if iteWithdrawn(H, St, At, Sy) #then withdrawnIte #else H #fi) iteLive(L, St, At, Sy)
+  rule iteWithdrawn(stated(_, \implies { R:KoreSort } ( _:KorePattern , \equals { _:KoreSort , R } ( A:KorePattern , _:KorePattern ) ), As), St, At, Sy)
+    => iteHead(At, Sy, A) andThenBool notBool hasNamed(As, #token("simplification", "KoreId"))
+       andThenBool iteLiteralArgs(At, iteArgs(A))
+       andThenBool (numOf(As) =/=K badNum andBool numOf(As) =/=K unreadNum)
+       andThenBool iteEarlier(St, A, numOf(As))
+  rule iteWithdrawn(_, _, _, _) => false [owise]
+  rule iteLiteralArgs(_, .KorePatterns) => true
+  rule iteLiteralArgs(At, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), Ts:KorePatterns))
+    => (domainSort(At, S, "BOOL.Bool") orBool domainSort(At, S, "INT.Int"))
+       andThenBool dvOneLit(litOf(At, S, L)) andThenBool iteLiteralArgs(At, Ts)
+  rule iteLiteralArgs(_, _) => false [owise]
+  rule iteEarlier(ListItem(stated(_, \implies { R:KoreSort } ( \top { R } ( ) , \equals { _:KoreSort , R } ( A:KorePattern , _:KorePattern ) ), As)) L, A:KorePattern, N)
+    => (notBool hasNamed(As, #token("simplification", "KoreId"))
+        andThenBool (numOf(As) =/=K badNum andBool numOf(As) =/=K unreadNum)
+        andThenBool eqDecidedNum(numOf(As)) <Int eqDecidedNum(N)) orElseBool iteEarlier(L, A, N)
+  rule iteEarlier(ListItem(_) L, A:KorePattern, N) => iteEarlier(L, A, N) [owise]
+  rule iteEarlier(.List, _, _) => false
+  rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(iteLive(St, St, At, Sy), 0, Sy, At, .Map))
   rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(plKeep(Ex, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
     => ctxRead(St, At, Sy, Ex, Eq, E, t818Record(St, ovlInvRecord(St, St, ovlLinvRecordAll(St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq)))
@@ -15923,7 +15957,7 @@ module KORE-NATIVE
   // gate's unread sentences followed by its read ones.
   syntax Ctx ::= ctxCls(Facts, Map, Map, SenCls) [function, total, symbol(ctxCls)]   // the facts, the equation axioms, the equalities, the classes
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ctxCls(exFa(Fa, Ex, eqOffOf(St, 0, At, .Set)), E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), senClass(St, At, Sy, Rd))
+    => ctxCls(exFa(Fa, Ex, eqOffOf(St, 0, At, .Set)), E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), senClass(iteLive(St, St, At, Sy), At, Sy, Rd))
   rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks, .Set)
   rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List, .Set) [owise]   // not reached: senClass gives a cls
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
@@ -35834,9 +35868,26 @@ module KORE-NATIVE
   // (4) leave it open, and t454 (2) tests an instance by its sorts, so a width per application is no
   // sentence's (a8's ruling on DEEPREVIEW Q35, (c)): ticketMIntWidth, before any value is read
   // (KRULES). PARAM2's getMInt and updateMInt read the same test (listMIntParamAt, below).
-  rule [t454-instance-width-unruled]: mintParamAt(Cx, _, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(_:KorePatterns))
-    => evStop(unsupported(ticketMIntWidth()))
+  // A conflict at round's result leaves its bits unruled. It need not leave
+  // its cardinality open. The written existential equality at this very
+  // instance (including a matching schema, t454 (3)) gives exactly one result
+  // for each element. Require a single decoded input of its sort's determined
+  // width (t427, t800). Thus the application itself denotes that one result
+  // in every model, even where the hook states no graph (t823 (5)).
+  rule [t454-instance-width-unruled]: mintParamAt(Cx, _, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
+    => #if hookIs(cxAt(Cx), F, "MINT.round") andThenBool plainHook(Cx, F)
+           andThenBool roundOne(cxFa(Cx), F, Ss, Vs)
+       #then vals(ListItem(`kore'App`(F, Ss, Vs)))
+       #else evStop(unsupported(ticketMIntWidth())) #fi
     requires declUnruled(cxAt(Cx), cxSy(Cx)::Map [ F ] orDefault F, Ss) [priority(45)]
+  syntax Bool ::= roundOne(Facts, KoreSymbolId, KoreSorts, KorePatterns) [function, total, symbol(roundOne)]
+                | roundInput(WidthRd, DvLit) [function, total, symbol(roundInput)]
+  rule roundOne(facts(Fu, _, _, At, _), F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(\dv { S:KoreSort } ( L:KoreString ), .KorePatterns))
+    => notBool sortsHoldVar(Ss) andThenBool instHeld(Fu, At, F, Ss)
+       andThenBool roundInput(sortWidth(At, S), litOf(At, S, L))
+  rule roundOne(_, _, _, _) => false [owise]
+  rule roundInput(rwN(N), dvLitMInt(N, _)) => true
+  rule roundInput(_, _) => false [owise]
   // MINTCENSUS3 (VMINT-02, VMINT-07; replaces MINTCENSUS2's recursion into a sort argument): which X
   // is tested. t454 (4) tests an instance at its MInt places, each "a sort SortMInt{X}, SortMInt
   // declared with hook{}("MINT.MInt")", and the width there is X's, the immediate argument of the

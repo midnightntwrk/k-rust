@@ -1740,14 +1740,6 @@ reason = "ASTRA REV6-05: c6309's two suffixes at SortM{SortW}, the 16 written on
 # c6944 answered {c(5p8)}, a value a model refutes (VMINT-01), and the others {c(k(2))}.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c6944-mintcensus3-t454-dropped-marks-axiom-and-start/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
-cites = "kk:t454-sort-parametric-hook-signature"
-ticket = "KK-WAVE0-S2-MINT-WIDTH"
-reason = "VMINT-01: SortEight carries 16 in the go/c apart axiom and 8 in the start, each in the argument boot drops. The point is c6309's, unruled (t454 (4), (6); t427 (4); a8's Q35 (c)). The end is the unnamed round application, exact by the written one-value sentence; kore.k answers the interim ticket Q35 (c) rules it to answer at an unruled instance, waived as c6309's (an unjudged program's document states its end alone). The waiver closes with c6309's."
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c6945-mintcensus3-t454-axiom-literal-unused-alias-argument/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }] }
 cites = "kk:t454-sort-parametric-hook-signature"
@@ -1923,22 +1915,6 @@ reason = "Lane HOOKS4 (T2HALT's open route): c7716's case at BYTES.padRight to 1
 # value) and c7703, c7704, c7707 (an \exists witness kore.k does not search). The argued ends are end.toml's; each
 # ticket is sound and, where the text is inside the boundary, N3 debt. Measured with kink-flow run --baselines-only
 # on main d766c3fdd6 merged with eqprio 7cd0e77ae6.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c6907-eqprio2-param-instance-equality-withdrawn/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t454-sort-parametric-hook-signature"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "Lane EQPRIO2 (EQPRIO-01): the end is [9] (end.toml's argument). The priority-40 equation of the instance ite{N} is not indexed by eqsOf, so its place reads as unread (eqOffOf, eqRankOff) and kore.k answers the hook-equation ticket where main answered nomodel. It closes when kore.k indexes equation axioms of sort-parametric instances."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7706-eqprio2-param-instance-hook-sentence-withdrawn/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
-cites = "kk:t454-sort-parametric-hook-signature"
-ticket = "KK-WAVE0-S2-HOOK-EQ"
-reason = "Lane EQPRIO2 (EQPRIO-01, hook-sentence reader): the end is [1] (end.toml's argument); kore.k answers the hook-equation ticket before and after EQPRIO2, as at c6907. It closes as c6907's does."
-
 [[waiver]]
 check = "expectation"
 program = "native/controls/c7740-naming-r4name01-axiom-sortvar-same/kore-k.toml"
