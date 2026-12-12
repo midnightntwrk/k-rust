@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c7670-endkind2-eq-top-owise-union (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND2, Astra NOMODEL-01, /artifacts/astra/VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7670-ENDKIND2-EQ-TOP-OWISE-UNION"
+argument = '''
+The text: a sort S with a and b, each stated one element and stated apart; f : S -> S carrying
+function{}() alone. Two equation axioms of f, each marked owise{}() (number 200 by
+kk:t12-eq-priority-owise's number bullet): f(a) = \bottom, and f(\top) = b. No rewrite axiom; the
+start f(a).
+What the axioms state. Neither has a sibling of a smaller number, so neither is restricted, and
+kk:t210-eq-several-owise says both hold. The first states that f(a) has no element. The second's
+argument \top denotes the whole carrier of S (kk:t124-rule-lhs-top (2)), and an application to a set
+is the union of its applications at its elements, so it states that the union of f(x) over every x of
+S is b's one element: each f(x) is empty or b's element, and some f(x) is b's. It does not state f(a) =
+b. function{}() bounds each f(x) at one element (kk:t244-eq-many-valued-no-functional).
+The models. S = {0, 1}, a = 0, b = 1, f(0) empty, f(1) = {1}, no transitions: every axiom holds. In
+every model f(a) is empty, so the start denotes nothing and no state is reached (kk:t07): the end is [].
+What kore.k answers (measured, kink-flow run --baselines-only): the connective's ticket,
+KK-WAVE0-S2-CONNECTIVE, since ENDKIND2 (an equation with a \top argument and a right side that can
+denote an element is not read per element, rule [endkind2-eq-top-union]). Before ENDKIND2 it answered
+nomodel({kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}), a T3: the matcher's \top held
+at a, the second equation was read as f(a) = b, and the owise tie of an empty and a valued member was
+read as no model.
+'''
+
+[[end]]
+finals = []

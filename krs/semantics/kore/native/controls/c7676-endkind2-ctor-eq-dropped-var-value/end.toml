@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c7676-endkind2-ctor-eq-dropped-var-value (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND2, the value twin of Astra NOMODEL-03); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE"
+argument = '''
+The text: sorts K and S; z : -> K and c : K -> S with no attribute; b : -> S stated one element. The
+bare sentence \equals(c(X), b), X : K. No rewrite axiom; the start c(z()).
+What the axioms state. c(x) = b at every element x of K. No sentence or decided default states that
+z() has an element (z's result sort K is outside kk:t400-ctor-functional (3)'s test). c(z()) is the
+union of c(x) over z()'s elements: b's element where z() has one, empty where it has none.
+The models. K = {k}, S = {s}, b = {s}, c(k) = {s}, with z() = {k} or z() empty: both are models. The
+start steps nowhere, so its finals are the elements c(z()) denotes, which the start pattern denotes in
+every model: the end is [c(z())].
+What kore.k answers (measured): KK-WAVE0-L3-UNSTATED since ENDKIND2 (rule
+[endkind2-dropped-var-existence]). Before ENDKIND2 it answered {b}, a T3: where z() is empty the
+finals are none.
+'''
+
+[[end]]
+finals = ["Lblc{}(Lblz{}())"]
