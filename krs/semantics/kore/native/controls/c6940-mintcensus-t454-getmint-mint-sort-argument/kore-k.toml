@@ -1,33 +1,16 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c6940-mintcensus-t454-getmint-mint-sort-argument.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: native/controls/c6309-survkill-t454-getmint-two-suffix-instance's, with gm declared at a
-#   sort parameter I that stands for its whole index sort, gm{I}(L, I) : KItem, in place of gm{W}(L,
-#   SortM{W}), and applied as gm{SortM{SortW}} in place of gm{SortW}. The rewrite go =>
-#   c(gm{SortM{SortW}}(cat(el(k(1)), el(k(2))), 1p8)), the rewrite d(0p16) => go and the facts are c6309's;
-#   the start is go.
-#   The instance is the same symbol. kk:t454-sort-parametric-hook-signature (1): an instance F{S} is the
-#   symbol a declaration without sort parameters at the instance's sorts is. gm{SortM{SortW}} of gm{I}(L,
-#   I) is the symbol at (L, SortM{SortW}) : KItem, which is c6309's gm{SortW} of gm{W}(L, SortM{W}). How the
-#   declaration spells the parameter does not change which symbol the application names, so the end is
-#   c6309's.
-#   The unruled point. t454 [ruling.kore] (4) tests the instance at its MInt places, each a sort
-#   SortMInt{X} with SortMInt hooked MINT.MInt, X writing a width: here SortM{SortW}, X = SortW. MInt
-#   literals of two suffixes sit at SortM{SortW}, 1p8 in go's rewrite and 0p16 in d's (reason (6): a
-#   literal marks its sort's width wherever it is written), and SortW's name writes no width; t454 (4)
-#   leaves such an X unruled, and kk:t427-mint-literal-width (4) too (a8's Q35 (c) keeps it unruled). So,
-#   as at c6309, under reading (a) the instance passes kk:t405-hook-attribute [ruling.kore] (2)'s test at
-#   width 8 and the end is {c(k(2))}; under reading (b) SortW writes no single width, the hook states
-#   nothing at the instance, and gm{SortM{SortW}} is a function no equation and no one-value sentence
-#   covers at this argument, whose value, and whether it has one, rests on kk:t468-rand-uuid-results and
-#   kk:t03-applied-rule-blocks. No reading makes {c(k(2))}, or any other list, the end in every model: the
-#   end is open, on t454 and the points reading (b) brings in.
-#   What this control tells. A reader that tests only the sort arguments themselves, and not the width
-#   parameter inside a sort argument that is the MInt sort, gives gm the reading-(a) value {c(k(2))}, a T3
-#   defect against this open end (kore.k section 16, rule [t454-instance-width-unruled], declUnruled: the
-#   MInt places of the declaration at the sort arguments, since MINTCENSUS3).
+#   In gm{I}(SortL, I) the sort argument supplies the whole index sort. Substituting SortM{SortW} gives the MInt place SortM{SortW} (kk:t454-sort-parametric-hook-signature (1), (2)).
+#   Its parameter SortW writes no numeral. The index 1p8 in go's rewrite and 0p16 in d's rewrite mark it with two widths, a case left unruled by t454 (4) and kk:t427-mint-literal-width (4).
+#   The start go has one value. The apart axioms exclude d there and exclude both go and d at every c-term. Hence only go's rule can fire, and all its results are final.
+#   At width 8 gm{SortM{SortW}} selects the second item k(2). If the signature has no single width, kk:t405-hook-attribute (2), (14) leaves a function without an equation, totality or a one-value sentence.
+#   Under kk:t468-rand-uuid-results at rest it may give any one item or none. The residual below keeps the actual sort argument and denotes c of exactly the items returned, including the empty case.
+#   Thus applied-blocks gives the residual alone. The other blocking reading also gives go just when the residual is empty, across every width and function reading (Q23, Q64).
+#   An empty interpretation of this gm instance is allowed at rest when the hook is silent, so kk:t03-applied-rule-blocks alone parts the end.
 
 [inputs]
 DEF = { "$file" = "c6940-mintcensus-t454-getmint-mint-sort-argument.kore" }
@@ -36,4 +19,4 @@ MODULE = "C6940-MINTCENSUS-T454-GETMINT-MINT-SORT-ARGUMENT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "open(`_Set_`(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t454-sort-parametric-hook-signature\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t468-rand-uuid-results\\\"\",\"String\")))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblgm\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"1p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

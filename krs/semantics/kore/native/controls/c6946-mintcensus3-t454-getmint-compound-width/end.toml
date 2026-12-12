@@ -4,20 +4,18 @@
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C6946-MINTCENSUS3-T454-GETMINT-COMPOUND-WIDTH"
 argument = '''
-The text: c6309's list and constructors, gm declared gm{I}(L, I), go => c(gm{SortM{SortM{SortW}}}(
-cat(el(k(1)), el(k(2))), 1p8)) with the index at SortM{SortM{SortW}}, and a simplification axiom
-writing 0p16 at the same sort. The instance's MInt place is SortM{X} with X = SortM{SortW}
-(kk:t454-sort-parametric-hook-signature [ruling.kore] (1), (4): the declaration at the sort argument),
-and X carries literals of two suffixes, 8 and 16 (reason (6); a simplification axiom's literal is
-written, MINTCENSUS). X's name (its head's) writes no width. (4) asks of the immediate X, whatever its
-form; it imposes no nullary restriction.
-The end. As at native/controls/c6309-survkill-t454-getmint-two-suffix-instance, gm at that instance
-is unruled (kk:t454-sort-parametric-hook-signature [ruling.kore] (4), kk:t427-mint-literal-width (4),
-a8's Q35 (c)): under reading (a) the instance passes kk:t405-hook-attribute [ruling.kore] (2) at width 8
-and the end is {c(k(2))}; under reading (b) the hook states nothing there, gm is a function no sentence
-covers at this argument, whose value rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
-No reading makes {c(k(2))} the end in every model: the end is open.
+Instantiating I in gm{I}(SortL, I) gives SortM{SortM{SortW}}. The width parameter of this place is the whole inner SortM{SortW} (kk:t454-sort-parametric-hook-signature (1), (4)).
+That compound sort names no width. The index 1p8 and the simplification axiom's 0p16 both occur at the outer sort.
+The simplification axiom contributes notation to the census (t454 reason (6)) but adds no assumption (kk:t217-simp-ens, Q65).
+At width 8 the hook selects k(2) at position 1. With no single width the hook is silent (kk:t405-hook-attribute (2), (14)), and the declaration gives only function, with no equation or one-value axiom.
+Under kk:t468-rand-uuid-results at rest this instance may give one item or none. The residual preserves both nested sorts and denotes exactly the results of the one rewrite from go in every case.
+Its c-terms are apart from go by axiom and therefore final. Applied-blocks excludes go, while the other reading adds go exactly for an empty residual.
+This description is uniform in t454 and t468 (Q23, Q64). The silent instance can be empty at rest, so kk:t03-applied-rule-blocks alone parts the end.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results"]
+open = ["kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lblgm{SortM{SortM{SortW{}}}}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), \dv{SortM{SortM{SortW{}}}}("1p8")))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -4,19 +4,18 @@
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C6945-MINTCENSUS3-T454-AXIOM-LITERAL-UNUSED-ALIAS-ARGUMENT"
 argument = '''
-The text: native/controls/c6941-mintcensus-t454-start-literal-unused-alias-argument's, with the start
-go, and with boot{}(0p16) in place of go in the go/c apart axiom (the d symbol dropped). So 0p16 at
-SortM{SortW} is written only in the argument boot drops, inside an axiom; 1p8 is the index in go's
-rewrite. kk:t454-sort-parametric-hook-signature [ruling.kore] (4), reason (6): a literal marks its
-sort wherever it is written, and kk:t419-alias-sentence (3)'s unused formal changes what the axiom
-denotes, not what it writes. So SortW carries literals of two suffixes and its name writes no width.
-The end. As at native/controls/c6309-survkill-t454-getmint-two-suffix-instance, gm at that instance
-is unruled (kk:t454-sort-parametric-hook-signature [ruling.kore] (4), kk:t427-mint-literal-width (4),
-a8's Q35 (c)): under reading (a) the instance passes kk:t405-hook-attribute [ruling.kore] (2) at width 8
-and the end is {c(k(2))}; under reading (b) the hook states nothing there, gm is a function no sentence
-covers at this argument, whose value rests on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks.
-No reading makes {c(k(2))} the end in every model: the end is open.
+The apart axiom mentions boot(0p16). Substitution for boot's unused formal leaves go, so this axiom separates the start go from every c-term (kk:t419-alias-sentence (3)).
+Before expansion its literal writes 16 at SortM{SortW}. The index 1p8 writes 8 at that same sort, where SortW has no numeric name (kk:t454-sort-parametric-hook-signature (4), reason (6)).
+The only rewrite has left side go. Its right side below denotes c(k(2)) if LIST.getMInt applies at width 8, since k(2) occupies position 1.
+If the conflicting suffixes give no width, the hook contributes no equation (kk:t405-hook-attribute (2), (14)). No sentence fixes gm's value and its only bound is function.
+At rest under kk:t468-rand-uuid-results it may be empty or yield one item. The right side denotes precisely the successors either way, all final by the expanded apart axiom.
+With applied-blocks these are all the finals. Otherwise go is also final exactly when that right side denotes nothing. These descriptions work under each t454 and t468 reading (Q23, Q64).
+In particular the silent gm can be empty without affecting the apart axiom. Thus only kk:t03-applied-rule-blocks parts the end.
 '''
 
 [[end]]
-open = ["kk:t03-applied-rule-blocks", "kk:t454-sort-parametric-hook-signature", "kk:t468-rand-uuid-results"]
+open = ["kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lblgm{SortW{}}(Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), \dv{SortM{SortW{}}}("1p8")))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

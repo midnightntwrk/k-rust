@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 944.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 951.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -674,6 +674,7 @@ programs = [
   "native/controls/c6306-survkill-t818-partner-declaration-anywhere/kore-k.toml",
   "native/controls/c6307-survkill-t34-hook-sibling-set-order/kore-k.toml",
   "native/controls/c6308-survkill-readand-linv-and-top-left-inverse/kore-k.toml",
+  "native/controls/c6309-survkill-t454-getmint-two-suffix-instance/kore-k.toml",
   "native/controls/c6311-survkill-t423-dv-function-value-other-spelling/kore-k.toml",
   "native/controls/c6312-survkill-t746-in-same-term-held-dv/kore-k.toml",
   "native/controls/c6314-survkill-t11-negated-free-variable/kore-k.toml",
@@ -712,6 +713,12 @@ programs = [
   "native/controls/c6920-eqwit2-free-variable-two-disjunctions-twin/kore-k.toml",
   "native/controls/c6921-eqwit2-free-variable-across-merged-scope/kore-k.toml",
   "native/controls/c6922-eqwit2-guarded-singleton-equals-bottom/kore-k.toml",
+  "native/controls/c6940-mintcensus-t454-getmint-mint-sort-argument/kore-k.toml",
+  "native/controls/c6941-mintcensus-t454-start-literal-unused-alias-argument/kore-k.toml",
+  "native/controls/c6946-mintcensus3-t454-getmint-compound-width/kore-k.toml",
+  "native/controls/c6947-mintcensus3-t454-getmint-declared-width/kore-k.toml",
+  "native/controls/c6948-mintcensus3-t454-alias-right-side-literal/kore-k.toml",
+  "native/controls/c6949-mintcensus3-t454-claim-literal/kore-k.toml",
   "native/controls/c6952-mintcensus3-t454-getmint-nested-mint-width/kore-k.toml",
   "native/controls/c6953-mintcensus3-t823-dropped-non-literal-string/kore-k.toml",
   "native/controls/c6960-defdrop-subst-unoccurring-residual/kore-k.toml",
