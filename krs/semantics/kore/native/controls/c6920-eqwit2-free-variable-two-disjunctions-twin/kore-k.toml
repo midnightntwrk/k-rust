@@ -1,0 +1,17 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c6920-eqwit2-free-variable-two-disjunctions-twin.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5591-eqtwice-args-twice-below-ctor (go, c and e constructors with their written one-value and apartness axioms, N hooked INT.Int), go => e(g(c(0), c(5))), g(Y, Z) = 0 [owise], and e1: g(X, Z) = 1 at number 50 under (((X in U) and (U in Y)) or bottom) and (((Z in Y) and top) or bottom), U and Y free, all of sort S: c6919 with its first inner conjunction's operands swapped.
+#   {e(0)}, as c6919 argues (kk:t11-eq-applies, kk:t750-element-variable, kk:t745-propositional-connectives-quantifiers, kk:t746-definedness-equality-membership, kk:t12-eq-priority-owise, kk:t06-final-configuration): \and commutes.
+#   What kore.k reaches. As c6919: the ticket KK-WAVE0-S2-UNBOUND-VAR. Main 5ac74ce822 and EQWIT answered {e(1)}, a wrong value (measured, astra EQWIT-01).
+
+[inputs]
+DEF = { "$file" = "c6920-eqwit2-free-variable-two-disjunctions-twin.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6920-EQWIT2-FREE-VARIABLE-TWO-DISJUNCTIONS-TWIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
