@@ -14524,12 +14524,16 @@ module KORE-NATIVE
   // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq) |Set gr2Sens(gr2Of(At), Fa))
   // A KEQUAL hook's own ground sentences are decided last, once the facts are complete (keqKeep,
-  // section 9, KEQREAD): their judgement is the matcher's, which reads the facts. The stated
+  // section 9, KEQREAD): their judgement is the matcher's, which reads the facts. Complete means
+  // after convCtx (section 18) has added the conventions' items, overloadNamed among them, so the
+  // sift runs there (keqCx), not here (ENDKIND2, Astra NOMODEL-04: sifted here, t396's apartness was
+  // read at an overload member, which rule [t396-members-left-out] excludes, and a true sentence was
+  // judged false, nomodel(kk:t340-hook-eq-values) on a text with a model). The stated
   // sentences are classified once (senClass, section 6): cxUnread's symbols, then cxSens, the
   // gate's unread sentences followed by its read ones.
   syntax Ctx ::= ctxCls(Facts, Map, Map, SenCls) [function, total, symbol(ctxCls)]   // the facts, the equation axioms, the equalities, the classes
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ctxCls(exFa(Fa, Ex), keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))
+    => ctxCls(exFa(Fa, Ex), E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), senClass(St, At, Sy, Rd))
   rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks, .Set)
   rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List, .Set) [owise]   // not reached: senClass gives a cls
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
@@ -16659,9 +16663,34 @@ module KORE-NATIVE
     => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
   rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
   rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds))
-    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms,
-         emptyAt(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, F, Ms, memberVals(Cx, Sg, Stk, Ms)))))
+    => topBelowBy(topLevel(eqsNumbered(Es, Sg, N)) andBool someBelow(Es, Sg, N),
+         levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms,
+         emptyAt(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, F, Ms, memberVals(Cx, Sg, Stk, Ms))))))
     requires Ms =/=K .List
+  // A member of the number N with a \top argument beside a sibling of a smaller number (ENDKIND2,
+  // Astra NOMODEL-02; jdgEq's note above). kk:t12-eq-priority-owise [ruling.kore] restricts the
+  // equation by A_N, the smaller siblings' premises with \in(T, T') at its written arguments T. At
+  // T = \top, \in(\top, T') holds wherever T' has an element, so A_N does not depend on the element V
+  // the walk asks at: a sibling that fails at V may still make A_N hold, and the equation then states
+  // nothing anywhere (NOMODEL-02: f(a) = a at 40 beside f(\top) = \bottom, so f(\top) = \bottom states
+  // nothing and f(b) = b stands). The walk reads A_N at V, which is not what the sentence states, so
+  // a level holding such a member, applied at V beside a smaller sibling, answers the connective's
+  // ticket (topBelowBy). Without a smaller sibling A_N is \bottom and the member is read as jdgEq reads
+  // it. As a smaller sibling itself, a \top argument restricts at V exactly as \in(T, \top) does
+  // wherever T has an element, so nothing changes there.
+  // The alternative (mutation endkind2-eq-top-below-unread): topBelowBy's first argument false;
+  // native/controls/c7671 kills it.
+  syntax EvRes ::= topBelowBy(Bool, EvRes)  [function, total, symbol(topBelowBy)]
+  syntax Bool  ::= topLevel(List)           [function, total, symbol(topLevel)]
+                 | someBelow(List, Map, Int) [function, total, symbol(someBelow)]
+  rule [endkind2-eq-top-below]: topBelowBy(true, _) => evStop(unsupported(ticketConnective()))
+  rule topBelowBy(false, E) => E
+  rule topLevel(.List) => false
+  rule topLevel(ListItem(eqn(_, _, Ts:KorePatterns, _, _, _)) L) => topInAll(Ts) orBool topLevel(L)
+  rule topLevel(ListItem(_) L) => topLevel(L) [owise]
+  rule someBelow(.List, _, _) => false
+  rule someBelow(ListItem(E:EqAx) L, Sg, N:Int) => numLess(eqNumber(E, Sg), N) orBool someBelow(L, Sg, N)
+  rule someBelow(ListItem(_) L, Sg, N:Int) => someBelow(L, Sg, N) [owise]
   // An empty value at the least number (SINGLESB, for k-rust-a8's NOMODELSET ruling of 2026-12-01 at
   // c3990's classes): kk:t836-written-facts-no-denotation [ruling], settled, states two no models of
   // this shape, each from the definition of a model alone (introduction-to-matching-logic.tex:704-713):
@@ -16888,9 +16917,64 @@ module KORE-NATIVE
                 | argsPrem(Ctx, Map, List, KorePattern, Map)      [function, total, symbol(argsPrem)]
                 | eqUnmark(List, EqJd)                            [function, total, symbol(eqUnmark)]
                 | eqOf(PJ)                                        [function, total, symbol(eqOf)]
-  rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))
+  rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _), Vs:KorePatterns)
+    => topJd(topInAll(Ts) andBool notBool rhsNothing(Q),
+         someJd(cxFa(Cx), droppedVars(varsOfAll(Ts, .List), freeVars(Q, .Set)),
+           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  // An argument pattern holding \top (ENDKIND2, Astra NOMODEL-01 and NOMODEL-02). \top denotes the
+  // whole carrier of its sort (kk:t124-rule-lhs-top (2)), and an application to a set is the union
+  // of its applications at the set's elements (introduction-to-matching-logic.tex:704-715). So
+  // \implies(P, \equals(f(\top), Q)) states that the union of f(x) over every x is Q's set, not that
+  // f(x) is Q's set at each x: at one element V the matcher's verdict (\top holds every value, rule
+  // [t124-lhs-top-match]) says that the sentence applies, which it does not state. The two readings
+  // agree where Q denotes nothing by its own form (rhsNothing: the union is empty exactly where each
+  // f(x) is), so the guard reads every other right side. A conjunction \and(P1, P2) is \top-free
+  // where one operand is (topIn): it holds at most the elements of that operand, \and(t, \top) being
+  // t. Where such an equation applies at V the answer is the connective's ticket, never its value
+  // (topJd); where it fails at V (another argument apart) it states nothing of f(V) either way.
+  // kk:t12-eq-priority-owise's restriction reads A_p at the written arguments, \in(T, T'), so an
+  // equation with a \top argument beside a smaller sibling is restricted by the sibling's premise at
+  // the whole carrier, not at V: that is read at the walk (topBelowBy, below).
+  // The alternative (mutation endkind2-eq-top-union-unread): topJd's first argument false, the
+  // equation applied at each element, kore.k before ENDKIND2; native/controls/c7670 kills it.
+  // An argument variable the right side does not read (ENDKIND2, Astra NOMODEL-03). The equation
+  // states f(x) = Q at each element x of X's sort. At a value V of the argument, f(V) is the union of
+  // f(x) over V's elements, so Q's set where V has an element and the empty set where it has none.
+  // Where Q reads X (under applications) the instance Q[V] is empty with V, so the two agree; where Q
+  // does not read X, they agree only where V has an element. So that existence is asked of V
+  // (someIn, section 3: the head's one value, or total{}()'s at least one, and the arguments'), and
+  // where no sentence states it the answer is its Why (someJd), the missing fact's, never Q's value.
+  // The alternative (mutation endkind2-dropped-var-existence-unread): someJd's list empty, kore.k
+  // before ENDKIND2; native/controls/c7672 kills it.
+  syntax EqJd ::= topJd(Bool, EqJd)                    [function, total, symbol(topJd)]
+                | someJd(Facts, List, EqJd)            [function, total, symbol(someJd)]   // facts, the variables Q does not read, ..
+                | someJdBy(Why, EqJd)                  [function, total, symbol(someJdBy)]
+  syntax Bool ::= topIn(KorePattern)                   [function, total, symbol(topIn)]
+                | topInAll(KorePatterns)               [function, total, symbol(topInAll)]
+  syntax List ::= droppedVars(List, Set)               [function, total, symbol(droppedVars)]
+  syntax Why  ::= boundSome(Facts, Map, List)          [function, total, symbol(boundSome)]
+                | boundSomeOf(Facts, KItem)            [function, total, symbol(boundSomeOf)]
+  rule [endkind2-eq-top-union]: topJd(true, eqHolds(_)) => eqStop(evStop(unsupported(ticketConnective())))
+  rule topJd(true, eqAll(_)) => eqStop(evStop(unsupported(ticketConnective())))
+  rule topJd(_, J) => J [owise]
+  rule topIn(\top { _:KoreSort } ( )) => true
+  rule topIn(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => topInAll(Ps)
+  rule topIn(\and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) )) => topIn(P1) andBool topIn(P2)
+  rule topIn(_) => false [owise]
+  rule topInAll(.KorePatterns) => false
+  rule topInAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => topIn(P) orBool topInAll(Ps)
+  rule droppedVars(.List, _) => .List
+  rule droppedVars(ListItem(V:KorePattern) Vs, Fs) => #if V in Fs #then .List #else ListItem(V) #fi droppedVars(Vs, Fs)
+  rule droppedVars(ListItem(_) Vs, Fs) => droppedVars(Vs, Fs) [owise]
+  rule someJd(Fa, Xs, eqHolds(Th)) => someJdBy(boundSome(Fa, Th, Xs), eqHolds(Th))
+  rule someJd(_, _, J) => J [owise]
+  rule [endkind2-dropped-var-existence]: someJdBy(why(A:Answer), _) => eqStop(evStop(A))
+  rule someJdBy(noWhy, J) => J
+  rule boundSome(_, _, .List) => noWhy
+  rule boundSome(Fa, Th, ListItem(X) Xs) => worse(boundSomeOf(Fa, Th [ X ] orDefault noWhy), boundSome(Fa, Th, Xs))
+  rule boundSomeOf(Fa, T:KorePattern) => someIn(Fa, T)
+  rule boundSomeOf(_, _) => noWhy [owise]
   rule eqUnmark(Vs:List, eqHolds(Th)) => eqHolds(unmarkLoose(Th, Vs))
   rule eqUnmark(_, J) => J [owise]
   // An argument pattern ctorTerms does not read: the construct the gate names in a rule's left side
@@ -34914,7 +34998,16 @@ module KORE-NATIVE
                    | overloadNamed(KoreSymbolId)   [symbol(overloadNamed)]
   syntax Ctx   ::= convCtx(Ctx, List)              [function, total, symbol(convCtx)]     // the axioms of the scope, Held items
   syntax Facts ::= convFacts(Facts, List)          [function, total, symbol(convFacts)]
-  rule convCtx(ectx(Fa, E, Q, U, Us, L), Hs) => ectx(convFacts(Fa, Hs), E, Q, U, Us, L)
+  rule convCtx(ectx(Fa, E, Q, U, Us, L), Hs) => keqCx(ectx(convFacts(Fa, Hs), E, Q, U, Us, L))
+  // The KEQUAL sift (keqKeep, section 9) over the completed facts (ctxSens's note, section 7), at the
+  // equation axioms and the equalities alike; Ex is the context's written equation axioms (cxEx).
+  // The alternative (mutation endkind2-keq-sift-before-conventions): keqCx the identity and the sift
+  // back in ctxSens, kore.k before ENDKIND2; native/controls/c7673 kills it.
+  syntax Ctx ::= keqCx(Ctx) [function, total, symbol(keqCx)]
+  rule keqCx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L))
+    => ectx(facts(Fu, Di, In, At, Sy), keqKeep(E, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy),
+            keqKeep(Q, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy), U, Us, L)
+  rule keqCx(Cx) => Cx [owise]
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
     => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
