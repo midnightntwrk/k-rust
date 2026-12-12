@@ -1,0 +1,8 @@
+[]
+module REV4-06
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  hooked-symbol Lblm{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.mul")]
+  hooked-symbol Lbla{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.add")]
+  hooked-symbol Lblb{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.sub")]
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \top{R}()), \equals{SortI{}, R} (Lblm{}(Lblm{}(X:SortI{}, Lblb{}(X:SortI{}, \dv{SortI{}}("1"))), Lblm{}(Lbla{}(X:SortI{}, \dv{SortI{}}("1")), Lblb{}(X:SortI{}, \dv{SortI{}}("2")))), \dv{SortI{}}("0"))) []
+endmodule []

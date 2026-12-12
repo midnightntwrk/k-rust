@@ -1,0 +1,12 @@
+[]
+module C7325-READORD2-EXISTS-TWO-CEILS-NESTED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // f(X, Z) = X and exists Y. D(X, Y) and D(Z, Y), with D(U, Y) = ceil(U and (in(U, Y) and top)), nested binary and
+  axiom{R} \implies{R} (\top{R} (), \equals{SortS{}, R} (Lblf{}(X:SortS{}, Z:SortS{}), \and{SortS{}} (X:SortS{}, \exists{SortS{}} (Y:SortS{}, \and{SortS{}} (\ceil{SortS{}, SortS{}} (\and{SortS{}} (X:SortS{}, \and{SortS{}} (\in{SortS{}, SortS{}} (X:SortS{}, Y:SortS{}), \top{SortS{}} ()))), \ceil{SortS{}, SortS{}} (\and{SortS{}} (Z:SortS{}, \and{SortS{}} (\in{SortS{}, SortS{}} (Z:SortS{}, Y:SortS{}), \top{SortS{}} ())))))))) []
+endmodule []

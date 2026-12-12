@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7322-readord-two-covers-short-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: constants a, b, c of S; a and b each with its one-value sentence, apart; two no-junk sentences, \or(a, b) and \or(a, b, c), c with no one-value sentence; and the rewrite axiom a => Y, Y a free element variable of S the left side lacks. Start a.
+#   By \or(a, b) the carrier of S lies within a u b, each one element, apart: exactly two elements, a and b. \or(a, b, c) then states nothing more, and c's set lies within the carrier. The axiom holds at every valuation of Y (kk:t839-rewrite-right-only-variable; kk:t750-element-variable (3)): a -> a and a -> b, and at Y in c's set a successor in c's set, one of those. b has no rule and is final (kk:t06-final-configuration); a always steps. The end is {b}.
+#   What this control tells (READORD, L3-06). The two no-junk sentences in either order are one theory; before READORD the first written decided, {b} with \or(a, b) first and KK-EQ-OFF-FORM with \or(a, b, c) first.
+
+[inputs]
+DEF = { "$file" = "c7322-readord-two-covers-short-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "L3-06-A"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

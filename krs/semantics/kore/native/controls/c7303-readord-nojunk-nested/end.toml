@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c7303-readord-nojunk-nested (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "REV3-03"
+argument = '''
+The text: sorts S and D; constants a, b, c of S and d, e of D, each with its one-value sentence; q : D -> S with a one-value sentence at every argument; a apart from c; the no-junk sentence of D, d u e; the rewrite axiom a => c. Start b.
+Nothing states whether b is a. Where b is not a, no rule applies at b and b is final; where b is a, b steps to c, which is final (a apart from c, no rule at c) (kk:t06-final-configuration). So the end is t423's conditioned list (kk:t423-unstated-fact-conditional-end): b under \not(a), and c under \ceil(\and(a, b)). D, d, e and q constrain nothing at S beyond q's one value.
+What this control tells (READORD, REV3-03). The no-junk sentence of D written flat, \or(d, e, \bottom), or nested, \or(d, \or(e, \bottom)), denotes one set, d u e (\or is the union, associative and commutative; kk:t745-propositional-connectives-quantifiers (2)), so the two texts state one theory and end alike. Before READORD the nested text answered KK-WAVE0-L3-UNSTATED.
+'''
+
+[[end]]
+finals = [
+  '''\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))''',
+  '''\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))''',
+]

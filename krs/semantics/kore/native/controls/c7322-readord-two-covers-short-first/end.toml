@@ -1,0 +1,13 @@
+# The end the native kore.k must give the control c7322-readord-two-covers-short-first (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "L3-06-A"
+argument = '''
+The text: constants a, b, c of S; a and b each with its one-value sentence, apart; two no-junk sentences, \or(a, b) and \or(a, b, c), c with no one-value sentence; and the rewrite axiom a => Y, Y a free element variable of S the left side lacks. Start a.
+By \or(a, b) the carrier of S lies within a u b, each one element, apart: exactly two elements, a and b. \or(a, b, c) then states nothing more, and c's set lies within the carrier. The axiom holds at every valuation of Y (kk:t839-rewrite-right-only-variable; kk:t750-element-variable (3)): a -> a and a -> b, and at Y in c's set a successor in c's set, one of those. b has no rule and is final (kk:t06-final-configuration); a always steps. The end is {b}.
+What this control tells (READORD, L3-06). The two no-junk sentences in either order are one theory; before READORD the first written decided, {b} with \or(a, b) first and KK-EQ-OFF-FORM with \or(a, b, c) first.
+'''
+
+[[end]]
+finals = ['Lblb{}()']

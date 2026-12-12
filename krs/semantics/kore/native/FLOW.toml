@@ -3354,6 +3354,14 @@ reason = "Lane KEEPS2 (ASTRAVERIFY3 REV2-06; Q65): Exp's no-junk \\or carries si
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c7131-keeps3-nojunk-extra-generator-not-coverage/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane KEEPS3 (V-KEEPS2 KEEPS2-07): c7126's text with Exp's no-junk \\or a genuine constructor{}() sentence again (c2137's) and e(Int) : Exp a constructor with an argument, so a model can give an infinite chain of dblExp-predecessors ending at inj(3) and the end is the conditioned list on whether some v has dblExp(v) = inj(3) (end.toml's argument). Main 4d05c742bb answered {done(1)}. ovlGensOnly now leaves the no-junk sentence unread as coverage wherever a declared symbol of Exp with an argument, other than dblExp and the injection, generates Exp, and the run keeps the unstated fact's ticket (measured, kink-flow run --baselines-only, KEEPS3). kompileBoundary leaves the text unjudged (overload-member-fact), so the program is not owed; the waiver stays because expect.ts compares an unjudged program's document exactly. It closes when kore.k splits on the match and answers the conditioned list."
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c6303-survkill-t493-anywhere-top-first/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t818-kore-anywhere-apart"
@@ -3429,6 +3437,27 @@ cites = "kk:t750-element-variable"
 ticket = "KK-WAVE0-S2-UNBOUND-VAR"
 reason = "Lane EQWIT2 (astra EQWIT-03): at Y = c(b) the guard is empty and the premise holds, so the end is {k(v)} (end.toml's argument). The guard's \\exists is judged for its verdict alone, so Y is shut there and names the unbound variable, as on main 5ac74ce822. EQWIT bound Y = c(a) inside the guard and answered {k(w)}, a wrong value (measured, kink-flow run --baselines-only)."
 
+# READORD2 (lane of a8, review vreadord READORD-01): expectation waivers at the ticket kore.k answers at
+# c7324 and c7325, whose end is {} (end.toml's argument). READORD answered {a} at c7324, and main before
+# EQWIT and READORD at c7325, which no model gives (OBLIGATIONS.md T3). EQWIT's closed marks (wShut)
+# keep the enclosing \exists's variable unbound inside each \ceil, and its reading is
+# [exists-witness]'s ticket.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7324-readord2-exists-two-ceils-flat/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "Lane READORD2 (READORD-01): the end is {}, one witness for Y could equal both a and b only where a is b, and a is apart from b (end.toml's argument). The predicates under each \\ceil are judged for their verdict alone, the enclosing \\exists's variable closed (EQWIT, wShut), so kore.k answers the missing witness's ticket (measured, kink-flow run --baselines-only, READORD2 on main db423a5a8d). It closes when kore.k searches one witness for a binder over every conjunct it scopes, subpatterns included."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7325-readord2-exists-two-ceils-nested/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "Lane READORD2 (READORD-01): c7324's text with each \\ceil's conjunction nested, one theory, so the end is c7324's, {} (end.toml's argument). Main before EQWIT and READORD answered {a}; kore.k now answers the missing witness's ticket, as at c7324 (measured, kink-flow run --baselines-only, READORD2). It closes as c7324's does."
+
 # CTLLAND (2026-12-12): Astra's controls whose baseline is a ticket where the argued end (re-derived by the
 # lane from the entries) is owed; each waived ticket is N3 debt, and the mutant is measured against it.
 
@@ -3439,3 +3468,31 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\
 cites = "kk:t801-injective-function-symbol"
 ticket = "KK-EQ-SILENT"
 reason = "N3 debt (lane CTLLAND, 2026-12-12), Astra's control for the survivor t801-injective-word-taken: the end is open on t801, its default end at injectivity-unless-equated (k a law cell); kore.k stops at the silent comparison's ticket. A waived ticket still counts in N3 (a T4 gap at an owed program). The waiver closes when kore.k answers the end."
+
+# ENDKIND (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c7602, c7604 and c7605. ENDKIND's
+# guards withhold undetermined and refused where kore.k has not shown two differing models (VERIFIED-6 UND-03,
+# UND-04c, R3-REF-01); the argued ends are end.toml's. c7604 is inside the boundary, so its ticket is N3 debt; c7602
+# and c7605 are unjudged. Measured with kink-flow run --baselines-only on main 9db6ec9928 and 8af1d81199.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7602-endkind-und-held-dv-no-successor/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane ENDKIND (UND-03): the end is [] (end.toml's argument); the held-\\dv pair is withheld because a stated sentence speaks of the transitions (stepsByRules), and the missing fact's ticket stands. It closes when kore.k derives the empty carrier of D from the \\next sentence."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7604-endkind-und-held-dv-bool-carrier/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "Lane ENDKIND (UND-04c, inside: N3 debt): the end is finals [c(\\dv True)] (end.toml's argument); heldSplitShown withholds undetermined where no copy-element model is built, and the missing fact's ticket stands. It closes when kore.k reads the Bool carrier the hook fixes."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7605-endkind-ref-t409-next-sentence/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-ENDS-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t409-priority-not-numeral"
+ticket = "KK-EQ-ENDS-UNDECIDED"
+reason = "Lane ENDKIND (R3-REF-01): the end is [b] (end.toml's argument); t409's refusal is withheld where a \\not\\next\\next sentence leaves the interpretations' ends equal (orderShown), and kore.k answers the undecided-ends ticket. It closes when kore.k compares the interpretations' ends."

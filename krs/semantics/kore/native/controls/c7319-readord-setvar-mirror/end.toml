@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c7319-readord-setvar-mirror (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C402-SETVAR-RHS-BOTH-SIDES"
+argument = '''
+The text is c402-setvar-rhs-both-sides's, and its end is c402's, argued in that control's end.toml. The first of this pair adds label{}("z") to z's declaration; the second writes z's one-value sentence mirrored, \exists Val. \equals(z, Val).
+What this control tells (READORD, ZOOM-09). A label holds a name and states no sentence (kk:t756-symbol-label-names), and \equals is symmetric (kk:t746-definedness-equality-membership (1)); the mirrored singleton is no equation axiom (z is no function). Each text states c402's theory and ends as c402 does. Before READORD both answered KK-SETVAR-RHS.
+'''
+
+[[end]]
+open = "kk:t411-rewrite-free-set-variable"
+
+[default_end]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
+defaults = { rewrite-free-set-variable = "model-condition" }
+
+[[count_release]]
+rule = '''\rewrites{SortS{}} (Lbla{}(@X:SortS{}), Lblb{}(@X:SortS{}))'''
+reason = "A gap of the binding, not of the text (READORD2, a8's note of 2026-12-12): z's one-value sentence is written, so b(z)'s count is fixed in every model as at c402, but the binding's statedFactAxioms does not read that sentence where it is written mirrored, \\equals(z(), Val), and countopen counts b. The argument's paragraph on the two texts stating one theory holds. To be removed once the binding reads one-value sentences independently of presentation."

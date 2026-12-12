@@ -1,0 +1,9 @@
+[]
+module C402-SETVAR-RHS-BOTH-SIDES
+  sort SortS{} []
+  symbol Lblz{}() : SortS{} []
+  symbol Lbla{}(SortS{}) : SortS{} []
+  symbol Lblb{}(SortS{}) : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Lblz{}(), Val:SortS{})) []
+  axiom{} \rewrites{SortS{}} (Lbla{}(@X:SortS{}), Lblb{}(@X:SortS{})) []
+endmodule []

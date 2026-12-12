@@ -1,0 +1,12 @@
+[]
+module C7301-READORD-CLAIM-GENERATOR-LAST
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \or{SortS{}} (Lbla{}(), Lblb{}()) []
+  axiom{} \or{SortS{}} (Lbla{}(), \bottom{SortS{}}()) [simplification{}()]
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Y:SortS{}) []
+endmodule []
