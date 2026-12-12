@@ -1,0 +1,20 @@
+module = "LOOP"
+argument = '''
+Round 10 COLL-01. Membership requires a common element (kk:t746-definedness-equality-membership (1)).
+The anywhere attribute on that sentence supplies no equation for r.
+An anywhere equation needs an equality conclusion (kk:t493-injective-attribute-alone, injectivity-unless-equated).
+The only equality here is unmarked, so kk:t818-kore-anywhere-apart (5),(7) supplies no apartness between r and a.
+For a countermodel to the final a, take S = {A,D}, a = {A}, d = {D}, b = {A,D}, and r(l) = {A} for every list l.
+The declarations of a and d satisfy disjointness and cover S (kk:t396-ctor-attribute-alone).
+The declaration of b carries anywhere alone, which imposes no one-value fact (kk:t490-anywhere-symbol-attribute, kk:t400-ctor-functional (3)).
+Use the integers, a singleton KItem with k constant, finite lists with their stated operations, and just the transition A to A.
+The membership holds at every valuation although its two operands differ.
+In every model the bare equality gives r(l) = a for every list l (kk:t12-eq-priority-owise, third bullet).
+Under the defaults the start applies r to the empty list by k's functionality and kk:t356-list-off-range (1).
+Even without a count assumption, each initial element lies in some r(l) and all possible successors lie in a.
+Every element of a lies in r(l) for the empty list l, so the sole rule applies again, with an inhabited result whenever there is such an element.
+Thus no reachable element is final (kk:t02-step-successors, kk:t06-final-configuration).
+'''
+
+[[end]]
+finals = []

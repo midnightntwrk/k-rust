@@ -4302,9 +4302,10 @@ module KORE-NATIVE
   rule t818With(_, Fa) => Fa [owise]
   rule anySidesOf(.List, _) => .List
   // The sentences are read through the closures every reader of an axiom reads (closedSen: a
-  // \forall, a body \and(φ, \top)), then a premise \implies(P, C), then C's \equals, \in and \and
-  // conjuncts: each \equals or \in of two patterns of sort S is a side pair (an \in(t, u) whose
-  // operands are terms states them one element, as an \equals does).
+  // \forall, a body \and(φ, \top)), then a premise \implies(P, C), then C's equality conjuncts.
+  // Only \equals supplies sides and a possible key (t493, injectivity-unless-equated).
+  // Membership states overlap (t746 (1)). Even a singleton on the left may meet
+  // a larger set on the right, as in c8666, and no t818 apartness follows.
   // Only an equation carrying the axiom attribute anywhere{}() is read (t818 (7), K07-01, above).
   rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
     => anySentence(closedSen(P), true, At) anySidesOf(L, At)
@@ -4313,7 +4314,6 @@ module KORE-NATIVE
   rule anySentence(\implies { _:KoreSort } ( Pr:KorePattern , C:KorePattern ), K:Bool, At) => anyConcl(closedSen(C), K, symsIn(Pr), At)
   rule anySentence(P:KorePattern, K:Bool, At) => anyConcl(P, K, .Set, At) [owise]
   rule anyConcl(\equals { S:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), K:Bool, Hs, At) => anyConclAt(andTop(A), andTop(B), S, K, Hs, At)
-  rule anyConcl(\in { S:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), K:Bool, Hs, At) => anyConclAt(andTop(A), andTop(B), S, K, Hs, At)
   rule anyConcl(\and { _:KoreSort } ( Ps:KorePatterns ), K:Bool, Hs, At) => anyConcls(Ps, K, Hs, At)
   rule anyConcl(_, _, _, _) => .List [owise]
   rule anyConcls(.KorePatterns, _, _, _) => .List
@@ -10155,16 +10155,27 @@ module KORE-NATIVE
     requires T ==String ticketRangeArg() andBool appTerm(P, false)
   // With exactly one rule r(X) => a, X an element variable, every element
   // of r(empty) steps to a. The functional facts ensure both applications
-  // exist, and apartness excludes a further step (t02, t06). No competing
-  // rule, requirement, repeated variable or dependence of a on X is admitted.
-  rule startStop(Cx, ListItem(rl(_, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns)),
-                                   `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))), Sg, _,
+  // exist (t02). The rule admits no competitor, requirement, repeated
+  // variable or dependence of a on X.
+  rule startStop(Cx, ListItem(rl(_, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(_:KoreId, S:KoreSort), .KorePatterns)),
+                                   `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns))), Sg, St,
                  `kore'App`(F, .KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)), evStop(unsupported(T)))
-    => collFinal(Cx, Sg, `kore'App`(G, .KoreSorts, .KorePatterns))
+    => listSuccessor(Cx, Sg, F, G, `kore'App`(G, .KoreSorts, .KorePatterns) in listEqualities(Cx, St, F, S))
     requires T ==String ticketListUnwritten() andBool appTerm(P, false) andBool listIsEmpty(Cx, P)
        andBool rawFunctional(Cx, F) andBool rawFunctional(Cx, G)
-       andBool F =/=K G andBool apartWhy(cxFa(Cx), F, G) ==K noWhy
   rule startStop(_, _, _, _, _, E) => ended(endOfEv(E)) [owise]
+  // A nullary G in listEqualities comes only from a bare F(X) = G()
+  // or its converse at the rule variable's sort. Thus G() belongs to
+  // the left side at the empty list too. The only successor steps back
+  // to itself, so no reachable state is final (t12, t06, COLL-01).
+  // In the absence of that equality, only apartness from the whole
+  // image of F proves that G() is final. Otherwise keep the ticket.
+  syntax KItem ::= listSuccessor(Ctx, Map, KoreSymbolId, KoreSymbolId, Bool) [function, total, symbol(listSuccessor)]
+  rule listSuccessor(_, _, _, _, true) => ended(finalsEnd(.Set, .List))
+  rule listSuccessor(Cx, Sg, F:KoreSymbolId, G:KoreSymbolId, false)
+    => collFinal(Cx, Sg, `kore'App`(G, .KoreSorts, .KorePatterns))
+    requires F =/=K G andBool apartWhy(cxFa(Cx), F, G) ==K noWhy
+  rule listSuccessor(_, _, _, _, false) => ended(stopEnd(unsupported(ticketListUnwritten()))) [owise]
   rule collFinal(Cx, Sg, P:KorePattern) => explore(Cx, .List, Sg, .List, SetItem(P), SetItem(P), ListItem(P))
 
   // A stated negation of F{Ss}(X) at every element X forces exactly
@@ -14030,6 +14041,17 @@ module KORE-NATIVE
     => frameRule(Cx, S, T, M, D, ListItem(rl(I, L, R)), A)
     requires appTerm(L, true) andBool match(cxFa(Cx), L, T) ==K apart andBool appTerm(M, true)
   rule frameStep(_, _, _, _, A:Answer) => stopEnd(A) [owise]
+  // COLL-01, c8667. lastMeet has just one unconditioned state T and
+  // no earlier finals. With only L => T, both constants singletons,
+  // a step at T returns to T and can repeat. Exactly T outside L is
+  // final in every model (t02, t06, t423 W1), even when an unread
+  // membership leaves their overlap undecided. No split fact is assumed.
+  rule frameRule(Cx, S:KoreSort, T:KorePattern,
+                 `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns),
+                 `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns), .List, _)
+    => singleFinalEnd(condAnd(noKey, S, ListItem(T) ListItem(\not { S } ( `kore'App`(F, .KoreSorts, .KorePatterns) ))))
+    requires T ==K `kore'App`(G, .KoreSorts, .KorePatterns)
+       andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool oneValueWhy(cxFa(Cx), G) ==K noWhy
   rule frameRule(Cx, S:KoreSort, T:KorePattern, L:KorePattern,
                  `kore'App`(E:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(N:KoreId, B:KoreSort), .KorePatterns)), Rs, A:Answer)
     => frameEnds(Cx, S, T, L, `kore'App`(E, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(N, B), .KorePatterns)),
