@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7330-readord3-top-claim-setvar.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane READORD3 (review vreadord READORD-07): native/controls/c402-setvar-rhs-both-sides's theory (the
+#   constant z, one element; unary a and b; the one rewrite axiom a(@X) => b(@X), the set variable free on
+#   both sides) plus one axiom, \top{SortS{}}() marked simplification{}(). Start a(z).
+#   The claim is no sentence of the theory (kk:t217-simp-ens reason (4); ruling Q65), and \top would state
+#   nothing even as one: it holds at every valuation of every model. So the models are c402's, and so is the
+#   end: under kk:t411-rewrite-free-set-variable's decided model-condition, the two models of c402's argument
+#   (carrier {0, ..., 5}, z = 0, a(0) = 2, b(0) = 4, a = 3 and b = 5 elsewhere; one with steps 2 -> 4 and
+#   3 -> 5, the other adding 2 -> 5 at @X = {0, 1}) agree on every symbol and give finals {4} and {4, 5}:
+#   kk:t423-unstated-fact-conditional-end (7)'s pair, so the end is undetermined. Under outside-step the
+#   rule enters no closure and a(z)'s element has no successor the rule asks for: no model. The strict end
+#   is open on t411, as at c402.
+#   What this control tells. The set-variable reader's two-model argument (svOneValues, every stated
+#   sentence a constant's one-value sentence) saw the claim and refused it, so kore.k answered
+#   KK-SETVAR-RHS. The claim filter at theoryHeld (theoryIn, READORD3) keeps it out of <stated>, and a \top
+#   sentence of the theory is skipped there too.
+
+[inputs]
+DEF = { "$file" = "c7330-readord3-top-claim-setvar.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7330-READORD3-TOP-CLAIM-SETVAR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

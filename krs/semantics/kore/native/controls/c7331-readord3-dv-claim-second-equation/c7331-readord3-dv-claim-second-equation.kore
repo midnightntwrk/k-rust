@@ -1,0 +1,8 @@
+[]
+module C7331-READORD3-DV-CLAIM-SECOND-EQUATION
+  // c3634-kdhours3-t405-int-ctor-rhs-named reduced (READORD-09 B): N hooked INT.Int, c with no attribute, 5 = c(), and the claim 7 = c()
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblc{}() : SortN{} []
+  axiom{R} \equals{SortN{}, R} (\dv{SortN{}}("5"), Lblc{}()) []
+  axiom{R} \equals{SortN{}, R} (\dv{SortN{}}("7"), Lblc{}()) [simplification{}()]
+endmodule []

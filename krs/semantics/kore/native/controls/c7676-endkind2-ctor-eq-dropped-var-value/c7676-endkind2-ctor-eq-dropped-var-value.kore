@@ -1,0 +1,10 @@
+[]
+module C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE
+  sort SortK{} []
+  sort SortS{} []
+  symbol Lblz{}() : SortK{} []
+  symbol Lblc{}(SortK{}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{},R}(V:SortS{}, Lblb{}())) []
+  axiom{R} \equals{SortS{},R}(Lblc{}(X:SortK{}), Lblb{}()) []
+endmodule []

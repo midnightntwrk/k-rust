@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c7136-readord3-claim-dv-no-occurrence (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C7136-READORD3-CLAIM-DV-NO-OCCURRENCE"
+argument = '''
+Lane READORD3 (review vkeeps2 KEEPS2-09): native/controls/c7125-keeps2-held-dv-sort-instance-stated's
+text with its last axiom, axiom{Z} \equals{Z, Z}(\dv{Z}("7.0"), \dv{Z}("1")), marked simplification{}().
+Start go.
+The claim is no sentence of the theory (kk:t217-simp-ens reason (4); ruling Q65), so the theory is
+native/controls/c30-h0-int-not-literal's: N with INT.Int's sort hook, plus at INT.add's signature, go and
+c(N) constructors of S with their facts and S's no-junk sentence, and the rule go => c(plus(1, D)), D =
+\dv{SortN{}}("7.0"), which is no literal of N's domain.
+The end under the default. By kk:t405-hook-attribute reason (11) the non-literal D at N is constrained by
+the written sentences alone, and none speaks of it, so D may denote different sets in two models alike in
+every symbol and every literal: plus(1, D) is {2} in one and {4} in the other (D = {1}, D = {3}; or a
+two-element D, each a successor in c(plus(1, D))). go steps to c(2) in one and c(4) in the other, both
+final, and no pattern without \next, \rewrites or \mu denotes the finals in both:
+kk:t423-unstated-fact-conditional-end (7), as at c30. The end is undetermined.
+The strict end. At Z = S the claim's \dv are of a sort with neither hook nor hasDomainValues{}(): under
+kk:t815-dv-outside-domain's not-valid reading the claim is no valid pattern and the text is refused, as at
+c7125; a claim is still a sentence of the text, whose validity is read before any theory. So the strict end
+is open on t815, and the end under its decided default (no-sentence) is undetermined.
+What this control tells. heldFree's occurrence test (heldInStated) visited the claim and found D there, so
+kore.k answered the unstated fact's ticket. The claim filter at theoryHeld (theoryIn, READORD3) keeps it
+out of <stated>, and kore.k answers c30's end.
+'''
+
+[[end]]
+open = ["kk:t815-dv-outside-domain"]
+
+[default_end]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
+defaults = { dv-outside-domain = "no-sentence" }

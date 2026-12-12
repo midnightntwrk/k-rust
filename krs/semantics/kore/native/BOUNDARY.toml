@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1881; inside 1093, outside 484, unjudged 304.
+# Programs: 1909; inside 1096, outside 491, unjudged 322.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -9321,6 +9321,18 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c7135-readord3-claim-subsort-no-link"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7135-READORD3-CLAIM-SUBSORT-NO-LINK#3: SortS{}, Lbla, Lblb" },
+  { kind = "subsort-axiom-not-injection", count = 1, first = "subsort-axiom-not-injection at C7135-READORD3-CLAIM-SUBSORT-NO-LINK#9: SortS{}, SortT{}" },
+]
+
+[[program]]
+id = "native/controls/c7136-readord3-claim-dv-no-occurrence"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c72-nomodel-ids-differ"
 verdict = "inside"
 
@@ -9516,6 +9528,28 @@ id = "native/controls/c7325-readord2-exists-two-ceils-nested"
 verdict = "unjudged"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7325-READORD2-EXISTS-TWO-CEILS-NESTED#1: SortS{}, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7330-readord3-top-claim-setvar"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 7, first = "unstated-fact (apart) at C7330-READORD3-TOP-CLAIM-SETVAR#1: Lblz, Lbla" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7330-READORD3-TOP-CLAIM-SETVAR#1: SortS{}, Lblz, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7331-readord3-dv-claim-second-equation"
+verdict = "unjudged"
+reasons = [
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (equals>equals(dv)) at C7331-READORD3-DV-CLAIM-SECOND-EQUATION#2" },
+]
+
+[[program]]
+id = "native/controls/c7332-readord3-rewrite-claim-no-rule"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7332-READORD3-REWRITE-CLAIM-NO-RULE#1: SortS{}, Lbla" },
 ]
 
 [[program]]
@@ -9728,6 +9762,64 @@ id = "native/controls/c7656-t2halt-zero-p2x17"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c7670-endkind2-eq-top-owise-union"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7670-ENDKIND2-EQ-TOP-OWISE-UNION#1: SortS{}, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7671-endkind2-eq-top-priority-restricted"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7671-ENDKIND2-EQ-TOP-PRIORITY-RESTRICTED#1: SortS{}, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7672-endkind2-ctor-eq-dropped-var-existence"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at C7672-ENDKIND2-CTOR-EQ-DROPPED-VAR-EXISTENCE#2: Lblz" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7672-ENDKIND2-CTOR-EQ-DROPPED-VAR-EXISTENCE#2: SortK{}, Lblz" },
+  { kind = "fact-in-unread-axiom", count = 3, first = "fact-in-unread-axiom (one-value) at C7672-ENDKIND2-CTOR-EQ-DROPPED-VAR-EXISTENCE#3: Lblc, C7672-ENDKIND2-CTOR-EQ-DROPPED-VAR-EXISTENCE#7" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C7672-ENDKIND2-CTOR-EQ-DROPPED-VAR-EXISTENCE#7" },
+]
+
+[[program]]
+id = "native/controls/c7673-endkind2-keq-overload-member-sift"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C7673-ENDKIND2-KEQ-OVERLOAD-MEMBER-SIFT#7: Lblk, Lblq" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7673-ENDKIND2-KEQ-OVERLOAD-MEMBER-SIFT#5: SortA{}, Lbla, Lblb" },
+  { kind = "overload-member-fact", count = 1, first = "overload-member-fact (one-way) at C7673-ENDKIND2-KEQ-OVERLOAD-MEMBER-SIFT#8: Lblq" },
+]
+
+[[program]]
+id = "native/controls/c7674-endkind2-eq-top-union-value"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7674-ENDKIND2-EQ-TOP-UNION-VALUE#1: SortS{}, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7675-endkind2-eq-top-restricted-value"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at C7675-ENDKIND2-EQ-TOP-RESTRICTED-VALUE#1: Lbla, Lblc" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7675-ENDKIND2-EQ-TOP-RESTRICTED-VALUE#1: SortS{}, Lbla, Lblb, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c7676-endkind2-ctor-eq-dropped-var-value"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#2: Lblz" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#2: SortK{}, Lblz" },
+  { kind = "fact-in-unread-axiom", count = 3, first = "fact-in-unread-axiom (one-value) at C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#3: Lblc, C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#6" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE#6" },
+]
+
+[[program]]
 id = "native/controls/c77-dd-t03-unmet-applied"
 verdict = "unjudged"
 reasons = [
@@ -9840,8 +9932,126 @@ id = "native/controls/c774-strslice-t173-string2base-radix"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c7740-naming-r4name01-axiom-sortvar-same"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#5: P{T{}}, p" },
+]
+
+[[program]]
+id = "native/controls/c7741-naming-r4name01-axiom-sortvar-renamed"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#5: P{T{}}, p" },
+]
+
+[[program]]
+id = "native/controls/c7742-naming-r4name03-premise-binder-y"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at M#2: c" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: S{}, c" },
+]
+
+[[program]]
+id = "native/controls/c7743-naming-r4name03-premise-binder-shadows"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at M#2: c" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: S{}, c" },
+]
+
+[[program]]
+id = "native/controls/c7744-naming-r4name04-element-writer-a"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, k" },
+]
+
+[[program]]
+id = "native/controls/c7745-naming-r4name04-element-writer-z"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortKItem{}, k" },
+]
+
+[[program]]
+id = "native/controls/c7746-naming-r4name05-next-literal-plain"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: S{}, a, b" },
+  { kind = "fact-in-unread-axiom", count = 1, first = "fact-in-unread-axiom (one-way) at M#3: b, M#6" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (implies) at M#6" },
+]
+
+[[program]]
+id = "native/controls/c7747-naming-r4name05-next-literal-escaped"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#2: S{}, a, b" },
+  { kind = "fact-in-unread-axiom", count = 1, first = "fact-in-unread-axiom (one-way) at M#3: b, M#6" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (implies) at M#6" },
+]
+
+[[program]]
+id = "native/controls/c7748-naming-r4name06-ite-literal-plain"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7749-naming-r4name06-ite-literal-escaped"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c775-strslice-t466-string2base-off-digits"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c7750-naming-r4name07-imports-u-v"
+verdict = "unjudged"
+reasons = [
+  { kind = "fact-in-unread-axiom", count = 7, first = "fact-in-unread-axiom (one-value) at D#1: a, U#1" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at D#1: S{}, a, b, k" },
+  { kind = "unread-axiom", count = 2, first = "unread-axiom (unmarked-equation) at U#1" },
+]
+
+[[program]]
+id = "native/controls/c7751-naming-r4name07-imports-v-u"
+verdict = "unjudged"
+reasons = [
+  { kind = "fact-in-unread-axiom", count = 7, first = "fact-in-unread-axiom (one-value) at D#1: a, U#1" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at D#1: S{}, a, b, k" },
+  { kind = "unread-axiom", count = 2, first = "unread-axiom (unmarked-equation) at U#1" },
+]
+
+[[program]]
+id = "native/controls/c7752-naming-r4name08-kywd-enum-first"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortEndianness{}, le" },
+]
+
+[[program]]
+id = "native/controls/c7753-naming-r4name08-kywd-other-first"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#3: SortEndianness{}, le" },
+]
+
+[[program]]
+id = "native/controls/c7754-naming2-v01-schema-lower-places-differ"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at T401-INJ-INJ-SCHEMA-LOWER#6: SortA{}, Lbla" },
+  { kind = "injections-meet-unruled", count = 1, first = "injections-meet-unruled at T401-INJ-INJ-SCHEMA-LOWER#22: SortS{}, SortA{}, SortB{}" },
+]
+
+[[program]]
+id = "native/controls/c7755-naming2-v01-schema-lower-places-same"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at T401-INJ-INJ-SCHEMA-LOWER#6: SortA{}, Lbla" },
+  { kind = "injections-meet-unruled", count = 1, first = "injections-meet-unruled at T401-INJ-INJ-SCHEMA-LOWER#22: SortS{}, SortA{}, SortB{}" },
+]
 
 [[program]]
 id = "native/controls/c776-strslice-t466-string2base-empty"

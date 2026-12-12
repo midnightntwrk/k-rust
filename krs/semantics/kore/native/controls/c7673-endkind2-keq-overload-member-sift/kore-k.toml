@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7673-endkind2-keq-overload-member-sift.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A, S, K and B hooked BOOL.Bool; A a subsort of S (inj{A, S}); a, b : -> A, each stated
+#   one element and stated apart; k : -> K with functional{}(); q : S -> K with constructor{}() and
+#   functional{}(); p : A -> K with function{}() and total{}(); eqk : K, K -> B hooked KEQUAL.eq. The
+#   overload axiom q(inj(X)) = p(X) with symbol-overload{}(q, p), and the hook sentence
+#   eqk(q(inj(a)), q(inj(b))) = true. No rewrite axiom; the start eqk(k, k).
+#   What the axioms state. q is a member of an overload family (its name is among the arguments of a
+#   symbol-overload{}() attribute), and kk:t396-ctor-attribute-alone [ruling.kore] states no no-confusion
+#   for such a member under any reading, so q(inj(a)) and q(inj(b)) need not be apart. k is not a
+#   constructor, and no sentence states k apart from q's values. eqk is KEQUAL's equality
+#   (kk:t340-hook-eq-values): true exactly where its two arguments are one element.
+#   The models. A = {0, 1}, S = {u, v} with inj 0 -> u, 1 -> v, K = {k}, q and p constantly k, B = {true,
+#   false}, eqk the equality: the overload axiom, q's and k's one value, p's totality and the hook sentence
+#   (k = k, true) all hold. In every model k is one element and eqk(k, k) is true, which steps nowhere:
+#   the end is [true].
+#   What kore.k answers (measured): [true] since ENDKIND2 (the KEQUAL sift runs after the conventions
+#   install the overload family, keqCx). Before ENDKIND2 it answered nomodel({kk:t340-hook-eq-values}), a
+#   T3: the sift ran before overloadNamed(q) was in the facts, read q's values apart by t396, judged the
+#   hook sentence false and read that as no model.
+
+[inputs]
+DEF = { "$file" = "c7673-endkind2-keq-overload-member-sift.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7673-ENDKIND2-KEQ-OVERLOAD-MEMBER-SIFT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\"))))" } }, { cells = { answer = "unsupported(_)" } }]
