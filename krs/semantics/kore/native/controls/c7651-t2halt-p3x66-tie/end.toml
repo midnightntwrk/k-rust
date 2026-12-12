@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c7651-t2halt-p3x66-tie (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane T2HALT, Astra's R2C-01 route B); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-T2HALT"
+argument = '''
+The text: one sort F hooked FLOAT.Float, no symbol and no axiom; the start is the literal 1.125p3x66.
+The value. Both fields are positive and neither is 1, so p3x66 is a format like any other
+(kk:t141-float-thin-formats (1)-(2)), of precision 3. 1.125 is 9/8, inside the range of a format
+whose emax is 2^65 - 1. The data of precision 3 next to it are 1 and 5/4, and 9/8 is midway: by
+kk:t90-float-literal-forms (3), settled ties-to-even, the literal names the one of even
+significand, 1 (significand 4 against 5).
+The step. No axiom rewrites anything, so the start is final with no step
+(kk:t06-final-configuration (1)), and the end is the start: {1.125p3x66}, a pattern that denotes
+the datum 1 of p3x66 (written 1.0p3x66 by kore.k's writer inside the host's box).
+What kore.k answers. Before T2HALT its reader asked the host 2 ^Int (2^65 - 4) (fOverT), past the
+host's Int bound, and the run halted at depth 19 with no Answer (OBLIGATIONS T2). Since T2HALT
+fFmtTk decides the host's box (N <= 16384, M <= 17) before any host call, and p3x66 is past it: the
+literal is kept unread (KK-WAVE0-S2-FLOAT-FORMAT's fSome), no host call is made, and with no step
+the end is the start as written (measured, kink-flow baselines). A step that needs the value
+answers the ticket instead.
+What this control tells. A halt here again (a gate that admits a format past the host's bounds).
+'''
+
+[[end]]
+finals = ['\dv{SortF{}}("1.125p3x66")']

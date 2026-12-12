@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c7655-t2halt-box-past-n16385 (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane T2HALT); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-T2HALT"
+argument = '''
+The text: one sort F hooked FLOAT.Float, no symbol and no axiom; the start is the literal
+1.5p16385x11.
+The value. Both fields are positive and neither is 1 (kk:t141-float-thin-formats (1)-(2)); 1.5 is
+3 * 2^-1, of 2 significant bits, inside the range of p16385x11, so it is a datum and the literal
+names it exactly (kk:t90-float-literal-forms (2)). Its written form is 1.5p16385x11.
+The step. No axiom rewrites anything, so the start is final with no step
+(kk:t06-final-configuration (1)), and the end is {1.5p16385x11}.
+What kore.k answers. p16385x11 is one bit of precision past the host's box fFmtTk decides
+(N <= 16384, T2HALT): the host's rounding estimate grows by about 13 bits per bit of precision, and
+1.5p400000x11 passes the 10-minute bound on main (measured). The literal is kept unread
+(KK-WAVE0-S2-FLOAT-FORMAT's fSome), no host call is made, and with no step the end is the start as
+written, which is this end. A step that needs the value answers the ticket.
+What this control tells. A halt, or a reader that rewrites the literal past the box.
+'''
+
+[[end]]
+finals = ['\dv{SortF{}}("1.5p16385x11")']
