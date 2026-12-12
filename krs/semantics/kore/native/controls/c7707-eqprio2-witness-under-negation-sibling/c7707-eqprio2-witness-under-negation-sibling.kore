@@ -1,0 +1,14 @@
+[]
+module C7707-EQPRIO2-WITNESS-UNDER-NEGATION-SIBLING
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  // d: INT.tdiv, no totality or one-value sentence written
+  hooked-symbol Lbld{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.tdiv")]
+  // g: a nullary function, unhooked
+  symbol Lblg{}() : SortI{} [function{}()]
+  // d's two equation axioms: no value at (X, 0) at 40 under \exists Y. \not(Y = X and X = X), which holds at every X;
+  // g() at (-7, 0) at 50, withdrawn wherever the 40 one applies
+  axiom{R} \implies{R} (\exists{R} (Y:SortI{}, \not{R} (\and{R} (\equals{SortI{}, R} (Y:SortI{}, X:SortI{}), \equals{SortI{}, R} (X:SortI{}, X:SortI{})))), \equals{SortI{}, R} (Lbld{}(X:SortI{}, \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("40")]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(\dv{SortI{}}("-7"), \dv{SortI{}}("0")), Lblg{}())) []
+  // g's one equation axiom
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblg{}(), \dv{SortI{}}("9"))) []
+endmodule []
