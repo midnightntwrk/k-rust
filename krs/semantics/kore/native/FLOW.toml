@@ -3510,19 +3510,11 @@ reason = "Lane HOOKS4 (R4SB-1): the end is the start as written (end.toml's argu
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c7712-hooks4-rangemap-key-self-injection/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
-cites = "kk:t413-inj-no-subsort-pair"
-ticket = "KK-WAVE0-S2-RANGE-ARG"
-reason = "Lane HOOKS4 (R4SB-2): the end is the start as written (end.toml's argument). Before HOOKS4 kore.k read the keys through inj{SortKItem, SortKItem}, a pair no subsort writes, and answered {7}, which a model exchanging 1 and 2 refutes (OBLIGATIONS T3); rmKey now reads n only through an injection at a pair of the relation (injLink): the argument's ticket (measured). It closes when a RANGEMAP application at such a key is held as written."
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c7713-hooks4-rangemap-remove-all-off-relation/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
 cites = "kk:t413-inj-no-subsort-pair"
 ticket = "KK-WAVE0-S2-RANGE-ARG"
-reason = "Lane HOOKS4 (R4SB-3, DECISIONS F5): the end is the start as written (end.toml's argument). Before HOOKS4 rmSetRng stripped an injection no subsort writes and answered {0}; it now reads the member as a range only through injLink: the argument's ticket (measured). Unjudged (injection-off-relation), compared exactly. It closes as c7712's does."
+reason = "Lane HOOKS4 (R4SB-3, DECISIONS F5): the end is the start as written (end.toml's argument). Before HOOKS4 rmSetRng stripped an injection no subsort writes and answered {0}; it now reads the member as a range only through injLink: the argument's ticket (measured). Unjudged (injection-off-relation), compared exactly. It closes when an off-relation member holds the removal as written, as an off-relation key holds its hook (c7712)."
 
 [[waiver]]
 check = "expectation"
