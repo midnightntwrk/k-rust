@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7684-endkind3-split-stated-equality-reversed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c44-h1-bool-not-literal with go's one-value axiom written \exists Val. \equals(go(), Val). Equality of sets is
+#   symmetric (kk:t746-definedness-equality-membership (1)), so this is c44's theory and c44's pair stands: S holds
+#   go, c(true), c(false) distinct, D both Booleans (kk:t405-hook-attribute reason (13)), and the models differ only
+#   in which c-element go steps to (kk:t02-step-successors [ruling.kore] (2)-(3), kk:t06-final-configuration):
+#   undetermined by kk:t423-unstated-fact-conditional-end (7).
+#   Since ENDKIND3 heldSplitStated reads a one-value axiom in either orientation.
+#   What this control tells. The two orientations answer alike (K-DET, VENDKIND-04).
+
+[inputs]
+DEF = { "$file" = "c7684-endkind3-split-stated-equality-reversed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7684-ENDKIND3-SPLIT-STATED-EQUALITY-REVERSED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

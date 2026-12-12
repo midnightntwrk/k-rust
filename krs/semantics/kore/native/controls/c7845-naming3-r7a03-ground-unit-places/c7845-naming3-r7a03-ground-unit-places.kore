@@ -1,0 +1,28 @@
+[]
+module M
+  sort T{} []
+  sort U{X} []
+  symbol inj{A,B}(A) : B [sortInjection{}()]
+  symbol e{}() : T{} [functional{}()]
+  symbol u{}() : U{T{}} [functional{}()]
+  symbol c{}(U{T{}},U{T{}}) : T{}
+    [unit{}(e{}()),functional{}()]
+
+  axiom{R} \exists{R}(
+    V:U{T{}},
+    \equals{U{T{}},R}(
+      V:U{T{}},
+      inj{T{},U{T{}}}(Z:T{})))
+    [subsort{T{},U{T{}}}()]
+
+  axiom{} \not{T{}}(
+    \and{T{}}(
+      c{}(X:U{T{}},Y:U{T{}}),
+      e{}())) []
+
+  axiom{} \equals{T{},T{}}(X:T{},Y:T{}) []
+
+  axiom{} \rewrites{T{}}(
+    c{}(u{}(),u{}()),
+    e{}()) []
+endmodule []

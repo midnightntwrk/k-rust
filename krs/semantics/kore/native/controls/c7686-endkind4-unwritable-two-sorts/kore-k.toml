@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7686-endkind4-unwritable-two-sorts.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c7685's shape with two list sorts: L (hooked el, mk, and more{P} hooked LIST.element) and M (hooked elm, mkm), c binary
+#   over L and M, and the one rewrite go => d(c(mk(0, k(0)), mkm(0, k(0)))). Both arguments are the empty list
+#   (kk:t356-list-off-range (1)); neither sort has a symbol with the unit's hook, more's instances included (c7685's
+#   argument, kk:t454-sort-parametric-hook-signature [ruling.kore] (2)). So the final reached in every model holds an empty
+#   list at L and one at M, and either unwritable(SortL{}, E) or unwritable(SortM{}, E) states a value the run reaches.
+#   The end names one sort. Renaming L to Z everywhere (VENDKIND-10's second presentation) changes which of the two names
+#   is the lesser and nothing the text means, and a8's ruling on VENDKIND-10 under F2 (DECISIONS.md) compares unwritable(S, E)
+#   up to the renaming and forbids choosing the sort by least name. No renaming-invariant criterion separates L from M here
+#   (both values are stated by one entry, at one depth, and neither sort has a writer the other lacks), so the answer owed is
+#   the unwritten ticket, in both presentations.
+#   What this control tells. Two unwritable stops of different sorts meet as the ticket (worseEv), whatever the names.
+
+[inputs]
+DEF = { "$file" = "c7686-endkind4-unwritable-two-sorts.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7686-ENDKIND4-UNWRITABLE-TWO-SORTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-COLL-UNWRITTEN\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

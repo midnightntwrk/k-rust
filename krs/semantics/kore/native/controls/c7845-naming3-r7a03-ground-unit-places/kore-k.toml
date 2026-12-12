@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7845-naming3-r7a03-ground-unit-places.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c7844's with the schema T < U{X} on axiom{X,R} replaced by its instance at X = T, the ground pair T < U{T} on axiom{R}.
+#   c : U{T}, U{T} -> T with e : T and T < U{T} is kk:t100's (2)(ii) form, so t100 [ruling.kore] (4)(a) drops the written c/e apartness sentence. The equality X:T = Y:T makes T a singleton; c and e are functional, so c(u, u) is e and e's only step is to itself (kk:t02-step-successors (1)-(2)). No final configuration is reachable (kk:t06-final-configuration (1)). The end is [], as in c7844.
+#   A model: c7844's.
+#   What this twin tells (NAMING3, R7A-03): with the pair written ground the shape test sees both places, so a reader that answers c7844 wrongly and this text soundly reads the schema unsoundly.
+
+[inputs]
+DEF = { "$file" = "c7845-naming3-r7a03-ground-unit-places.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

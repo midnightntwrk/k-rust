@@ -1,0 +1,25 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7802-eqprio3-two-needs-residual-first.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   d : I, I -> I hooked INT.tdiv, g() and r() functions, r with no totality or equations; a plain sort K
+#   with a() and b(), each with its written one-value axiom; eqk : K, K -> B hooked KEQUAL.eq. BASE states
+#   \top -> d(-7, 0) = g() (50) and \top -> g() = 9; module RESIDUAL states r() = r() -> d(-7, 0) = \bottom
+#   at 40 and module MEET eqk(a(), b()) = true -> d(-7, 0) = \bottom at 40. MAIN imports RESIDUAL then MEET
+#   in c7802 and MEET then RESIDUAL in c7803: the same sentences. Start g().
+#   Equality compares sets, two empty sets included (kk:t746-definedness-equality-membership (1)), so
+#   r() = r() holds in every model, A_50 holds at (-7, 0) (kk:t12-eq-priority-owise [ruling.kore] bullets
+#   4-6) and the 50 axiom states nothing. Both 40 conclusions agree with kk:t31-int-division (3). Take r
+#   empty, g = 9 and eqk the equality of elements (kk:t32-keq-ite (1)-(2)). Every model gives g() = 9, a
+#   final (kk:t06-final-configuration): {9}, for both import orders.
+
+[inputs]
+DEF = { "$file" = "c7802-eqprio3-two-needs-residual-first.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\"))))" } }, { cells = { answer = "unsupported(_)" } }]

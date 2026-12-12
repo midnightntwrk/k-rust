@@ -1,0 +1,29 @@
+[]
+module MAIN
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
+  hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblelem{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  hooked-symbol Lbld{}(SortKItem{}, SortKItem{}) : SortKItem{} [function{}(), hook{}("INT.tdiv")]
+  symbol Lblg{}(SortM{}) : SortKItem{} [function{}()]
+  sort SortS{} []
+  symbol Lblz{}() : SortS{} [anywhere{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblh{}(SortS{}) : SortKItem{} []
+  symbol Lblk{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{},R}(V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R}(V:SortKItem{}, \equals{SortKItem{},R}(V:SortKItem{}, Lblh{}(U:SortS{}))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblz{}(), Lbla{}())) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortS{},R}(Lblk{}(U:SortS{}), U:SortS{})) []
+  axiom{R} \equals{SortS{},R}(Lblk{}(U:SortS{}), Lbla{}()) []
+  axiom{R} \implies{R}(
+    \equals{SortS{},R}(Lblk{}(Y:SortS{}), Lbla{}()),
+    \equals{SortKItem{},R}(Lbld{}(Lblh{}(Y:SortS{}), \dv{SortKItem{}}("0")), \bottom{SortKItem{}}())) [priority{}("40")]
+  axiom{R} \implies{R}(
+    \in{SortM{},R}(X:SortM{}, Lblconcat{}(Lblelem{}(K:SortKItem{}, V:SortKItem{}), Rest:SortM{})),
+    \equals{SortKItem{},R}(Lbld{}(Lblh{}(\and{SortS{}}(Lblz{}(), \top{SortS{}}())), \dv{SortKItem{}}("0")), Lblg{}(X:SortM{}))) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortKItem{},R}(Lblg{}(X:SortM{}), \bottom{SortKItem{}}())) []
+endmodule []

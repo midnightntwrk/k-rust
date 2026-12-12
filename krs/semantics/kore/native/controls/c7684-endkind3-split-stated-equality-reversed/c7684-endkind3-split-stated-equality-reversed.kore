@@ -1,0 +1,11 @@
+[]
+module C7684-ENDKIND3-SPLIT-STATED-EQUALITY-REVERSED
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Lblgo{}(), Val:SortS{})) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortB{}}("True"))) []
+endmodule []

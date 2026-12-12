@@ -1,0 +1,24 @@
+# R7B-01. The end is c7140's, with the Aux subsort attribute on a rewrite axiom.
+module = "M"
+argument = '''
+Write Q for dblExp, j for inj{Int, Exp} and h for inj{Aux, Exp}.
+The one-value axiom for h carries no attribute. The first rewrite axiom alone carries subsort{Aux, Exp}().
+kk:t399-inj-coherence-convention [ruling.kore] (4) reads the attribute on any axiom of the theory, including this rewrite.
+Thus h is a generator of Exp by kk:t396-ctor-attribute-alone reason (14) and Q74, just as in c7140.
+The written cover says every element is in the image of Q or j. It does not say every element is a finite term of Q and j alone.
+The overload and multiplication equations give Q(j(i)) = j(2i), so no injected integer maps to j(3).
+Take Aux a copy of the integers via box and Exp the disjoint union of j's image and elements v_n for n >= 1.
+Map Aux bijectively onto the v_n by h. The injections are one to one with disjoint images and there is no chain imposing a triangle (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct (2), (4)).
+Set Q(v_1) = j(3) and Q(v_(n+1)) = v_n. Then Q is total and injective, the cover holds, and every v_n has a finite term h(box(i)) as required by kk:t710-ctor-terms-finite (1), (4).
+Changing only Q(v_1) to j(5) preserves all these facts and leaves j(3) without a preimage.
+Let C say that run(j(3)) meets some run(Q(V)). Since run is single-valued and injective, this is exactly the preimage question (kk:t332-ovl-fun-lhs-int (2)-(3)).
+Under C the first rewrite gives done(0). Under its negation the owise rewrite gives done(1) (kk:t02-step-successors, kk:t04-rule-priority-owise).
+Both are final since done is apart from run (kk:t06-final-configuration).
+The two models decide C differently, so kk:t423-unstated-fact-conditional-end (6)(ii) gives the following conditioned list.
+'''
+
+[[end]]
+finals = [
+  '\and{SortPgm{}}(Lbldone{}(\dv{SortInt{}}("0")), \ceil{SortPgm{}, SortPgm{}}(\and{SortPgm{}}(Lblrun{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3"))), \exists{SortPgm{}}(VarAlpha0:SortExp{}, Lblrun{}(LbldblExp{}(VarAlpha0:SortExp{}))))))',
+  '\and{SortPgm{}}(Lbldone{}(\dv{SortInt{}}("1")), \not{SortPgm{}}(\ceil{SortPgm{}, SortPgm{}}(\and{SortPgm{}}(Lblrun{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3"))), \exists{SortPgm{}}(VarAlpha0:SortExp{}, Lblrun{}(LbldblExp{}(VarAlpha0:SortExp{})))))))',
+]

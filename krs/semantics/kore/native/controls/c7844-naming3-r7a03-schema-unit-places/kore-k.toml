@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7844-naming3-r7a03-schema-unit-places.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts T and U{X}, the injection symbol inj{A,B}(A) : B (sortInjection), functional e : T and u : U{T}, and c : U{T}, U{T} -> T, functional, with the attribute unit{}(e{}()). The schema T < U{X} on axiom{X,R}. The axiom not(c(X, Y) and e()), t100 (4)(a)'s c/e apartness, and the equality X:T = Y:T. The sole rewrite is c(u, u) => e. Start e.
+#   The schema's sort variables are bound by its list, so it stands for each instance (DECISIONS F4, Q71): at X = T it puts T below U{T}. Then c : U{T}, U{T} -> T with e : T and T < U{T} is exactly kk:t100's (2)(ii) form, a unit law with the operand at one argument and the unit at the other, both well sorted; t100 [ruling.kore] (4)(a) drops the written c/e apartness sentence as the erratum it rules.
+#   The remaining equality makes T a singleton. c and e are functional, so c(u, u) is the one element of T, which is e, whether or not the open unit law is added. So e's only step is to e itself (kk:t02-step-successors (1)-(2)), and no final configuration is reachable (kk:t06-final-configuration (1)). The end is [].
+#   A model: T a singleton, U{T} with two elements, the injection landing on the first and u the second, c constant e; every other instance U{D} a singleton. It keeps the injection conventions and every form of the unit law.
+#   What this control tells (NAMING3, R7A-03): the unit-law shape test read the subsort relation as written pairs, which hold T < U{SortVarBound0} and not T < U{T}; it found no well-sorted form, read the declaration as t100 (2)(i), kept the apartness sentence, and parted c(u, u) from e: finals {e}, which no model gives.
+
+[inputs]
+DEF = { "$file" = "c7844-naming3-r7a03-schema-unit-places.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

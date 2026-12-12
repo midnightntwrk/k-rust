@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c7796-eqprio3-keq-empty-meet-nested
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO3, Astra VEQPRIO2-06 (K-DET): a ground KEQUAL sentence at an empty meet); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "MAIN"
+argument = '''
+SortK hooked INT.Int, B hooked BOOL.Bool, eqk : SortK, SortK -> B hooked KEQUAL.eq, function and
+total. The only axiom: \top -> eqk(W, 1) = true, W = \and(\and(1, 2), \top) in c7796 and \and(1, 2,
+\top) in c7797. Start eqk(1, 1). The integer sort hook gives distinct singletons for 1 and 2
+(kk:t405-hook-attribute [ruling.kore] (2)-(3)), so W is empty
+(kk:t745-propositional-connectives-quantifiers (2), (3)(a)). By kk:t30-hooks-strict (1) and
+kk:t32-keq-ite [ruling], eqk(W, 1) is empty, and the axiom equates it to a singleton
+(kk:t746-definedness-equality-membership (1)): no model, a written fact whose side denotes nothing
+(kk:t836-written-facts-no-denotation). kore.k reads neither W as one element (valuesIn, EQPRIO3),
+keeps the sentence unread and answers the hook's value, vacuously sound on this text (OBLIGATIONS.md
+T3; HOOKEQP3), the same for both bracketings.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD): the claim that the text's theory has no model
+# under the strict run, kept apart from the end kore.k must answer. Its evidence is this file's argument.
+[[p3]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+under = "strict"
+evidence = "argued"

@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c7685-endkind4-param-element-no-unit (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND4, Astra VENDKIND-05, /artifacts/astra/vendkind/findings.toml); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C7685-ENDKIND4-PARAM-ELEMENT-NO-UNIT"
+argument = '''
+native/controls/c6287-k224c-projection-free-over-make with one more declaration, more{P}(KItem) : L, a function hooked
+LIST.element with a sort parameter, applied nowhere. kk:t454-sort-parametric-hook-signature [ruling.kore] (2) reads each
+instance as a symbol without parameters, so every instance is an element of L's list hook: its value is a list of one
+item (kk:t405-hook-attribute [ruling.kore] (2), kk:t34-collection-values (3)), never the empty list. The free model of
+c6287 extends by interpreting more at each P as el. No sentence names more, so the theory is c6287's otherwise: go's one
+step reaches d(c(mk(0, k(0)))), final (kk:t02-step-successors [ruling.kore] (1)-(3), kk:t06-final-configuration), and
+mk(0, k(0)) is the empty list by kk:t356-list-off-range (1). The text declares no symbol at L, an instance of more
+included, with the unit's hook (kk:t794-collection-sort-keys), so no term of its symbols writes the value: unwritable at
+SortL{} and t356's part (1) (../SCHEMA.md 2.3), as at c6287.
+What this control tells. The writer check reads the role the value needs (ENDKIND4, unwrAt): an element-only parametric
+hook leaves the empty list unwritable. Before ENDKIND4 any hooked symbol with sort parameters at L made it the ticket.
+'''
+
+[[end]]
+unwritable = { sort = "SortL{}", entry = "kk:t356-list-off-range (1)" }

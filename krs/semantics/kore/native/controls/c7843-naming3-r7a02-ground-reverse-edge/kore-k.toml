@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7843-naming3-r7a02-ground-reverse-edge.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text is c7842's with the schema B < P{X} on axiom{X,R} replaced by its instance at X = B, the ground pair B < P{B} on axiom{R}, written as a subsort axiom of its own.
+#   P{B} < B and B < P{B} are both written, so the pair is cyclic, and kk:t401-inj-ctor-distinct [ruling.kore] (4), (6) adds no apartness of the injection from P{B} against c.
+#   The equality X:B = Y:B makes B a singleton; a and c are functional, so inj{P{B},B}(a) and c are the one element of B, and c's only step is to c itself (kk:t02-step-successors (1)-(2)). No final configuration is reachable (kk:t06-final-configuration (1)). The end is [], as in c7842.
+#   A model: every carrier a singleton and every function the unique one (kk:t399-inj-coherence-convention holds trivially).
+#   What this twin tells (NAMING3, R7A-02): with the reverse pair written ground, the closure holds it, so a reader that answers c7842 wrongly and this text soundly reads the schema, not the cycle, unsoundly.
+
+[inputs]
+DEF = { "$file" = "c7843-naming3-r7a02-ground-reverse-edge.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

@@ -1,0 +1,18 @@
+# The end the native kore.k must give the control c7687-endkind4-and-three-operands (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND4, Astra ENDKIND2-03, /artifacts/astra/vlanded2/findings.toml); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C7687-ENDKIND4-AND-THREE-OPERANDS"
+argument = '''
+One-valued a and b of sort S, and f : S -> S a function with the one equation f(\and(a, \top, \top)) = b under a true
+premise. A conjunction denotes the intersection of its operands' sets (kk:t745-propositional-connectives-quantifiers (2),
+(3)(a)), and \top is the whole carrier (kk:t124-rule-lhs-top (2)), so the argument pattern denotes exactly a's element,
+the same as \and(a, \and(\top, \top)) (VEQPRIO2's and ENDKIND2-03's nested twin, which kore.k answers [b]). The equation
+then states f(a) = b with no priority restricting it (kk:t12-eq-priority-owise [ruling.kore]), and the start f(a), to
+which no rewrite applies, has the one final b (kk:t06-final-configuration (1)).
+What this control tells. A conjunction of three operands reads as the nested two-operand one (canonAt, ENDKIND4), so the
+two spellings answer alike (K-DET, DECISIONS.md F2).
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

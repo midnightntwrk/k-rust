@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7682-endkind3-eq-binding-premise.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c7676's text with z : K total{}() alone, b : S one-valued, c : K -> S plain, and \implies(X = z(), c(X) = b);
+#   start c(z()). total gives z at least one element, not one (kk:t464-total-attribute-alone (5)-(6)), and SortK
+#   is outside kk:t400-ctor-functional [ruling.kore] (3)'s default. At an element x the premise x = z() holds only
+#   where z is {x} (kk:t746-definedness-equality-membership (1), kk:t750-element-variable (2)-(3)). Model: K = {0, 1},
+#   z = {0, 1}, S = {p, q}, c(0) = c(1) = {p}, b = {q}: the premise fails at every element, the start denotes {p}
+#   and is final (kk:t30-hooks-strict (1), kk:t06-final-configuration (1)). Where z is one element the premise holds
+#   and c(z) = b; so the end as written, c(z()), holds in every model.
+#   Since ENDKIND3 (manyAcc) a premise reading a variable bound to a value not shown one element stops with that
+#   fact's ticket (outside the boundary).
+#   What this control tells. A premise judged at a several-element binding as at one element (T3: [b]).
+
+[inputs]
+DEF = { "$file" = "c7682-endkind3-eq-binding-premise.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7682-ENDKIND3-EQ-BINDING-PREMISE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
