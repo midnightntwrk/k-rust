@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c7794-eqprio3-sibling-arg-and-nested
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO3, Astra VEQPRIO2-04 (K-DET): the smaller sibling's own argument top-padded); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "MAIN"
+argument = '''
+c7701's signature; d(-7, 0) = g() at 50, d(W, 0) = \bottom at 40 with W = \and(-7, \and(\top, \top))
+in c7794 and \and(-7, \top, \top) in c7795; g() = 9; both premises \top; start g(). W denotes -7
+(kk:t745-propositional-connectives-quantifiers (2), (3)(a); kk:t746-definedness-equality-membership
+(1)), so A_50 holds at the 50 axiom's arguments (kk:t12-eq-priority-owise [ruling.kore] bullets 4-6)
+and it states nothing. The 40 axiom states division by zero (kk:t31-int-division (3)). g's only
+value is final (kk:t06-final-configuration): {9}, for both texts.
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']

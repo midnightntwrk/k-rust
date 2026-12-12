@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7793-eqprio3-arg-and-below-symbol-flat.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c7701/c7702's text with h : I -> I plain (its written one-value axiom) and the 50 left side d(h(W),
+#   0), W = \and(-7, \and(\top, \top)) in c7792 and \and(-7, \top, \top) in c7793; d(X, 0) = \bottom at
+#   40, g() = 9, start g(). The two W denote the same singleton {-7}
+#   (kk:t745-propositional-connectives-quantifiers (2), (3)(a)), so h(W) denotes one element, and
+#   choosing it for X witnesses A_50 (kk:t12-eq-priority-owise [ruling.kore] bullets 4-6): the 50 axiom
+#   states nothing. The 40 axiom holds by kk:t31-int-division (3); g's equation gives the final
+#   (kk:t06-final-configuration [ruling]): {9}, for both texts (DECISIONS.md, determinacy by pairs).
+
+[inputs]
+DEF = { "$file" = "c7793-eqprio3-arg-and-below-symbol-flat.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\"))))" } }]

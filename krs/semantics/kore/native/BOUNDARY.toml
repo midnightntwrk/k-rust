@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1946; inside 1116, outside 496, unjudged 334.
+# Programs: 1968; inside 1125, outside 505, unjudged 338.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -9904,6 +9904,67 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c7681-endkind3-eq-binding-twice"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at C7681-ENDKIND3-EQ-BINDING-TWICE#2: Lblz" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7681-ENDKIND3-EQ-BINDING-TWICE#2: SortK{}, Lblz" },
+  { kind = "fact-in-unread-axiom", count = 5, first = "fact-in-unread-axiom (one-value) at C7681-ENDKIND3-EQ-BINDING-TWICE#3: Lblc, C7681-ENDKIND3-EQ-BINDING-TWICE#5" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C7681-ENDKIND3-EQ-BINDING-TWICE#5" },
+]
+
+[[program]]
+id = "native/controls/c7682-endkind3-eq-binding-premise"
+verdict = "unjudged"
+reasons = [
+  { kind = "fact-in-unread-axiom", count = 4, first = "fact-in-unread-axiom (one-value) at C7682-ENDKIND3-EQ-BINDING-PREMISE#2: Lblz, C7682-ENDKIND3-EQ-BINDING-PREMISE#6" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7682-ENDKIND3-EQ-BINDING-PREMISE#2: SortK{}, Lblz" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C7682-ENDKIND3-EQ-BINDING-PREMISE#6" },
+]
+
+[[program]]
+id = "native/controls/c7683-endkind3-split-stated-nested-and"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C7683-ENDKIND3-SPLIT-STATED-NESTED-AND#6: Lblc" },
+  { kind = "fact-in-unread-axiom", count = 3, first = "fact-in-unread-axiom (one-value) at C7683-ENDKIND3-SPLIT-STATED-NESTED-AND#3: Lbll, C7683-ENDKIND3-SPLIT-STATED-NESTED-AND#10" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7683-ENDKIND3-SPLIT-STATED-NESTED-AND#3: SortW{}, Lbll, Lblr" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (not) at C7683-ENDKIND3-SPLIT-STATED-NESTED-AND#10" },
+]
+
+[[program]]
+id = "native/controls/c7684-endkind3-split-stated-equality-reversed"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C7684-ENDKIND3-SPLIT-STATED-EQUALITY-REVERSED#3: Lblc" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7684-ENDKIND3-SPLIT-STATED-EQUALITY-REVERSED#2: SortS{}, Lblgo, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c7685-endkind4-param-element-no-unit"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 4, first = "unstated-fact (one-way) at C7685-ENDKIND4-PARAM-ELEMENT-NO-UNIT#7: Lblc" },
+  { kind = "no-junk-unstated", count = 3, first = "no-junk-unstated at C7685-ENDKIND4-PARAM-ELEMENT-NO-UNIT#7: SortT{}, Lblc, Lbla" },
+]
+
+[[program]]
+id = "native/controls/c7686-endkind4-unwritable-two-sorts"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (one-way) at C7686-ENDKIND4-UNWRITABLE-TWO-SORTS#10: Lblc" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C7686-ENDKIND4-UNWRITABLE-TWO-SORTS#10: SortT{}, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c7687-endkind4-and-three-operands"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C7687-ENDKIND4-AND-THREE-OPERANDS#1: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7687-ENDKIND4-AND-THREE-OPERANDS#1: SortS{}, Lbla, Lblb" },
+]
+
+[[program]]
 id = "native/controls/c77-dd-t03-unmet-applied"
 verdict = "unjudged"
 reasons = [
@@ -10178,8 +10239,82 @@ id = "native/controls/c7788-hostsize2-float-scale"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c7790-eqprio3-arg-and-top-below-symbol"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at MAIN#10: Lblz" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at MAIN#10: SortS{}, Lblz, Lbla" },
+]
+
+[[program]]
+id = "native/controls/c7791-eqprio3-restriction-recurs-larger-arg"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7792-eqprio3-arg-and-below-symbol-nested"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7793-eqprio3-arg-and-below-symbol-flat"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7794-eqprio3-sibling-arg-and-nested"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7795-eqprio3-sibling-arg-and-flat"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7796-eqprio3-keq-empty-meet-nested"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7797-eqprio3-keq-empty-meet-flat"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7798-eqprio3-keq-top-arg-nested"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at MAIN#2: SortK{}, Lblk" },
+]
+
+[[program]]
+id = "native/controls/c7799-eqprio3-keq-top-arg-flat"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at MAIN#2: SortK{}, Lblk" },
+]
+
+[[program]]
 id = "native/controls/c780-nd-t451-choice-int-injections"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c7800-eqprio3-kept-equality-flat-arg-nested"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7801-eqprio3-kept-equality-flat-arg-flat"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7802-eqprio3-two-needs-residual-first"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at BASE#7: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at BASE#7: SortK{}, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7803-eqprio3-two-needs-meet-first"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at BASE#7: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at BASE#7: SortK{}, Lbla, Lblb" },
+]
 
 [[program]]
 id = "native/controls/c781-nd-choice-inj-source-below"
@@ -10281,6 +10416,14 @@ verdict = "outside"
 reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at M#1: a, c" },
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#1: S{}, a, c" },
+]
+
+[[program]]
+id = "native/controls/c7860-keeps5-nojunk-rewrite-subsort-generator"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-omits-subsort", count = 1, first = "no-junk-omits-subsort at M#22: SortExp{}, SortAux{}" },
+  { kind = "subsort-axiom-not-injection", count = 1, first = "subsort-axiom-not-injection at M#26: SortAux{}, SortExp{}" },
 ]
 
 [[program]]

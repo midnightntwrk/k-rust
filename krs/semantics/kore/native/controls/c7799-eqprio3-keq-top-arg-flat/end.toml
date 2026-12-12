@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c7799-eqprio3-keq-top-arg-flat
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane EQPRIO3, Astra ENDKIND2-05 (K-DET): a ground KEQUAL sentence at a \top argument); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "MAIN"
+argument = '''
+A plain sort K with k() and its written one-value axiom, B hooked BOOL.Bool, eqk : K, K -> B hooked
+KEQUAL.eq, function and total. The only axiom: \top -> eqk(T, k()) = false, T = \and(\top,
+\and(\top, \top)) in c7798 and \and(\top, \top, \top) in c7799. Start eqk(k(), k()). T is the
+carrier and contains k (kk:t745-propositional-connectives-quantifiers (2), (3)(a)); by
+kk:t32-keq-ite's equality clause and kk:t30-hooks-strict (1), true is in eqk(T, k()), which
+therefore is not {false} (kk:t746-definedness-equality-membership (1), kk:t340-hook-eq-values
+(1)-(2)): no model. kore.k reads \top as no one element (valuesIn, EQPRIO3), keeps the sentence
+unread and answers the hook's value, vacuously sound on this text (OBLIGATIONS.md T3; HOOKEQP3), the
+same for both bracketings.
+'''
+
+[[end]]
+nomodel = ["kk:t340-hook-eq-values"]
+
+# P3 record (native/tools/expect.ts's rule P3_RECORD): the claim that the text's theory has no model
+# under the strict run, kept apart from the end kore.k must answer. Its evidence is this file's argument.
+[[p3]]
+nomodel = ["kk:t340-hook-eq-values"]
+under = "strict"
+evidence = "argued"
