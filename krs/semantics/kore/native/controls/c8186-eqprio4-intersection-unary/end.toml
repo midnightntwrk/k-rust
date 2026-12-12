@@ -1,0 +1,13 @@
+# EQPRIO4, R8A-05 (K-DET). c8186 groups the first operand of c8185 in a unary conjunction.
+module = "MAIN"
+argument = '''
+The one-value axioms give a and b singleton denotations.
+A one-operand intersection denotes its operand and intersecting a with itself gives a (kk:t745-propositional-connectives-quantifiers (2), (3)(a)).
+The sole equation for f has true premise and no smaller sibling (kk:t12-eq-priority-owise [ruling.kore]).
+Hence f(a) and b denote the same set in every model (kk:t746-definedness-equality-membership (1)).
+Take a two-element carrier, a and b naming its elements and f constantly b for a model.
+No rewrite is stated, so b is final (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+finals = ['Lblb{}()']

@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8180-eqprio4-premise-cycle.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   At each N, take X = N in the priority 40 equation.
+#   The variable denotes one element and the literal 0 denotes itself, so both memberships hold (kk:t750-element-variable (2)-(3), kk:t746-definedness-equality-membership (1)).
+#   Its premise is top, so A_50 holds at (N, 0) regardless of the value of g(s(N)) (kk:t12-eq-priority-owise [ruling.kore] bullets 4-6).
+#   The priority 50 equation for d imposes no constraint and division by zero is empty as required at 40 (kk:t31-int-division (3)).
+#   Take s to be successor and g constantly 9 for a model.
+#   In every model the sole defining equation for g gives g(0) = 9 and no rewrite can step from it (kk:t06-final-configuration (1)).
+
+[inputs]
+DEF = { "$file" = "c8180-eqprio4-premise-cycle.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortI\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\"))))" } }]

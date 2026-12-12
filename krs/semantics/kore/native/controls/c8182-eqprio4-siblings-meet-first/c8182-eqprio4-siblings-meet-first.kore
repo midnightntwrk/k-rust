@@ -1,0 +1,38 @@
+[]
+module BASE
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  hooked-symbol Lbld{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.tdiv")]
+  symbol Lblg{}() : SortI{} [function{}()]
+  symbol Lblr{}() : SortI{} [function{}()]
+  sort SortK{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-symbol Lbleqk{}(SortK{},SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  symbol Lbla{}() : SortK{} []
+  symbol Lblb{}() : SortK{} []
+  axiom{R} \exists{R}(V:SortK{}, \equals{SortK{},R}(V:SortK{}, Lbla{}())) []
+  axiom{R} \exists{R}(V:SortK{}, \equals{SortK{},R}(V:SortK{}, Lblb{}())) []
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(\dv{SortI{}}("-7"), \dv{SortI{}}("0")), Lblg{}())) []
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblg{}(), \dv{SortI{}}("9"))) []
+endmodule []
+
+module MEET
+  import BASE []
+  axiom{R} \implies{R}(
+    \equals{SortB{},R}(Lbleqk{}(Lbla{}(), Lblb{}()), \dv{SortB{}}("true")),
+    \equals{SortI{},R}(Lbld{}(\dv{SortI{}}("-7"), \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("40")]
+endmodule []
+
+module RESIDUAL
+  import BASE []
+  axiom{R} \implies{R}(
+    \equals{SortI{},R}(Lblr{}(), Lblr{}()),
+    \equals{SortI{},R}(Lbld{}(\dv{SortI{}}("-7"), \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("39")]
+  axiom{R} \implies{R}(
+    \equals{SortI{},R}(Lblr{}(), Lblr{}()),
+    \equals{SortI{},R}(Lbld{}(\dv{SortI{}}("-7"), \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("40")]
+endmodule []
+
+module MAIN
+  import RESIDUAL []
+  import MEET []
+endmodule []
