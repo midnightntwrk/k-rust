@@ -1,0 +1,10 @@
+[]
+module MAIN
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(V:SortS{},\equals{SortS{},R}(V:SortS{},Lbla{}())) []
+  axiom{R} \exists{R}(V:SortS{},\equals{SortS{},R}(V:SortS{},Lblb{}())) []
+  axiom{R} \implies{R}(\top{R}(),\equals{SortS{},R}(Lblf{}(\and{SortS{}}(\and{SortS{}}(Lbla{}()),Lbla{}())),Lblb{}())) []
+endmodule []

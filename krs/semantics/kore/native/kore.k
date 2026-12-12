@@ -1542,15 +1542,20 @@ module KORE-NATIVE
   // elemNorm(P): P with every \and that oneConjOk reads, at P and below every symbol, replaced by
   // its one conjunct, and every \and of \top alone by \top{S}() (EQPRIO3). It denotes what P does at
   // every valuation: \top{S} is the meet's unit, so each replaced \and denotes its one conjunct or
-  // the carrier, and an application's value is a function of its arguments' sets. An \and of two or
-  // more conjuncts other than \top stays as written with its operands unread, so a reader that
-  // takes a term as one element still meets it and refuses it. oneConj's conjunct is no \and
-  // (conjOf flattens every nested \and), so the walk ends.
+  // the carrier, and an application's value is a function of its arguments' sets.
+  // EQPRIO4 (R8A-05): rebuild a remaining intersection from its flattened operands in binary
+  // form for ctorTerm and match. Keep every occurrence, so a reader requiring one element
+  // still sees the intersection. Each operand is a proper subpattern and the tail shortens.
   syntax KorePattern  ::= elemNorm(KorePattern)     [function, total, symbol(elemNorm)]
+                        | elemMeet(KoreSort, List) [function, total, symbol(elemMeet)]
   syntax KorePatterns ::= elemNormAll(KorePatterns) [function, total, symbol(elemNormAll)]
   rule elemNorm(\and { S:KoreSort } ( Ps:KorePatterns ))
-    => #if oneConjOk(\and { S } ( Ps )) #then elemNorm(oneConj(\and { S } ( Ps )))
-       #else #if conjNoTop(\and { S } ( Ps )) ==K .List #then \top { S } ( ) #else \and { S } ( Ps ) #fi #fi
+    => elemMeet(S, conjNoTop(\and { S } ( Ps )))
+  rule elemMeet(S:KoreSort, .List) => \top { S } ( )
+  rule elemMeet(S:KoreSort, ListItem(P:KorePattern) L)
+    => #if L ==K .List #then elemNorm(P)
+       #else \and { S } ( `kore'Patterns`(elemNorm(P), `kore'Patterns`(elemMeet(S, L), .KorePatterns)) ) #fi
+  rule elemMeet(S:KoreSort, ListItem(_) L) => elemMeet(S, L) [owise]   // unreachable: conjNoTop holds patterns
   rule elemNorm(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, elemNormAll(Ps))
   rule elemNorm(P:KorePattern) => P [owise]
   rule elemNormAll(.KorePatterns) => .KorePatterns
@@ -15211,9 +15216,9 @@ module KORE-NATIVE
   rule sizeOfVals(_) => 0 [owise]
 
   // The combination of two answers that are no value, as commuting operands give them. Case by case:
-  //   - a parameter to fork on comes first: the run forks there, each reading evaluates both
-  //     operands again, and the combination is made under each; two forks keep the first, and
-  //     the other is met again in each branch;
+  //   - a parameter with a reading comes first: the run forks there and evaluates both operands
+  //     again. A meet with no reading can only split at a step's right side. At the start or in a
+  //     requires it would end the run before a reading could settle the judgement (section 8).
   //   - an unsupported answer beside anything else but a settled no model (below) is unsupported:
   //     the other operand's answer (the interim no model, evNoModel, among them) may not stand where
   //     a construct is not read;
@@ -15235,14 +15240,14 @@ module KORE-NATIVE
   //     ticket, noModelEnd; NOMODELSET: an end's no model is the Set of the settled entries that rule
   //     it, and both operands' entries rule a no model the run reaches).
   // Why the order of the walk cannot change the end. Read the answers met as a pair (Ids, t): Ids
-  // the Set of settled no-model ids met, t the worst of the other answers (a fork 7, a ticket 5,
+  // the Set of settled no-model ids met, t the worst of the other answers (a fork 8, a meet 7, a ticket 5,
   // the interim no model 4, an unwritable value 1), and the end nomodel(Ids) where Ids is
   // not empty, else t. The union is a join, the worst ticket is a max of ranks with each rank's ties
   // joined (ticketBefore's least, unwritableBefore's least), and a product of
   // joins is a join; the end ignores t once Ids is not empty, and the union of a non-empty Set is
   // not empty, so evNoModelAt(Ids) stands for every (Ids, t) with Ids non-empty and worseEv computes
   // the product's join on these representatives. A fork is above all of it (the run forks and meets
-  // the rest again under each reading). Not a join, and outside the pair: two forks, two answers of
+  // the rest again under each reading). Not a join, and outside the pair: two requests of one rank, two answers of
   // rank 1 that are not both unwritable, and two of rank 0, which keep the first (the owise rule).
   // The stops of t409's live classes combine by the same cases (stopsOfClasses, below). Every
   // caller of worseEv (the conjuncts of a premise, jAnd; the disjuncts of a right side, unionEv; an
@@ -15251,7 +15256,10 @@ module KORE-NATIVE
   // settled no model first: it holds of the whole theory under Sg, so it holds whichever operand,
   // branch or class met it, and whatever the others answer.
   syntax Int ::= evRank(EvRes) [function, total, symbol(evRank)]
-  rule evRank(evNeeds(_, _)) => 7
+  // EQPRIO4 (R8A-03/04): keep a request at its rank throughout the fold. In particular, a
+  // residual mark lets the run reconsider a disjunction or a sibling set before asking a meet.
+  // Turning a pair into a ticket here would let a third request outrank that pair.
+  rule evRank(evNeeds(_, Rds)) => #if Rds ==K .List #then 7 #else 8 #fi
   rule evRank(evStop(A:Answer)) => #if isUnsupported(A) #then 5 #else 1 +Int whyRank(why(A)) #fi
   rule evRank(evNoModel) => 4
   // Every settled no model ranks 6, above every ticket and below a fork (WORSEUNION2, above), so two
@@ -17105,7 +17113,7 @@ module KORE-NATIVE
   rule withEqualities(Cx, Sg, Stk, Vs:KorePatterns, Qs, R) => equalities(Cx, Sg, Stk, Vs, Qs, R, R =/=K evNoMember)
   rule equalities(_, _, _, _, .List, R, _) => R
   rule equalities(Cx, Sg, Stk, Vs:KorePatterns, ListItem(E:EqAx) Es, R, B)
-    => equalities(Cx, Sg, Stk, Vs, Es, against(Cx, R, oneOf(Cx, eqValue(Cx, Sg, Stk, E, rankedJd(Cx, Sg, Stk, E, jdgEq(Cx, Sg, Stk, E, Vs)))), B), B)
+    => equalities(Cx, Sg, Stk, Vs, Es, against(Cx, R, oneOf(Cx, eqValue(Cx, Sg, Stk, E, rankedJd(Cx, Sg, Stk, E, Vs))), B), B)
   rule against(_, R, evNoMember, _) => R
   rule against(_, evNoMember, U, _) => U requires U =/=K evNoMember
   rule against(Cx, vals(W), vals(U), Ruled) => agreed(sameSets(cxFa(Cx), vals(W), vals(U)), vals(W), Ruled)
@@ -19870,32 +19878,45 @@ module KORE-NATIVE
   // A_p open too: the hook sentence's ticket. Either way the equality is used as a fact only where
   // A_p is decided false (EQPRIO; before, the written premise alone was read here, and a withdrawn
   // g() = d(-7, 0) met g's own value as a no model).
-  syntax EqJd ::= rankedJd(Ctx, Map, List, EqAx, EqJd)                   [function, total, symbol(rankedJd)]
+  syntax EqJd ::= rankedJd(Ctx, Map, List, EqAx, KorePatterns)           [function, total, symbol(rankedJd)]
+                | rankedAt(Ctx, Map, List, Int, KorePattern, KorePatterns, KorePatterns, EqJd) [function, total, symbol(rankedAt)]
                 | rankedBy(Ctx, Map, List, Map, KorePattern, HbRk)       [function, total, symbol(rankedBy)]   // .., Th, f(T1..Tn), its rank
                 | rankedArgs(Ctx, Map, List, Map, KorePatterns, List)    [function, total, symbol(rankedArgs)]   // .., f's arguments at Th, the siblings
                 | rankedSibs(Ctx, Map, List, Map, KorePatterns, List, EqJd) [function, total, symbol(rankedSibs)]   // .., the arguments' values, the siblings left, a stop met
-  // EQPRIO3 (Astra VEQPRIO2-02): A_p is judged by evaluating the siblings' premises, which may apply
-  // the very symbol whose equality is being restricted, at another argument each time (g(s(X)) in a
-  // premise of the restriction of g(N) = ..): the stack's test of one application repeated
-  // (applyBy) never meets it, and the evaluation would not end. The axiom's place is put on the
-  // stack while its restriction is judged (rankMark), and a restriction of the same axiom met
-  // again inside that judgement is the cycle's ticket: A_p is left open there, never decided. Each
-  // nested judgement holds a place no enclosing one holds, so their depth is at most the number of
-  // equation axioms.
+  // Either the written premise (R8A-02) or a smaller sibling's premise (VEQPRIO2-02) can
+  // apply g at a fresh argument each time. Mark the axiom's place before judging either.
+  // Each nested judgement then holds a place no enclosing one holds. Re-entry gives no
+  // verdict on the premise. The mark is local to this judgement, including all its splits.
   syntax RankMark ::= rankMark(Int) [symbol(rankMark)]
-  rule rankedJd(_, _, Stk, eqn(I, _, _, _, _, _), eqHolds(_)) => eqStop(evStop(unsupported(ticketCycle()))) requires rankMark(I) in Stk
-  rule rankedJd(_, _, Stk, eqn(I, _, _, _, _, _), eqAll(_)) => eqStop(evStop(unsupported(ticketCycle()))) requires rankMark(I) in Stk
-  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqHolds(Th)) => rankedBy(Cx, Sg, Stk ListItem(rankMark(I)), Th, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)))
+  rule rankedJd(_, _, Stk, eqn(I, _, _, _, _, _), _) => eqStop(evStop(unsupported(ticketCycle()))) requires rankMark(I) in Stk
+  rule rankedJd(Cx, Sg, Stk, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Vs:KorePatterns)
+    => rankedAt(Cx, Sg, Stk ListItem(rankMark(I)), I, Q, Ts, Vs,
+         jdgEq(Cx, Sg, Stk ListItem(rankMark(I)), eqn(I, F, Ts, P, Q, As), Vs))
     requires notBool rankMark(I) in Stk
+  rule rankedJd(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]   // as jdgEq at a non-equation
+  rule rankedAt(Cx, Sg, Stk, I, Q:KorePattern, _, _, eqHolds(Th))
+    => rankedBy(Cx, Sg, Stk, Th, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)))
   // EQPRIO2 (Astra EQPRIO-02): a written premise that holds at several valuations (eqAll: two or
   // more splits of a collection pattern, eqJoin) is restricted at each of them, as at one: A_p reads
   // f's arguments under that valuation, and the splits may bind them differently. Each valuation is
   // judged as eqHolds is above, and the verdicts are joined as the splits' are (eqJoin): the
   // valuations where A_p fails stay, those where it holds go, and a stop at any is the join's stop.
-  rule rankedJd(Cx, Sg, Stk, eqn(I, _, _, _, Q:KorePattern, _), eqAll(L))
-    => eqJoin(rankedEach(Cx, Sg, Stk ListItem(rankMark(I)), Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)), L), .List)
-    requires notBool rankMark(I) in Stk
-  rule rankedJd(_, _, _, _, J) => J [owise]
+  rule rankedAt(Cx, Sg, Stk, I, Q:KorePattern, _, _, eqAll(L))
+    => eqJoin(rankedEach(Cx, Sg, Stk, Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I)), L), .List)
+  // P and not A_p fails wherever A_p holds, even if P recurses. Every match of g(Ts)
+  // at Vs fixes each direct variable argument to its corresponding singleton. Use only
+  // these bindings. rankedArgsBy requires the resulting hook arguments to be ground
+  // elements, so no further binding from P can change them. Only a witnessed withdrawal
+  // settles the judgement here. No result of this test can establish P.
+  rule rankedAt(Cx, Sg, Stk, I, Q:KorePattern, Ts:KorePatterns, Vs:KorePatterns, eqStop(evStop(unsupported(T))))
+    => #if rankedBy(Cx, Sg, Stk, directBindings(cxFa(Cx), Ts, Vs, .Map), Q, eqRankOff(cxEqOff(Cx), I, eqRankAt(cxEx(Cx), Q, I))) ==K eqFails
+       #then eqFails #else eqStop(evStop(unsupported(T))) #fi
+    requires T ==String ticketCycle()
+  rule rankedAt(_, _, _, _, _, _, _, J) => J [owise]
+  syntax Map ::= directBindings(Facts, KorePatterns, KorePatterns, Map) [function, total, symbol(directBindings)]
+  rule directBindings(Fa, `kore'Patterns`(X:KorePattern, Ts:KorePatterns), `kore'Patterns`(V:KorePattern, Vs:KorePatterns), Th)
+    => directBindings(Fa, Ts, Vs, #if isElemVar(X) andThenBool valuesIn(Fa, V) ==K noWhy #then Th:Map [ X <- V ] #else Th #fi)
+  rule directBindings(_, _, _, Th) => Th [owise]
   syntax List ::= rankedEach(Ctx, Map, List, KorePattern, HbRk, List) [function, total, symbol(rankedEach)]   // .., f(T1..Tn), its rank, the valuations
   rule rankedEach(_, _, _, _, _, .List) => .List
   rule rankedEach(Cx, Sg, Stk, Q:KorePattern, Rk, ListItem(Th:Map) L) => ListItem(rankedBy(Cx, Sg, Stk, Th, Q, Rk)) rankedEach(Cx, Sg, Stk, Q, Rk, L)
@@ -19956,15 +19977,8 @@ module KORE-NATIVE
   rule rankedSib(eqAll(_), _) => eqFails
   rule rankedSib(eqFails, R) => R
   rule rankedSib(eqStop(_), eqFails) => eqFails
-  // Two siblings that each ask a different fact of the readings (two evNeeds, one rank, worseEv's
-  // owise keeping its first operand) leave A_p open on both; which fork comes first is no reading of
-  // the text, and the run after one fork may differ from the run after the other (Astra VEQPRIO2-05:
-  // a residual's fork withdrew the equality, an unstated meet's fork at the start ended in its
-  // ticket). So the restriction asks neither and A_p stays open: the hook-equation ticket, the same
-  // whatever order the siblings are written in (EQPRIO3). One fact asked by both is asked once.
-  rule rankedSib(eqStop(evNeeds(P1, L1)), eqStop(evNeeds(P2, L2))) => eqStop(evStop(unsupported(ticketHookEq())))
-    requires evNeeds(P1, L1) =/=K evNeeds(P2, L2)
-  rule rankedSib(eqStop(X), eqStop(Y)) => eqStop(worseEv(X, Y)) [owise]
+  // The siblings are a disjunction. Combine requests as jOr does inside a sibling (evRank).
+  rule rankedSib(eqStop(X), eqStop(Y)) => eqStop(worseEv(X, Y))
   rule rankedSib(eqStop(X), R) => eqStop(X) requires R =/=K eqFails andBool notBool rankedStop(R)
   syntax Bool ::= rankedStop(EqJd) [function, total, symbol(rankedStop)]
   rule rankedStop(eqStop(_)) => true

@@ -1,0 +1,13 @@
+# EQPRIO4, R8A-03 (K-DET). c8181 and c8182 exchange the declarations of RESIDUAL and MEET.
+module = "MAIN"
+argument = '''
+Both modules are imported in both presentations.
+The priority 39 test r() = r() compares a set with itself, even if empty (kk:t746-definedness-equality-membership (1)).
+Thus at (-7, 0) the priority 50 equation for d is withdrawn, whatever either priority 40 equation tests (kk:t12-eq-priority-owise [ruling.kore] bullets 4-6).
+All smaller conclusions agree with division by zero being empty (kk:t31-int-division (3)).
+A model takes r empty, g equal to 9, a and b distinct singletons and eqk element equality (kk:t32-keq-ite (1)-(2)).
+Every model gives g() = 9 by its own equation, final since no rewrite is stated (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']

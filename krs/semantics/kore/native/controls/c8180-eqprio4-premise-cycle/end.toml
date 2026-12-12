@@ -1,0 +1,13 @@
+# EQPRIO4, R8A-02 (T2). The mirrored equation's own premise calls g at a larger argument.
+module = "MAIN"
+argument = '''
+At each N, take X = N in the priority 40 equation.
+The variable denotes one element and the literal 0 denotes itself, so both memberships hold (kk:t750-element-variable (2)-(3), kk:t746-definedness-equality-membership (1)).
+Its premise is top, so A_50 holds at (N, 0) regardless of the value of g(s(N)) (kk:t12-eq-priority-owise [ruling.kore] bullets 4-6).
+The priority 50 equation for d imposes no constraint and division by zero is empty as required at 40 (kk:t31-int-division (3)).
+Take s to be successor and g constantly 9 for a model.
+In every model the sole defining equation for g gives g(0) = 9 and no rewrite can step from it (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']

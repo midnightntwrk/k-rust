@@ -1,0 +1,13 @@
+# EQPRIO4, R8A-04 (K-DET). c8183 and c8184 exchange the disjuncts of one premise.
+module = "MAIN"
+argument = '''
+The denotation of r() equals itself whether or not it contains an element (kk:t746-definedness-equality-membership (1)).
+Union with that true predicate is top in either order, even when a and b are distinct (kk:t745-propositional-connectives-quantifiers (2)).
+The priority 40 equation therefore applies at (-7, 0), withdrawing the priority 50 equation for d (kk:t12-eq-priority-owise [ruling.kore] bullets 4-6).
+Its conclusion holds by kk:t31-int-division (3).
+Take r empty, g equal to 9, a and b distinct singletons and eqk element equality (kk:t32-keq-ite (1)-(2)) for a model.
+In every model the equation for g gives 9 and there is no rewrite (kk:t06-final-configuration (1)).
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']
