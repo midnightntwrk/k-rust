@@ -1,0 +1,17 @@
+# The end the native kore.k must give the control c8062-ctlland-setaudit-cond-split-seen-concat
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "CTRL-SETAUDIT-COND-SPLIT-SEEN-CONCAT"
+argument = '''
+Let P say that p(3) is true.
+By kk:t14-total-no-equation (1)-(3), p(3) has one Boolean value fixed within a model, with both choices possible.
+By kk:t02-step-successors (1)-(3) go reaches both m and n.
+Under P the priority 50 rules send each to the other, excluding both 200 rules.
+There is then no final by kk:t06-final-configuration (1).
+Otherwise both 50 guards fail, m reaches c and n reaches d, and no rule applies at either disjoint constant.
+Thus kk:t423-unstated-fact-conditional-end (5) gives both finals under the same negated guard.
+'''
+
+[[end]]
+finals = ['\and{SortS{}}(Lblc{}(), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblp{}(\dv{SortN{}}("3")), \dv{SortB{}}("true"))))', '\and{SortS{}}(Lbld{}(), \not{SortS{}}(\equals{SortB{}, SortS{}}(Lblp{}(\dv{SortN{}}("3")), \dv{SortB{}}("true"))))']

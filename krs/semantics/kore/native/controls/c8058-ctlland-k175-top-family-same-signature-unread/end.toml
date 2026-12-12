@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c8058-ctlland-k175-top-family-same-signature-unread
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "CTRL-K175-TOP-FAMILY-SAME-SIGNATURE-UNREAD"
+argument = '''
+The attribute on top names q and p as a family by kk:t407-overload-uncovered [ruling.kore] (2).
+Both signatures are I to E, so neither is strictly more specific and the one tuple supplies its own meet.
+All arguments are uncovered by t407 (1), leaving no covered case for kk:t197-overload-ctor.
+Under overload-equal, t407 (5) separates every q-term from the strict lower image of I.
+The written injectivity of w therefore excludes the only rule, so the start is final by kk:t06-final-configuration (1).
+Three distinct E elements for q(one), p(one) and the injection satisfy the facts.
+Under covered-only the injection can instead equal q(one), preserving the written q,p separation and the cover, in which case r(one) is reached.
+'''
+
+[[end]]
+open = ["kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['Lblw{}(inj{SortI{}, SortE{}}(Lblone{}()))']
+defaults = { overload-uncovered-arguments = "overload-equal" }
