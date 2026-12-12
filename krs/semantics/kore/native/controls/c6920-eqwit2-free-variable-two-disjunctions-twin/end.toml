@@ -1,0 +1,12 @@
+# The end the native kore.k must give the control c6920-eqwit2-free-variable-two-disjunctions-twin (README.md,
+# "Controls"; EQWIT2, astra EQWIT-01). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6920-EQWIT2-FREE-VARIABLE-TWO-DISJUNCTIONS-TWIN"
+argument = '''
+The text: c5591-eqtwice-args-twice-below-ctor (go, c and e constructors with their written one-value and apartness axioms, N hooked INT.Int), go => e(g(c(0), c(5))), g(Y, Z) = 0 [owise], and e1: g(X, Z) = 1 at number 50 under (((X in U) and (U in Y)) or bottom) and (((Z in Y) and top) or bottom), U and Y free, all of sort S: c6919 with its first inner conjunction's operands swapped.
+{e(0)}, as c6919 argues (kk:t11-eq-applies, kk:t750-element-variable, kk:t745-propositional-connectives-quantifiers, kk:t746-definedness-equality-membership, kk:t12-eq-priority-owise, kk:t06-final-configuration): \and commutes.
+What kore.k reaches. As c6919: the ticket KK-WAVE0-S2-UNBOUND-VAR. Main 5ac74ce822 and EQWIT answered {e(1)}, a wrong value (measured, astra EQWIT-01).
+'''
+
+[[end]]
+finals = ['''Lble{}(\dv{SortN{}}("0"))''']

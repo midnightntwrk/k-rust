@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c6914-eqwit-rhs-exists-not-witness (README.md,
+# "Controls"; EQWIT, a8's zoom-out ZOOM-02). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6914-EQWIT-RHS-EXISTS-NOT-WITNESS"
+argument = '''
+The text: sort S, constants a and c, f a function into S; written sentences state that a and c
+have one value each, and the axiom \not(a and c) states that they are apart. The one equation is f(X) = c and E under \top, E = \exists Y. \not(Y = X and \top), a
+predicate on the right side. The start is f(a).
+{c()}. At X = a's element (kk:t750-element-variable (3)), E denotes the union over every element y
+of S of the complement of what (y = a and \top) denotes (kk:t750-element-variable (4);
+kk:t745-propositional-connectives-quantifiers). y = a holds only at y = a's element
+(kk:t746-definedness-equality-membership (1)); at y = c's element, apart from a's, it fails, its
+complement is the whole carrier, and so is the union: E holds. c and E then denotes c's set
+(kk:t15-eq-ensures), and the equation gives f(a) = c, one element (its one-value sentence), final
+(kk:t06-final-configuration). Before EQWIT kore.k bound Y to a inside the \not and negated that
+success, so E failed and the end was empty (zoom-out ZOOM-02).
+What kore.k reaches. E's \not is judged after its scope's binding pass with Y's mark closed
+(EQWIT), so nothing under it binds Y, and Y, with no value, names the witness kore.k lacks (it does
+not range over S's carrier): KK-WAVE0-S2-EXISTS-WITNESS, sound.
+'''
+
+[[end]]
+finals = ['''Lblc{}()''']

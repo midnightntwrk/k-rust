@@ -1,0 +1,12 @@
+# The end the native kore.k must give the control c6923-eqwit2-sibling-binders-witness-first (README.md,
+# "Controls"; EQWIT2, astra EQWIT-04). Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C6923-EQWIT2-SIBLING-BINDERS-WITNESS-FIRST"
+argument = '''
+The text: c3622-rename3-exists-witness-premise (a, c and f of sort S, f a function, a and c one value each), start f(a()), and the one equation f(X) = c() under \exists Y. (A and B), A = \exists U. (U = X and Y = U), B = \exists U. (U = X).
+{c()}. For every X take Y = X, and each U = X on its own (kk:t750-element-variable (2)-(4), kk:t746-definedness-equality-membership (1), kk:t745-propositional-connectives-quantifiers (2)): the premise holds, the equation gives c() (kk:t11-eq-applies), and no rewrite applies (kk:t06-final-configuration).
+What kore.k reaches. A and B bind U, one name, so neither is merged into Y's scope (EQWIT2, kore.k exBindsIn): each is its own scope, judged after Y's binding pass with Y's mark closed, so Y names the witness kore.k lacks, KK-WAVE0-S2-EXISTS-WITNESS, sound, in either order (c6924). EQWIT merged whichever came first and answered {c()} here and the ticket in c6924 (measured, astra EQWIT-04).
+'''
+
+[[end]]
+finals = ['''Lblc{}()''']

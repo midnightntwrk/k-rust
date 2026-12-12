@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c6918-eqwit-exists-sibling-binders-one-name (README.md,
+# "Controls"; EQWIT, the merge guard of rule eqwit-exists-merge). Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C6918-EQWIT-EXISTS-SIBLING-BINDERS-ONE-NAME"
+argument = '''
+The text: SortI hooked INT.Int, SortB hooked BOOL.Bool, f from SortB, SortB to SortI a function. Two
+equations: f(X, Z) = 1 under \exists Y. ((\exists U. U = X) and (\exists U. U = Z)), all element
+variables of SortB; and f(X, Z) = 0 under \top at priority 60. The start is f(false, true).
+{1}. The two binders of U are two variables: each binds the occurrence in its own body
+(kk:t750-element-variable (4)). At X = false, Z = true (kk:t750-element-variable (3)) the first
+conjunct holds (u = false) and so does the second (u = true) (kk:t746-definedness-equality-membership
+(1)); Y occurs nowhere, so the premise is their meet at any y, the whole carrier
+(kk:t745-propositional-connectives-quantifiers). The first equation gives f(false, true) = 1
+(kk:t11-eq-applies), which the rank-60 equation does not override (kk:t12-eq-priority-owise); 1 is
+final (kk:t06-final-configuration).
+What kore.k reaches. The first \exists U is merged into Y's scope; the second is not (a mark for U is
+already in the scope, rule eqwit-exists-merge), so it is judged as its own scope and binds its own U
+to true. Merging both would give U one value for both and fail at X /= Z: a wrong 0.
+'''
+
+[[end]]
+finals = ['''\dv{SortI{}}("1")''']
