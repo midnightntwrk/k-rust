@@ -1,0 +1,32 @@
+module = "OVL-BRIDGE"
+argument = '''
+R9-OVL-01. By kk:t407-overload-uncovered [ruling.kore] (2), the attribute on the one-value
+sentence for seed puts P and M in one family. It states no restriction equating their terms.
+Together with the three written restrictions this gives one component L,R,M,P,N. Although
+V and W meet at U, U and Z meet at D with no member there. Thus [default] selects covered-only.
+kk:t396-ctor-attribute-alone [ruling.kore] (4) gives neither d nor f separation from M.
+The stronger overload-equal would separate both from the least member M, leaving d final.
+Take singleton argument sorts with the unique injections. With S = {d,f}, interpret every
+member constantly d. The three equalities hold, and d steps to f alone, which is final.
+With S = {d,f,m} and every member constantly m, d is final. Both satisfy generation, since
+seed and its injections generate the argument sorts and M supplies m in the second model.
+Constantly f in the first carrier is also possible, so f need not itself be final.
+Let H be the union of M's instances. By kk:t02-step-successors (1)-(2) each element in H
+steps to f and only f. By kk:t06-final-configuration (1)-(2) exactly the elements outside H
+are final. Thus keep d outside H and f outside H when d meets H, including the case where
+f steps to itself and contributes nothing (kk:t423-unstated-fact-conditional-end (5), (6)(ii)).
+The start d and successor f are functional constructors with no written one-value axioms.
+kk:t397-functional-attribute-alone and kk:t400-ctor-functional each give them one element
+by default. With stated-laws-only and at-least-one together the count can vary, including
+two distinct f successors when M is constantly d. Both count points therefore bear.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lbld{}(), \not{SortS{}}(\exists{SortS{}}(X:SortU{}, LblM{}(X:SortU{}))))''',
+  '''\and{SortS{}}(Lblf{}(), \not{SortS{}}(\exists{SortS{}}(X:SortU{}, LblM{}(X:SortU{}))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbld{}(), \exists{SortS{}}(X:SortU{}, LblM{}(X:SortU{})))))''',
+]
+defaults = { overload-uncovered-arguments = "overload-equal-covered-only", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

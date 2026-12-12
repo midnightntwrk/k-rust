@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 2024; inside 1129, outside 552, unjudged 343.
+# Programs: 2028; inside 1129, outside 554, unjudged 345.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -11303,6 +11303,44 @@ reasons = [
 [[program]]
 id = "native/controls/c840-selfcyc-self-application-final"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c8401-r9ovl-family-bridge"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 5, first = "unstated-fact (apart) at OVL-BRIDGE#10: LblL, LblN" },
+  { kind = "overload-member-fact", count = 11, first = "overload-member-fact (apart) at OVL-BRIDGE#8: Lbld, LblL" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at OVL-BRIDGE#8: SortS{}, LblL, LblR, LblP" },
+]
+
+[[program]]
+id = "native/controls/c8402-r9ovl-diagonal"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-value) at OVL-DIAGONAL#9: LblL" },
+  { kind = "injection-not-unique", count = 1, first = "injection-not-unique at OVL-DIAGONAL#4: inj, inj2" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at OVL-DIAGONAL#5: SortV{}, Lblm" },
+  { kind = "law-on-constructor", count = 1, first = "law-on-constructor at OVL-DIAGONAL#7: Lblm" },
+  { kind = "fact-in-unread-axiom", count = 1, first = "fact-in-unread-axiom (one-value) at OVL-DIAGONAL#8: LblQ, OVL-DIAGONAL#14" },
+  { kind = "overload-member-fact", count = 6, first = "overload-member-fact (one-way) at OVL-DIAGONAL#8: LblQ" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (overload) at OVL-DIAGONAL#14" },
+]
+
+[[program]]
+id = "native/controls/c8403-r9ovl-alias-binary"
+verdict = "unjudged"
+reasons = [
+  { kind = "overload-member-fact", count = 6, first = "overload-member-fact (apart) at OVL-SIBLINGS#4: Lblc, LblQ" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at OVL-SIBLINGS#4: SortE{}, LblQ" },
+]
+
+[[program]]
+id = "native/controls/c8404-r9ovl-alias-flat"
+verdict = "unjudged"
+reasons = [
+  { kind = "overload-member-fact", count = 6, first = "overload-member-fact (apart) at OVL-SIBLINGS#4: Lblc, LblQ" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at OVL-SIBLINGS#4: SortE{}, LblQ" },
+]
 
 [[program]]
 id = "native/controls/c85-kplain-apart-unstated"
