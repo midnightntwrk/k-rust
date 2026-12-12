@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 757 (p3 349, ticket-value 408).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 771 (p3 349, ticket-value 422).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -730,6 +730,9 @@ programs = [
   { program = "native/controls/c7907-collwrite5-map-remove-all/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7908-collwrite5-map-update-all/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7909-collwrite5-map-inclusion/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7936-endkind5-held-app-nested-apart/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7938-endkind5-shadowed-argument/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7939-endkind5-empty-list-other-sort/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c796-kd790-t790-endian-swapped/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c797-kd790-t790-sign-swapped/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c798-kd790-t790-id-renamed/kore-k.toml", why = "ticket-value" },
@@ -744,6 +747,17 @@ programs = [
   { program = "native/controls/c810-kdfloat7-t143-infinity-rest/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c811-kdfloat7-unnamed-defined/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", why = "ticket-value" },
   { program = "native/controls/c811-kdfloat7-unnamed-defined/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8110-naming4-unit-void/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8111-naming4-nested-left/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8112-naming4-nested-right/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8114-naming4-injected-generator/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8115-naming4-mid-generator/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8181-eqprio4-siblings-residual-first/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8182-eqprio4-siblings-meet-first/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8183-eqprio4-disjunction-residual-first/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8184-eqprio4-disjunction-meet-first/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8185-eqprio4-intersection-binary/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c8186-eqprio4-intersection-unary/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c83-sameends-set-orders/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c834-kdfloat9-range-total-unnamed/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c835-kdfloat9-range-total-defined/kore-k.t03-applied-rule-blocks.undefined-rhs-does-not-block.toml", why = "ticket-value" },
