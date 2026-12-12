@@ -19554,7 +19554,15 @@ module KORE-NATIVE
   rule rankedSib(eqAll(_), _) => eqFails
   rule rankedSib(eqFails, R) => R
   rule rankedSib(eqStop(_), eqFails) => eqFails
-  rule rankedSib(eqStop(X), eqStop(Y)) => eqStop(worseEv(X, Y))
+  // Two siblings that each ask a different fact of the readings (two evNeeds, one rank, worseEv's
+  // owise keeping its first operand) leave A_p open on both; which fork comes first is no reading of
+  // the text, and the run after one fork may differ from the run after the other (Astra VEQPRIO2-05:
+  // a residual's fork withdrew the equality, an unstated meet's fork at the start ended in its
+  // ticket). So the restriction asks neither and A_p stays open: the hook-equation ticket, the same
+  // whatever order the siblings are written in (EQPRIO3). One fact asked by both is asked once.
+  rule rankedSib(eqStop(evNeeds(P1, L1)), eqStop(evNeeds(P2, L2))) => eqStop(evStop(unsupported(ticketHookEq())))
+    requires evNeeds(P1, L1) =/=K evNeeds(P2, L2)
+  rule rankedSib(eqStop(X), eqStop(Y)) => eqStop(worseEv(X, Y)) [owise]
   rule rankedSib(eqStop(X), R) => eqStop(X) requires R =/=K eqFails andBool notBool rankedStop(R)
   syntax Bool ::= rankedStop(EqJd) [function, total, symbol(rankedStop)]
   rule rankedStop(eqStop(_)) => true
