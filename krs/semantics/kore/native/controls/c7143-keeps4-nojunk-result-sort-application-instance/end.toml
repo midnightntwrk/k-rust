@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c7143-keeps4-nojunk-result-sort-application-instance
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C7143-KEEPS4-NOJUNK-RESULT-SORT-APPLICATION-INSTANCE"
+argument = '''
+Lane KEEPS4 (V-KEEPS3 KEEPS3-05): c1940's text with Exp declared sort SortExp{A}, every use of SortExp{}
+written SortExp{SortInt{}} (call it E), and extra{A}(Int) : SortExp{A} carrying constructor{}() and
+functional{}(). Q and dblInt have no sort parameter. Write Q for dblExp, j for inj{Int, E}. As at c1940:
+Q(j(K0)) = j(dblInt(K0)), dblInt(I) = 2 *Int I, the rules (1) run(Q(V)) => done(0) and (2) run(W) => done(1)
+with owise{}(); the start is run(j(3)). The end turns on whether some v of E has Q(v) = j(3)
+(kk:t332-ovl-fun-lhs-int (2); kk:t04-rule-priority-owise); no injected integer has.
+A model with the preimage. extra{Int} is a generator of E, one per instance whose result sort is E
+(kk:t396-ctor-attribute-alone reason (14)). E the injected integers and elements v_n (n >= 1), extra{Int} a
+bijection from the integers onto the v_n; at every other A, SortExp{A} a copy of the integers by extra{A}.
+Q(j(i)) = j(2i), Q(v_1) = j(3), Q(v_(n+1)) = v_n: one to one, the cover holds, every element a finite term
+(kk:t710-ctor-terms-finite (1), (4)). With Q(v_1) = j(5), no preimage of j(3).
+In both models run(j(3)) steps by (1) or (2) alone and its successor is final (kk:t02-step-successors,
+kk:t06-final-configuration). The end is one list conditioned on what each model decides
+(kk:t423-unstated-fact-conditional-end (6)(ii); Q64), c7131's at E: {done(1)} unconditioned is false in the
+first model (OBLIGATIONS.md T3).
+What this control tells. A declared result sort with arguments reaches E at an instance; the coverage
+reader keeps only a plain E (kore.k section 3b, finPlainSort in ovlInvOf). Before KEEPS4 kore.k answered
+{done(1)} (measured, main ed94b4d824).
+'''
+
+[[end]]
+finals = [
+  '\and{SortPgm{}}(Lbldone{}(\dv{SortInt{}}("0")), \ceil{SortPgm{}, SortPgm{}}(\and{SortPgm{}}(Lblrun{}(inj{SortInt{}, SortExp{SortInt{}}}(\dv{SortInt{}}("3"))), \exists{SortPgm{}}(VarAlpha0:SortExp{SortInt{}}, Lblrun{}(LbldblExp{}(VarAlpha0:SortExp{SortInt{}}))))))',
+  '\and{SortPgm{}}(Lbldone{}(\dv{SortInt{}}("1")), \not{SortPgm{}}(\ceil{SortPgm{}, SortPgm{}}(\and{SortPgm{}}(Lblrun{}(inj{SortInt{}, SortExp{SortInt{}}}(\dv{SortInt{}}("3"))), \exists{SortPgm{}}(VarAlpha0:SortExp{SortInt{}}, Lblrun{}(LbldblExp{}(VarAlpha0:SortExp{SortInt{}})))))))',
+]
