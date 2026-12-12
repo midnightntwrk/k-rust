@@ -4892,10 +4892,15 @@ module KORE-NATIVE
   //     prefix binds (a Di at narrower arguments lists less than all of F's terms, so it lists F not);
   //   - every written pair B < S has a listed \exists X:A. inj{A,S}(X) with A = B or B < A < S in the
   //     closed relation (an element of B reaches S through A, kk:t298-inj-triangle-chains).
-  // Then every term of S is already one of the Di's: the family's term model, the members' terms at
-  // uncovered arguments kept apart from one another and from every other generator as overload-equal
-  // states, satisfies the sentence, which narrows no model the pick has and equates no member's term
-  // with any other. It is not counted. Where the generators are not complete the sentence states that
+  // Then every term of S built by a generator is already one of the Di's: the family's term model,
+  // the members' terms at uncovered arguments kept apart from one another and from every other
+  // generator as overload-equal states, satisfies the sentence, which equates no member's term with
+  // any other generator's. It is not counted. The sentence still narrows models: a symbol of result
+  // S that is no generator (kk:t396-ctor-attribute-alone reason (14)), as a function or an injection
+  // at a pair off the written relation (kk:t413-inj-no-subsort-pair (4)), has its values placed among
+  // the Di's by it, so a model where inj{S, S} names an element no Di holds is no model of it (V-KEEPS3
+  // KEEPS3-07). That narrowing gives such a symbol's values, not a member's, so the uncovered
+  // arguments' apartness this reader guards is untouched by it. Where the generators are not complete the sentence states that
   // every term of a left-out symbol (or an element of a sort below S no listed injection reaches) is
   // a listed generator's: an equation of terms that may be members' with other terms. It is counted
   // then, as every symbol it applies (ovlNjBy, asked only of a member the sentence
@@ -5596,26 +5601,63 @@ module KORE-NATIVE
   rule ovlInvRecord(ListItem(_) Ls, St, Fa, E, Eq) => ovlInvRecord(Ls, St, Fa, E, Eq) [owise]
   rule ovlInvOf(St, At, Sy, `kore'App`(Q:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), `kore'Patterns`(K:KorePattern, .KorePatterns)), .KorePatterns)),
                  `kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, `kore'Patterns`(K2:KorePattern, .KorePatterns)), .KorePatterns)), E, Eq)
-    => ovlInvItem(Q, I, S1, S2, invFactor(At, eqsAt(E, P), eqsAt(Eq, P)), ovlGenIn(St, Q, I, S1, S2) andBool ovlGensOnly(Sy, Q, I, S2, symIds(At)))
+    => ovlInvItem(Q, I, S1, S2, invFactor(At, eqsAt(E, P), eqsAt(Eq, P)),
+                  ovlGenIn(St, Q, I, S1, S2) andBool finPlainSort(At, S2) andBool ovlLowsOnly(S1, S2, subPairs(St)) andBool ovlGensOnly(Sy, Q, I, S2, symIds(At)))
     requires I ==K I2 andBool S1 ==K T1 andBool S2 ==K T2 andBool K ==K K2
   rule ovlInvOf(_, _, _, _, _, _, _) => noInvHit [owise]
-  // KEEPS3 (V-KEEPS2 KEEPS2-07): the no-junk sentence covers S2 by the images of Q and inj{S1, S2};
-  // the induction of [t332-terms-only] (kk:t332-ovl-fun-lhs-int [default]) also needs every finite
-  // term of S2 to be built from Q, the injection and finitely many bases, so that an element outside
-  // the injected values is Q^n(c) of a constant c, whose predecessor chain is periodic and never
-  // reaches an injected value. A declared symbol of result S2 (or of a sort-parameter result) with an
-  // argument, other than Q and the injection, names infinitely many elements by finite terms, e(i),
-  // which can form an infinite chain of Q-predecessors ending at an odd injected value: a model where
-  // Q(V) = inj(3) has a solution (kk:t710-ctor-terms-finite; control c7131). There the record's G
-  // is false and the match is not made apart. (Open, reported to a8: an injection inj{S3, S2} from a
-  // third sort is exempted with the injection symbol here.)
+  // KEEPS3 (V-KEEPS2 KEEPS2-07), KEEPS4 (V-KEEPS3 KEEPS3-01, -03 to -06): the no-junk sentence
+  // covers S2 by the images of Q and inj{S1, S2}. The induction of [t332-terms-only]
+  // (kk:t332-ovl-fun-lhs-int [default]) reads it with constructor-terms-finite's generated
+  // (kk:t710-ctor-terms-finite): every element of S2 is the value of a finite term of S2's
+  // generators, and where those are Q and inj{S1, S2} alone, induction on the term makes every
+  // element an injected value (Q(inj(i)) = inj(c * i)), so none is taken by Q to inj(n) at an n c
+  // does not divide. The cover is the written sentence, and it names Q and inj{S1, S2} as the
+  // generators; the text's other generators of S2 are those kk:t396-ctor-attribute-alone reason
+  // (14) counts (k-rust-a8, 2026-12-05): a symbol of result S2 carrying constructor{}(), at each
+  // instance of a sort-parametric one; an overload member at S2; an injection inj{S3, S2} along the
+  // written subsort relation; a domain value of S2. Each is read off a declaration, an attribute or
+  // the written relation, never off an occurrence: a model interprets every instance of a
+  // declaration, applied or not (control c7131's e is applied nowhere). Where the text has another
+  // generator (Q73, k-rust-a8 2026-12-12), its terms are further bases, and one of them can start an
+  // infinite chain of Q-predecessors ending at an odd injected value (e(i), inj{S3, S2}(v),
+  // seed{A}() at each A, a string literal), or with Q not single-valued even one constant can
+  // (Q(c) = {c, inj(3)}): a model where Q(V) = inj(n) has a solution. So G holds only where none can
+  // be another generator, read conservatively:
+  //   - S2 is plain (finPlainSort: no sort argument, no hook{}(), no hasDomainValues{}()), so it has
+  //     no domain values and no symbol whose declared result is a sort application with arguments
+  //     reaches it at an instance;
+  //   - every written subsort pair into S2, or into a sort variable (an axiom's sort parameters
+  //     range, Q71), is (S1, S2) (ovlLowsOnly): no injection from a third sort, the written pairs
+  //     read from the stated sentences, since the relation's own record (subPairsKey) is made later
+  //     (convWith);
+  //   - no declared symbol other than Q and the injection has the result S2 or a sort variable,
+  //     whatever its arity and whatever its attributes (ovlGensOnly): a nullary one too, since
+  //     finitely many bases leave the induction resting on Q's and each base's one value, which
+  //     nothing here reads. Counting a symbol that reason (14) makes no generator (a function, a
+  //     symbol with no constructor{}()) withholds the value and is sound.
+  // An instance of the injection that no written pair gives (inj{S2, S2}, inj{SortPgm, S2}, every one
+  // the declaration inj{From, To} has) is an ordinary symbol (kk:t413-inj-no-subsort-pair (4)), no
+  // generator under reason (14): its values are elements of S2, which generated makes values of
+  // finite terms of the generators, so it adds no base (rule [keeps4-off-relation-inj-no-generator];
+  // KEEPS4's Q74 (proposed), which narrows Q73's off-relation clause). Every kompiled text declares
+  // inj{From, To}, so read the other way no text would keep the induction, c1940 included. The
+  // alternative, every injection instance a generator, is that rule's right side false.
+  // G is computed from the stated sentences, the attributes and the declarations only, so that
+  // ovlInvRead's recomputation of ovlInvOf meets the stored record.
   syntax Bool ::= ovlGensOnly(Map, KoreSymbolId, KoreSymbolId, KoreSort, List) [function, total, symbol(ovlGensOnly)]
                 | ovlGenOk(KoreSymbolId, KoreSymbolId, KoreSort, KItem, KItem)  [function, total, symbol(ovlGenOk)]   // Q, I, S2, G, G's entry
+                | ovlLowsOnly(KoreSort, KoreSort, List)                          [function, total, symbol(ovlLowsOnly)]   // S1, S2, the written pairs
+                | ovlOffRelNoGen()                                               [function, total, symbol(ovlOffRelNoGen)]
+  rule [keeps4-off-relation-inj-no-generator]: ovlOffRelNoGen() => true
   rule ovlGensOnly(_, _, _, _, .List) => true
   rule ovlGensOnly(Sy, Q:KoreSymbolId, I:KoreSymbolId, S2:KoreSort, ListItem(G) L) => ovlGenOk(Q, I, S2, G, Sy:Map [ G ] orDefault G) andBool ovlGensOnly(Sy, Q, I, S2, L)
-  rule ovlGenOk(Q:KoreSymbolId, I:KoreSymbolId, S2:KoreSort, G, sym(_, As:KoreSorts, Res:KoreSort, _))
-    => G ==K Q orBool G ==K I orBool As ==K .KoreSorts orBool (Res =/=K S2 andBool notBool isKoreId(Res))
+  rule ovlGenOk(Q:KoreSymbolId, I:KoreSymbolId, S2:KoreSort, G, sym(_, _, Res:KoreSort, _))
+    => G ==K Q orBool (G ==K I andBool ovlOffRelNoGen()) orBool (Res =/=K S2 andBool notBool isKoreId(Res))
   rule ovlGenOk(_, _, _, _, _) => true [owise]
+  rule ovlLowsOnly(_, _, .List) => true
+  rule ovlLowsOnly(S1:KoreSort, S2:KoreSort, ListItem(subPair(A:KoreSort, B:KoreSort)) L)
+    => ((B =/=K S2 andBool notBool isKoreId(B)) orBool (A ==K S1 andBool B ==K S2)) andBool ovlLowsOnly(S1, S2, L)
+  rule ovlLowsOnly(S1:KoreSort, S2:KoreSort, ListItem(_) L) => ovlLowsOnly(S1, S2, L) [owise]
   rule ovlInvItem(Q:KoreSymbolId, I:KoreSymbolId, S1:KoreSort, S2:KoreSort, someFactor(C), G) => invHit(Q, I, S1, S2, C, G)
   rule ovlInvItem(_, _, _, _, noFactor, _) => noInvHit
   // P's one equation, kompile's unconditional form: P(X) with the premise \and(\top, \and(\in(X, Y), \top))
@@ -9458,8 +9500,22 @@ module KORE-NATIVE
   rule allSameAs(_, _, _) => cmpUndecided [owise]
   // Two finals ends: the same set where each covers the other. An end of another kind is a
   // totality guard (orderEndsBy compares finals alone, above).
+  // ENDKIND3 (Astra VENDKIND-09): covers reads each final as one element, which a term is (appTerm,
+  // its heads' one-value facts read by valuesIn) and a conditioned final is not: \and(b, \ceil(f()))
+  // denotes b's element where f() has one and nothing where it has none, and a sentence kore.k does not
+  // read (\equals(X, Y) at f's sort, with f() apart from the one constant) may leave it empty in every
+  // model. So where either end holds a final that is no term, the two are the same where they are one
+  // list (one pattern each denotes one set in every model) and otherwise not told; neither the
+  // refusal (some final in one and not the other) nor sameness is read from such a final.
   rule finalsCmp(Fa, finalsEnd(_, L1), finalsEnd(_, L2)) => cmpAnd(covers(Fa, L1, L2), covers(Fa, L2, L1))
+    requires finalTerms(L1) andBool finalTerms(L2)
+  rule finalsCmp(_, finalsEnd(_, L1), finalsEnd(_, L2)) => #if L1 ==K L2 #then cmpSame #else cmpUndecided #fi
+    requires notBool (finalTerms(L1) andBool finalTerms(L2))
   rule finalsCmp(_, _, _) => cmpUndecided [owise]
+  syntax Bool ::= finalTerms(List) [function, total, symbol(finalTerms)]
+  rule finalTerms(.List) => true
+  rule finalTerms(ListItem(X:KorePattern) L) => appTerm(X, true) andThenBool finalTerms(L)
+  rule finalTerms(_) => false [owise]
   rule covers(_, .List, _) => cmpSame
   rule covers(Fa, ListItem(X:KorePattern) L1, L2) => cmpAnd(elemIn(Fa, X, L2, cmpDiffer), covers(Fa, L1, L2))
   rule covers(_, _, _) => cmpUndecided [owise]

@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c7140-keeps4-nojunk-third-subsort-injection-generator
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C7140-KEEPS4-NOJUNK-THIRD-SUBSORT-INJECTION-GENERATOR"
+argument = '''
+Lane KEEPS4 (V-KEEPS3 KEEPS3-01, /artifacts/astra/vkeeps3/findings.toml): c1940's text with a sort Aux,
+box(Int) : Aux carrying constructor{}() and functional{}(), and Aux below Exp by a written subsort axiom
+(the one-value sentence of inj{Aux, Exp} with subsort{Aux, Exp}()). Exp's no-junk \or names Q and j alone.
+Write Q for dblExp, j for inj{Int, Exp}. As at c1940 and c7131: Q(j(K0)) = j(dblInt(K0)), dblInt(I) = 2 *Int I, and the rules (1) run(Q(V)) => done(0) and (2) run(W) => done(1) with owise{}(); the start is run(j(3)). The end turns on whether some v of Exp has Q(v) = j(3) (kk:t332-ovl-fun-lhs-int (2); kk:t04-rule-priority-owise); no injected integer has (Q(j(i)) = j(2 *Int i)).
+A model with the preimage. Aux a copy of the integers by box; Exp the injected integers and elements v_n
+(n >= 1), inj{Aux, Exp} a bijection from Aux onto the v_n; both injections one to one with disjoint images
+(no chain to impose a triangle; kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct (2)).
+Q(j(i)) = j(2i), Q(v_1) = j(3), Q(v_(n+1)) = v_n: Q total and one to one, every v_n in Q's image, so the
+no-junk \or holds; every element a finite term of Exp's generators, inj{Aux, Exp} along the written relation
+being one (kk:t396-ctor-attribute-alone reason (14); kk:t710-ctor-terms-finite (1), (4); Q73). With Q(v_1) =
+j(5) instead, no preimage of j(3).
+In both models run(j(3)) steps by (1) or (2) alone and its successor is final (run apart from done; kk:t02-step-successors, kk:t06-final-configuration). The end is one list conditioned on what each model decides (kk:t423-unstated-fact-conditional-end (6)(ii); Q64), c7131's: {done(1)} unconditioned is false in the first model (OBLIGATIONS.md T3).
+What this control tells. The coverage of [t332-terms-only] needs the cover to name every generator of Exp;
+an injection from a third sort along the written relation is one (kore.k section 3b, ovlLowsOnly). Before
+KEEPS4 kore.k answered {done(1)} (measured, main ed94b4d824): ovlGenOk passed the injection symbol at every
+instance.
+'''
+
+[[end]]
+finals = [
+  '\and{SortPgm{}}(Lbldone{}(\dv{SortInt{}}("0")), \ceil{SortPgm{}, SortPgm{}}(\and{SortPgm{}}(Lblrun{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3"))), \exists{SortPgm{}}(VarAlpha0:SortExp{}, Lblrun{}(LbldblExp{}(VarAlpha0:SortExp{}))))))',
+  '\and{SortPgm{}}(Lbldone{}(\dv{SortInt{}}("1")), \not{SortPgm{}}(\ceil{SortPgm{}, SortPgm{}}(\and{SortPgm{}}(Lblrun{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("3"))), \exists{SortPgm{}}(VarAlpha0:SortExp{}, Lblrun{}(LbldblExp{}(VarAlpha0:SortExp{})))))))',
+]
