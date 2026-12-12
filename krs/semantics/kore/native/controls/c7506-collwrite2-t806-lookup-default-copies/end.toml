@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c7506-collwrite2-t806-lookup-default-copies (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "P"
+argument = '''
+Lane COLLWRITE2 (the COLLWRITE review's COLLWRITE-01). The text is native/controls/c7505-collwrite-t806-key-may-be-empty's,
+with a list sort L (LIST.List; element le, concat cat at the library signatures) and mk at (N, KItem) : L hooked
+LIST.make, function{}() only. No rewrite axiom. The start is mk(2, V), V = lod(runit(), inj(D), inj(D)),
+D = \dv{SortT{}}("Ā") (U+0100, written as an escape).
+D. U+0100 is above 0xff, so D is no Bytes literal (kk:t405-hook-attribute (12), [ruling.kore] (3)) and no
+sentence constrains it: in some model D denotes two byte sequences, whose injections a and b are distinct non-Ints
+(kk:t399-inj-coherence-convention (1), kk:t401-inj-ctor-distinct (2)).
+V. lookupOrDefault on the empty range map gives its default at a non-Int key (kk:t806-rangemap-non-int-arguments
+(4)), so in that model V denotes {a, b}.
+The value. make is LIST.make's operation applied to one element of each argument's set (kk:t30-hooks-strict (1)),
+so mk(2, V) denotes {[a, a], [b, b]} (kk:t356-list-off-range (1)). cat(le(V), le(V)) also denotes [a, b] and
+[b, a]: no writing of the value.
+The end. No rewrite axiom is written, so Fin is what the start denotes in every model
+(kk:t06-final-configuration [ruling] (1)): the finals list holding the start as written.
+What this control tells. Before COLLWRITE2 the lookup was held as a marked residual, and copyHeld read the mark
+as one element, so the end was [cat(le(V), le(V))]. copyValuesIn (kore.k section 12) reads a marked residual by
+its head's and arguments' one-value facts; D has none, so the application is held.
+'''
+
+[[end]]
+finals = ['''Lblmk{}(\dv{SortN{}}("2"), Lbllod{}(Lblrunit{}(), inj{SortT{}, SortKItem{}}(\dv{SortT{}}("\u0100")), inj{SortT{}, SortKItem{}}(\dv{SortT{}}("\u0100"))))''']

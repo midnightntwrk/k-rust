@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7823-hooks5-shift-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   HOOKS5, HOOKS4-06 (T2, T3). SortN is INT.Int and shl is INT.shl.
+#   By kk:t200-int-shift-log2 at a nonnegative distance n, shifting zero left multiplies zero by 2^n, giving zero for every n.
+#   In particular this holds at 16777216 without constructing that power.
+#   There is no rewrite, so the sole final is zero by kk:t06-final-configuration (1).
+#   Charging the shift distance against the size of zero gave a host-size ticket.
+
+[inputs]
+DEF = { "$file" = "c7823-hooks5-shift-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C-HOOKS4"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\"))))" } }]

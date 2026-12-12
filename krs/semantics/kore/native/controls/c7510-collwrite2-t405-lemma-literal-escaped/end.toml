@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c7510-collwrite2-t405-lemma-literal-escaped (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "R2C-05"
+argument = '''
+Lane COLLWRITE2 (ASTRAVERIFY5's R2C-05, probe /artifacts/astra/probes/R2C-05/B). The text is K's bitRangeInt
+equation, with its shift operand 1 written \dv{SortInt{}}("\x31"). No rewrite axiom. Start
+bitRangeInt(\dv{SortInt}("7.0"), 0, 1).
+The literal. "\x31" decodes to "1" (KORE's \xhh escape; kk:t405-hook-attribute reason (11), [ruling.kore] (3)),
+so the equation is the library's, as at the spelling "1".
+The end. No rewrite axiom is written, so Fin is what the start denotes in every model
+(kk:t06-final-configuration [ruling] (1)): the finals list holding the start; "7.0" is no Int literal and no
+sentence fixes it (kk:t405-hook-attribute (11)).
+What this control tells. Before COLLWRITE2 the library-lemma table read the literal's raw spelling, missed the
+lemma, and the equation was an unread hook equation: KK-WAVE0-S2-HOOK-EQ. plSk now reads a \dv by its literal
+(plLit: litOf at Int's and Bool's domains, the decoded string otherwise).
+'''
+
+[[end]]
+finals = ['''LblbitRangeInt'LParUndsCommUndsCommUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int'Unds'Int'Unds'Int{}(\dv{SortInt{}}("7.0"), \dv{SortInt{}}("0"), \dv{SortInt{}}("1"))''']

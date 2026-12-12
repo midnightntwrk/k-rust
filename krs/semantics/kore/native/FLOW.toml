@@ -3635,6 +3635,30 @@ reason = "Lane HOOKS4 (R4SB-1): the end is the start as written (end.toml's argu
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c7820-hooks5-empty-key/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+reason = "HOOKS5 (HOOKS4-01). The negative axiom makes the key empty, so the end is empty. Reading the edge as a one-value fact gave false. The ticket closes when the key reader derives absence from the negative axiom."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7821-hooks5-empty-set-member/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t30-hooks-strict"
+ticket = "KK-EQ-SILENT"
+reason = "HOOKS5 (HOOKS4-02). The empty Range image leaves SET.element empty and the start has no final. Stripping the injection gave size zero. The ticket closes when the member reader propagates the stated absence through removeAll."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7822-hooks5-empty-payload/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t413-inj-no-subsort-pair"
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+reason = "HOOKS5 (HOOKS4-03). The self injection is stated empty, so the payload is absent and the end is empty. Counting the range by its bounds alone gave one. The ticket closes when the payload reader recognizes the negative axiom."
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c7713-hooks4-rangemap-remove-all-off-relation/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
 cites = "kk:t413-inj-no-subsort-pair"
@@ -3819,3 +3843,17 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\
 cites = "kk:t12-eq-priority-owise"
 ticket = "KK-EQ-CYCLE"
 reason = "Lane EQPRIO3 (VEQPRIO2-02): the end is [9] (end.toml's argument). A_50 is judged by evaluating the priority-40 premise g(s(X)) = 9, whose evaluation meets the restriction of the same axiom again (rankMark on the stack), so kore.k answers the cycle's ticket instead of recursing without end (measured, kink-flow run --baselines-only, EQPRIO3). It closes when kore.k reads g's own equation beside the restriction without re-entering it."
+
+# COLLWRITE3 landing (a8, 2026-12-12): c7506 was measured by COLLWRITE3 on main 0446356cd7, where it gave its
+# argued end [start]. On main c83f28e38a, which has HOOKS5, it answers the RANGE-ARG ticket: HOOKS5 requires
+# that each injected collection element is shown to have a value before it is consumed (inj{SortT, SortKItem} of
+# the \dv "Ā" here). Main before COLLWRITE gave the wrong final {cat(le(V), le(V))}, so this is a wrong
+# answer turned into a sound ticket. Whether HOOKS5's premise is needlessly strict at a domain value is queued to
+# COLLWRITE4 (completeness, N3).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7506-collwrite2-t806-lookup-default-copies/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t399-inj-coherence-convention"
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+reason = "COLLWRITE3 (COLLWRITE-01) beside HOOKS5: the end is [start] (end.toml). HOOKS5's valued-injection premise is not shown for inj{SortT, SortKItem} at a domain value, so the lookup's default copy is not consumed and the ticket stands. It closes when a domain value's injection counts as valued (t413), queued to COLLWRITE4."

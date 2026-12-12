@@ -2418,7 +2418,7 @@ module KORE-NATIVE
   //   cellsKey |-> a List: judge (cellDecls); gr2Key |-> a List and dvNamedKey |-> a Set:
   //     theoryHeld (gr2Cands, dvNamedOf); unitSubKey |-> a Set: theoryHeld (unitSubOf);
   //     mintLitsKey |-> a Set: verdict (mintLitXs);
-  //   subPairsKey |-> a List: convWith; schemaKey(F) |-> a List: schemaAt;
+  //   subPairsKey |-> a List and injCountKey |-> a MaybeSym: convWith; schemaKey(F) |-> a List: schemaAt;
   //   ovlNjKey |-> a List of ovlNj items: ovlEqRecord, through ovlNjPut (section 3b, OVLFIX8).
   // The map starts as .Map (<attrs>, noFacts) and no other rule writes it; no key of one line is a
   // key of another (no KORE name is a KItem constant, an attrIdx(..) or a schemaKey(..)). So no text
@@ -13764,8 +13764,10 @@ module KORE-NATIVE
        <symbols> Sy </symbols> <attrs> At </attrs>
 
   // The run's end is the answer, each final written in the canonical form (section 13, D1).
-  rule <k> ended(E:RunEnd) => .K </k> <sorts> So </sorts> <symbols> Sy </symbols> <attrs> At </attrs>
-       <answer> _ => shownEnd(Sy, At, endAnswer(wellFormedEnd(names(So, Sy), endInOrder(Sy, At, E)))) </answer>
+  // a8's merge of ENDKIND4 and COLLWRITE3: ENDKIND4's shownEnd shows an unwritable answer, and
+  // COLLWRITE3's wellFormedEnd checks each final against the run's sort.
+  rule <k> ended(E:RunEnd) => .K </k> <sorts> So </sorts> <symbols> Sy </symbols> <attrs> At </attrs> <start> St </start>
+       <answer> _ => shownEnd(Sy, At, endAnswer(wellFormedEnd(names(So, Sy), runSortOf(names(So, Sy), St), endInOrder(Sy, At, E)))) </answer>
   // The two checks of an end compose (the merge of COLLWRITE and ENDKIND): a finals end is checked
   // well formed (wellFormedEnd, below), and an unwritable answer is shown (shownEnd, ENDKIND4); each
   // reads an end the other passes unchanged.
@@ -13811,16 +13813,27 @@ module KORE-NATIVE
   // which no decided input reaches once every writer picks its symbols by their signature
   // (roleShape, section 12). A part whose sort the check does not read (partial) fails no
   // condition, as at the start (lazyRead), so it passes.
-  syntax RunEnd ::= wellFormedEnd(Names, RunEnd) [function, total, symbol(wellFormedEnd)]
-  syntax Bool ::= finalsFormed(Names, List)      [function, total, symbol(finalsFormed)]
+  // COLLWRITE2 (COLLWRITE-04): a final is a state, and a step keeps its state's sort (a rewrite
+  // axiom \rewrites{S}(L, R) has both sides of S), so every final of the run is a pattern of the
+  // start's sort: a final of another sort, valid in itself, denotes a set of another carrier and is
+  // no final of the run. The root is read at the start's sort (checkAt, as an operand is read at
+  // its argument sort), and where the start has none sortOf reads (unsorted), at any sort.
+  syntax RunEnd ::= wellFormedEnd(Names, SortOf, RunEnd) [function, total, symbol(wellFormedEnd)]
+  syntax SortOf ::= runSortOf(Names, K)          [function, total, symbol(runSortOf)]
+  syntax Bool ::= finalsFormed(Names, SortOf, List) [function, total, symbol(finalsFormed)]
                 | checkFormed(Check)             [function, total, symbol(checkFormed)]
+  syntax Check ::= checkRoot(Names, SortOf, KorePattern) [function, total, symbol(checkRoot)]
   syntax String ::= ticketIllFormedFinal()       [function, total, symbol(ticketIllFormedFinal)]
   rule ticketIllFormedFinal() => "KK-END-ILL-FORMED-FINAL"
-  rule [collwrite-final-formed]: wellFormedEnd(Ns, finalsEnd(Fs, FL)) => #if finalsFormed(Ns, FL) #then finalsEnd(Fs, FL) #else stopEnd(unsupported(ticketIllFormedFinal())) #fi
-  rule wellFormedEnd(_, E:RunEnd) => E [owise]
-  rule finalsFormed(_, .List) => true
-  rule finalsFormed(Ns, ListItem(P:KorePattern) L) => checkFormed(checkAny(Ns, P)) andBool finalsFormed(Ns, L)
-  rule finalsFormed(_, _) => false [owise]
+  rule runSortOf(Ns, P:KorePattern) => sortOf(Ns, P)
+  rule runSortOf(_, _) => unsorted(pass) [owise]
+  rule [collwrite-final-formed]: wellFormedEnd(Ns, Rt, finalsEnd(Fs, FL)) => #if finalsFormed(Ns, Rt, FL) #then finalsEnd(Fs, FL) #else stopEnd(unsupported(ticketIllFormedFinal())) #fi
+  rule wellFormedEnd(_, _, E:RunEnd) => E [owise]
+  rule finalsFormed(_, _, .List) => true
+  rule finalsFormed(Ns, Rt, ListItem(P:KorePattern) L) => checkFormed(checkRoot(Ns, Rt, P)) andBool finalsFormed(Ns, Rt, L)
+  rule finalsFormed(_, _, _) => false [owise]
+  rule [collwrite2-final-root-sort]: checkRoot(Ns, sorted(S:KoreSort, _), P:KorePattern) => checkAt(Ns, P, S)
+  rule checkRoot(Ns, unsorted(_), P:KorePattern) => checkAny(Ns, P)
   rule checkFormed(pass) => true
   rule checkFormed(partial(_)) => true
   rule checkFormed(_) => false [owise]
@@ -18454,7 +18467,26 @@ module KORE-NATIVE
   rule ceilOf(_, vals(.List)) => jFails
   rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(someIn(Fa, V))   // existence only (someIn)
   rule ceilOf(_, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
-  rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires V1 ==K V2
+  // COLLWRITE2 (COLLWRITE-07): one term, whatever escapes spell its literals. A \dv is one \dv by
+  // its sort and its decoded string (kk:t405-hook-attribute reason (11); sameDv, [t405-dv-decoded-
+  // identity]), so two terms that differ only in a literal's spelling are one pattern and denote
+  // one set in every model, whether or not any sentence names the literal's element: the
+  // reflexive comparison holds of them as it holds of one spelling (sameDecoded). One spelling is
+  // one term at once (==K), and only two terms that differ are compared part by part (sameDecodedBy):
+  // a \dv at one sort by its decoded string, an application by its symbol, its sorts and its
+  // arguments, any other pattern only where it is written alike (false there, since ==K failed).
+  syntax Bool ::= sameDecoded(KorePattern, KorePattern)      [function, total, symbol(sameDecoded)]
+                | sameDecodedBy(KorePattern, KorePattern)    [function, total, symbol(sameDecodedBy)]
+                | sameDecodedAll(KorePatterns, KorePatterns) [function, total, symbol(sameDecodedAll)]
+  rule sameDecoded(V1:KorePattern, V2:KorePattern) => V1 ==K V2 orElseBool sameDecodedBy(V1, V2)
+  rule [collwrite2-same-decoded-dv]: sameDecodedBy(\dv { S:KoreSort } ( L:KoreString ), \dv { S2:KoreSort } ( L2:KoreString )) => S ==K S2 andBool sameDv(\dv { S } ( L ), \dv { S2 } ( L2 ))
+  rule sameDecodedBy(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F2:KoreSymbolId, Ss2:KoreSorts, Ps2:KorePatterns))
+    => F ==K F2 andBool Ss ==K Ss2 andBool sameDecodedAll(Ps, Ps2)
+  rule sameDecodedBy(_, _) => false [owise]
+  rule sameDecodedAll(.KorePatterns, .KorePatterns) => true
+  rule sameDecodedAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)) => sameDecoded(P, Q) andBool sameDecodedAll(Ps, Qs)
+  rule sameDecodedAll(_, _) => false [owise]
+  rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires sameDecoded(V1, V2)
   // \in(P, Q) is \ceil(\and(P, Q)) (kk:t746-definedness-equality-membership (1)): where both sides
   // evaluate to one term V it is \ceil(V), which holds exactly where V denotes an element, so V's
   // existence is read (someIn), as ceilOf reads it, and not V ==K V alone, which is \equals's answer
@@ -18466,10 +18498,10 @@ module KORE-NATIVE
   rule isElemVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
   rule isElemVar(_) => false [owise]
   rule [t746-in-same-term-defined]: inSetsAt(false, Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => someOf(someIn(Fa, V1))
-    requires V1 ==K V2
+    requires sameDecoded(V1, V2)
   rule inSetsAt(_, Fa, E1, E2) => inSets(Fa, E1, E2) [owise]
   rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(Fa, V1, V2)))
-    requires V1 =/=K V2
+    requires notBool sameDecoded(V1, V2)
   // A term known to denote one element is not empty (someOf holds, noneOf fails); otherwise the
   // verdict rests on the missing fact. gateJd(W, J): J where the terms are known to be one element
   // each, the missing fact's answer otherwise.
@@ -20569,7 +20601,15 @@ module KORE-NATIVE
   // The skeleton: a Vi by its place, a literal of Int's or Bool's sort, \top, \equals, an application by
   // its hook at its hook's signature; anything else "?".
   rule plSk(_, _, Vs, `kore'ElemVar`(X:KoreId, S:KoreSort)) => "v" +String Int2String(plIdx(Vs, `kore'ElemVar`(X, S), 0))
-  rule plSk(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => plDv(domainSort(At, S, "INT.Int"), domainSort(At, S, "BOOL.Bool"), kstring(L))
+  // COLLWRITE2 (R2C-05): a literal is read by its decoded string and, at Int's and Bool's domains, by
+  // the literal it is (litOf; kk:t405-hook-attribute (11), [ruling.kore] (3): "\x31", "01" and "1"
+  // are one Int), never by its spelling, so the table's i"1" and b"true" meet every spelling of them.
+  syntax String ::= plLit(DvLit, String) [function, total, symbol(plLit)]
+  rule [collwrite2-lemma-literal-decoded]: plSk(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => plDv(domainSort(At, S, "INT.Int"), domainSort(At, S, "BOOL.Bool"), plLit(litOf(At, S, L), attrText(L)))
+  rule plLit(dvLitInt(I), _) => "\"" +String Int2String(I) +String "\""
+  rule plLit(dvLitBool(true), _) => "\"true\""
+  rule plLit(dvLitBool(false), _) => "\"false\""
+  rule plLit(_, T) => "\"" +String T +String "\"" [owise]
   rule plSk(At, Sy, Vs, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => plApp(plSigOk(Sy, At, G), hookOf(At, G), plSks(At, Sy, Vs, Ps))
   rule plSk(At, Sy, Vs, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => "eq(" +String plSk(At, Sy, Vs, A) +String "," +String plSk(At, Sy, Vs, B) +String ")"
   rule plSk(_, _, _, \top { _:KoreSort } ( )) => "T"
@@ -21377,7 +21417,7 @@ module KORE-NATIVE
                  | dvMatchBy(Bool, DvLit, DvLit)            [function, total, symbol(dvMatchBy)]
                  | litMatch(Why, DvLit, DvLit)              [function, total, symbol(litMatch)]
   rule dvMatch(facts(_, _, _, At, _), \dv { S1:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
-    => dvMatchBy(L1 ==K L2, litOf(At, S1, L1), litOf(At, S2, L2))
+    => dvMatchBy(sameDv(\dv { S1 } ( L1 ), \dv { S2 } ( L2 )), litOf(At, S1, L1), litOf(At, S2, L2))   // one term by its decoded string (COLLWRITE2, R2C-04)
     requires S1 ==K S2
   rule dvMatch(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns), \dv { S:KoreSort } ( L:KoreString ))
     => dvAppMatch(unnamedSym(facts(Fu, Di, In, At, Sy), G), oneValueWhy(facts(Fu, Di, In, At, Sy), G), facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps), litOf(At, S, L))
@@ -21573,28 +21613,30 @@ module KORE-NATIVE
   rule sextDom(_) => h2In [owise]
   // t202 at B < 0: the registry's decided default (powNeg, below).
   rule powDom(ListItem(hInt(A)) ListItem(hInt(B))) => powNeg(A, B) requires B <Int 0
-  // HOOKS4 (OBLIGATIONS T2; T2HALT's open routes): the host's box. The host computes an Int result
-  // of at most hostIntBits() bits (2^24) and refuses a larger one, leaving the application
-  // unevaluated, which no rule turns into an Answer: pow(2, 100000000) halted so. So kore.k decides
-  // the box by integer constants before any host call, as fHostBox does for FLOAT: at |A| > 1 the
-  // power A ^Int B has at most B * bits(|A|) bits, bitsUp(A) bounding bits(|A|) from above with total
-  // operations only, and past the box the answer is the host-size ticket (an implementation limit,
-  // never a value or an absence). At |A| <= 1 and at B = 0 the power is 1, -1 or 0 whatever B, which
-  // the host gives at any B. Control c7716.
+  // hostIntBits is kore.k's work allowance (T2, c7716 and c7717). A ticket says nothing
+  // about the mathematical domain. For |A| = 2^k the magnitude of A^B is 2^(k*B),
+  // exactly k*B + 1 bits. For other |A| > 1 and B > 0, |A| < 2^bits gives the upper
+  // bound B*bits. Exponent zero and magnitudes at most one need at most one bit.
   rule powDom(ListItem(hInt(A)) ListItem(hInt(B))) => h2Open(ticketHostSize())
-    requires B >=Int 0 andBool absInt(A) >Int 1 andBool B *Int bitsUp(A) >Int hostIntBits()
+    requires B >=Int 0 andBool absInt(A) >Int 1 andBool powBits(absInt(A), B) >Int hostIntBits()
   rule powDom(_) => h2In [owise]
-  // A << N has at most N + bits(|A|) bits: past the box, the host-size ticket (h-ishl, control c7717).
-  // shiftDom's own answers (a negative N's stated no value) come first.
+  // A nonzero magnitude gains exactly N bits. Zero stays zero at any nonnegative
+  // distance (c7823). shiftDom decides a negative distance first, including at zero.
   syntax HDom ::= shlBox(HDom, List) [function, total, symbol(shlBox)]
-  rule shlBox(h2In, ListItem(hInt(A)) ListItem(hInt(N))) => h2Open(ticketHostSize())
-    requires N +Int bitsUp(A) >Int hostIntBits()
+  rule shlBox(h2In, ListItem(hInt(A)) ListItem(hInt(N)))
+    => #if A ==Int 0 #then h2Val(0) #else #if N +Int intBits(A) >Int hostIntBits() #then h2Open(ticketHostSize()) #else h2In #fi #fi
   rule shlBox(D, _) => D [owise]
   syntax Int ::= hostIntBits() [function, total, symbol(hostIntBits)]
-               | bitsUp(Int)   [function, total, symbol(bitsUp)]
+               | intBits(Int)  [function, total, symbol(intBits)]
+               | powBits(Int, Int) [function, total, symbol(powBits)]
   rule hostIntBits() => 16777216
-  rule bitsUp(A) => log2Int(absInt(A) +Int 1) +Int 1
-  // Exact magnitude lengths for range comparisons and the spread of a ratio.
+  rule intBits(0) => 0
+  rule intBits(A) => log2Int(absInt(A)) +Int 1 [owise]
+  // Clearing the lowest set bit leaves zero exactly for positive powers of two.
+  rule powBits(A, B) => (intBits(A) -Int 1) *Int B +Int 1 requires A >Int 0 andBool (A &Int (A -Int 1)) ==Int 0
+  rule powBits(A, B) => #if B ==Int 0 #then 1 #else intBits(A) *Int B #fi [owise]
+  // Exact magnitude lengths for range comparisons and the spread of a ratio (HOSTSIZE2; the same
+  // function as intBits, kept under its own name at its callers).
   syntax Int ::= magBits(Int) [function, total, symbol(magBits)]
   rule magBits(A) => 0 requires A ==Int 0
   rule magBits(A) => log2Int(absInt(A)) +Int 1 requires A =/=Int 0
@@ -25807,21 +25849,19 @@ module KORE-NATIVE
   // (t181 (1), settled there): h2NoneStated (H2NONE2; alternative t181-pad-stated-unread).
   rule [t181-pad-stated-no-value]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2NoneStated
     requires N <Int 0 orBool V <Int 0 orBool V >Int 255
-  rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In
-    requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255 andBool N *Int 8 <=Int hostIntBits()
-  // HOOKS4 (OBLIGATIONS T2): the host's box, as at INT.pow (powDom). The host builds a padded Bytes
-  // only where its length fits the process's memory allowance, which depends on the machine, and
-  // leaves the application unevaluated past it, which no rule turns into an Answer: padRight(.Bytes,
-  // 10^12, 0) halted so. kore.k asks the host for a result of at most hostIntBits() bits, decided by
-  // integer constants before the call, and past it answers the host-size ticket (an implementation
-  // limit, never a value or an absence). The result is the input itself where it already has N bytes,
-  // else N bytes, so N alone decides what the host must build. Control c7719.
-  // Both MInt pads reach this test through bIntDom before bMIntCall (c7781).
-  rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketHostSize())
-    requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255 andBool N *Int 8 >Int hostIntBits()
   // padDom, for padLeft and padRight alike (one signature): its two rules, at (hBytes, hInt, hInt),
-  // partition N and V; another shape is BYTESOWISE's (above).
+  // partition N and V; another shape is BYTESOWISE's (above). The host's work allowance (HOOKS4,
+  // OBLIGATIONS T2, control c7719) is decided in padSize (below) before any host call, and only where
+  // the result grows (HOOKS5, c7824). Both MInt pads reach this test through bIntDom before bMIntCall
+  // (HOSTSIZE2, c7781).
+  rule [t181-pad-fewest]: padDom(ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => padSize(B, N)
+    requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255
   rule padDom(_) => h2Open(ticketUnbuilt()) [owise]
+  // Under fewest the input is already the result when it has at least N bytes (c7824).
+  // Only growth builds a new string of N bytes and needs the work allowance (c7719).
+  syntax HDom ::= padSize(Bytes, Int) [function, total, symbol(padSize)]
+  rule padSize(B, N) => h2Bytes(B) requires N <=Int lengthBytes(B)
+  rule padSize(_, N) => #if N *Int 8 <=Int hostIntBits() #then h2In #else h2Open(ticketHostSize()) #fi [owise]
 
   // The values inside the domains: the host's hook at h2In alone. memset's value there is the
   // description's (2158-2164): dest with the count bytes from the index each Int2Bytes(1, v, _), the
@@ -26568,7 +26608,7 @@ module KORE-NATIVE
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
   rule lookupAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, `kore'Patterns`(K:KorePattern, .KorePatterns)))
-    => declEv(cxSy(Cx)::Map [ F ] orDefault F, lookupDec(Sg, cxFa(Cx), resultIn(cxSy(Cx)::Map [ F ] orDefault F), dec(collMap, Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns))))   // declEv: hookApp's comment (CASTS2)
+    => declEv(cxSy(Cx)::Map [ F ] orDefault F, lookupDec(Sg, cxFa(Cx), resultIn(cxSy(Cx)::Map [ F ] orDefault F), dec(collMap, Cx, Sg, Stk, Th, M), collImageArgs(collMap, Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns))))   // declEv: hookApp's comment (CASTS2)
     requires F in_keys(cxSy(Cx))
   rule lookupAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: none reaches it
   // A collection term outside a lookup (INTEG-C, a8's ruling on D1-SORT x C1, 2026-11-27, which
@@ -26668,7 +26708,28 @@ module KORE-NATIVE
   rule decHead(_, R:CollRole, false, Cx, _, _, _, G:KoreSymbolId, _) => decStop(evStop(unsupported(eqTicket(hookOf(cxAt(Cx), G)))))
     requires R =/=K roleOther
   rule decHead(_, roleUnit, true, _, _, _, _, _, .KorePatterns) => decItems(.List)
-  rule decHead(K, roleElem, true, Cx, Sg, Stk, Th, _, Ps:KorePatterns) => elemDec(K, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule decHead(K, roleElem, true, Cx, Sg, Stk, Th, _, Ps:KorePatterns) => elemDec(K, collImageArgs(K, Cx, Sg, Stk, Th, Ps))
+  // HOOKS5. A standing injection is a pattern, even when its image is empty. A MAP or SET
+  // reader can discard any key, member, payload or separate KItem argument (kk:t30-hooks-strict).
+  // Check the injections in their evaluated terms before counting them as elements.
+  // An injection nested in a constructor needs the same premise as the outermost one.
+  // As at itemsWhy, keptIn separately accounts for marked residuals and held literals.
+  // A held literal on its own can still be carried into a conditioned result (c6962).
+  syntax EvArgs ::= collImageArgs(CollSort, Ctx, Map, List, Map, KorePatterns) [function, total, symbol(collImageArgs)]
+                  | collImageVals(Facts, Map, EvArgs) [function, total, symbol(collImageVals)]
+  syntax Bool ::= collImages(Facts, Map, KorePatterns) [function, total, symbol(collImages)]
+                | collImage(Facts, Map, KorePattern) [function, total, symbol(collImage)]
+  rule collImageArgs(collList, Cx, Sg, Stk, Th, Ps:KorePatterns) => evArgs(Cx, Sg, Stk, Th, Ps)
+  rule collImageArgs(_, Cx, Sg, Stk, Th, Ps:KorePatterns) => collImageVals(cxFa(Cx), Sg, evArgs(Cx, Sg, Stk, Th, Ps)) [owise]
+  rule collImageVals(Fa, Sg, argVals(Vs:KorePatterns)) => argStop(evStop(silentAnswer()))
+    requires notBool collImages(Fa, Sg, Vs)
+  rule collImageVals(_, _, A) => A [owise]
+  rule collImages(_, _, .KorePatterns) => true
+  rule collImages(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => collImage(Fa, Sg, P) andBool collImages(Fa, Sg, Ps)
+  rule collImage(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => #if injIs(Fa, F) #then stepValuesIn(Fa, Sg [ pBlocks <- true ], `kore'App`(F, Ss, Ps)) ==K noWhy #else collImages(Fa, Sg, Ps) #fi
+  rule collImage(Fa, Sg, dropMark(V:KorePattern, _)) => collImage(Fa, Sg, V)
+  rule collImage(_, _, _) => true [owise]
   rule decHead(K, roleConcat, true, Cx, Sg, Stk, Th, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => decStated(Cx, G, concatDec(cxFa(Cx), concatKind(K, Cx, G), dec(K, Cx, Sg, Stk, Th, A), dec(K, Cx, Sg, Stk, Th, B)))
   // A stated no value at G(A, B) (decNoneStated), read as hookNoValueIn reads a hook's stated no value
@@ -28056,12 +28117,13 @@ module KORE-NATIVE
   // KEEPS2) and its declaration has the role's shape (roleShape, COLLWRITE), both on every path. The
   // shape is read at the hook that gives G the role (roleSigOf: hookOf's where G has one operation,
   // the first of its hooks with the role otherwise); a symbol that has the role and not the shape is
-  // elemMistyped (roleKept), never a writer.
+  // elemMistyped (roleKept), never a writer. Check the signature only for the requested role,
+  // and read the individual hooks only when hookOf gives no unique operation.
   rule [collwrite-keeps2-role-writer]: roleSymIn(Sy, At, K, S:KoreSort, R, C, ListItem(G:KoreSymbolId) L, E)
     => roleSymIn(Sy, At, K, S, R, C, L, roleKept(At, E, G, roleShape(R, S, roleSigOf(At, K, R, G), Sy:Map [ G ] orDefault G)))
     requires resultAt(Sy, G) ==K S
-             andBool ((collRole(K, hookOf(At, G)) ==K R andBool (notBool C orBool c1Sym(Sy, At, G)))
-                      orBool (hookOf(At, G) ==String "" andBool roleHookIn(Sy, At, K, R, C, G, hookNamesIn(attrsAt(At, G)))))
+             andBool ((collRole(K, hookOf(At, G)) ==K R andThenBool (notBool C orElseBool c1Sym(Sy, At, G)))
+                      orElseBool (hookOf(At, G) ==String "" andThenBool roleHookIn(Sy, At, K, R, C, G, hookNamesIn(attrsAt(At, G)))))
   rule roleSymIn(Sy, At, K, S:KoreSort, R, C, ListItem(_) L, E) => roleSymIn(Sy, At, K, S, R, C, L, E) [owise]
   // a8's merge of COLLWRITE and NAMING (2026-12-12): a candidate of the role and the shape is ordered
   // by NAMING's roleBefore (kind, then name); one of the role and not the shape is elemMistyped.
@@ -28268,7 +28330,7 @@ module KORE-NATIVE
   rule makeBy(Cx, Sg, F:KoreSymbolId, argVals(`kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
     => makeFacts(stepValuesInAll(cxFa(Cx), Sg [ pBlocks <- true ], `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))), V,
          collRestOf(keptIn(Sg, unknownResidsAll(Sg, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))),
-                           copyHeld(stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V), idxOf(cxAt(Cx), "LIST.make", N),
+                           copyHeld(copyValuesIn(cxFa(Cx), Sg, V), idxOf(cxAt(Cx), "LIST.make", N),
                                     makeOut(Cx, resultAt(cxSy(Cx), F), idxOf(cxAt(Cx), "LIST.make", N), V))),
                     Sg, F, `kore'Patterns`(N, `kore'Patterns`(V, .KorePatterns))))   // F(N, V) kept as a pattern (lane COLLRESID, above)
   rule makeBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // two places, by the signature: none reaches it
@@ -28300,14 +28362,41 @@ module KORE-NATIVE
   // holds [v1, v2], which no choice of the one v gives, so it is no writing of the value. Where V
   // may denote nothing, every place is empty with it and so is the application, so the copies keep
   // the meaning (as makeFacts reads). So at two copies or more the value is written only where V
-  // has its one-value fact (stepValuesIn, the fact a step's successor reads, under applied-blocks
-  // as listBy reads it: a residual of unknown definedness is at most one element); otherwise
+  // has its one-value fact (copyValuesIn, below: a residual's mark is no such fact); otherwise
   // copyHeld answers evCollHeld, and the run holds the application itself (collRestOf), which
   // denotes the value in every model. One copy or none (n <= 1, or an index that is no literal)
   // passes unchanged.
+  // COLLWRITE2 (COLLWRITE-08): the copies are the written value's, not the requested count's. A
+  // write that gives no list (vals(.List), off range) holds no copy of V and is no value in every
+  // model whatever V denotes, so it passes; only a written list (or the unwritable claim of one)
+  // at n >= 2 places holds V twice.
+  // COLLWRITE2 (COLLWRITE-01): the fact copyHeld reads is copyValuesIn's, at most one element of
+  // V in every model, not stepValuesIn's. A residual's mark speaks of its definedness (residStepBy:
+  // under applied-blocks a residual of unknown definedness passes, since where it is empty so is
+  // the successor), and says nothing about how many elements it denotes: a residual application
+  // of a hook at an argument with no literal fact (kk:t405-hook-attribute (11)-(13)) may denote one
+  // element for each element of that argument, so two copies of it write [v1, v2]. So a marked
+  // residual is read by its head's one-value fact and its arguments' (headValueAt, as at an
+  // unmarked application), except a residual marked resUnnamed, which is one element in every
+  // model (section 7, residual). The same reading settles REV5-02's question: a marked residual
+  // never passes as one copy by its mark.
   syntax EvRes ::= copyHeld(Why, IdxOf, EvRes) [function, total, symbol(copyHeld)]
-  rule [collwrite-copies-held]: copyHeld(W, idx(N), _) => evCollHeld requires W =/=K noWhy andBool N >=Int 2
+  syntax Bool ::= writesCopies(EvRes) [function, total, symbol(writesCopies)]
+  syntax Why ::= copyValuesIn(Facts, Map, KorePattern)     [function, total, symbol(copyValuesIn)]
+               | copyValuesInAll(Facts, Map, KorePatterns) [function, total, symbol(copyValuesInAll)]
+  rule [collwrite-copies-held]: copyHeld(W, idx(N), E) => evCollHeld requires W =/=K noWhy andBool N >=Int 2 andBool writesCopies(E)
   rule copyHeld(_, _, E) => E [owise]
+  rule writesCopies(vals(ListItem(_))) => true
+  rule writesCopies(evStop(unwritable(_, _))) => true
+  rule writesCopies(_) => false [owise]
+  rule copyValuesIn(_, Sg, P:KorePattern) => noWhy
+    requires pResid(P) in_keys(Sg) andBool Sg[pResid(P)] orDefault resUnknown ==K resUnnamed
+  rule [collwrite2-copy-resid-one]: copyValuesIn(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => worse(headValueAt(Fa, F, Ss, Ps), copyValuesInAll(Fa, Sg, Ps))
+    requires notBool (pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg) andBool Sg[pResid(`kore'App`(F, Ss, Ps))] orDefault resUnknown ==K resUnnamed)
+  rule copyValuesIn(Fa, _, P:KorePattern) => valuesIn(Fa, P) [owise]
+  rule copyValuesInAll(_, _, .KorePatterns) => noWhy
+  rule copyValuesInAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(copyValuesIn(Fa, Sg, P), copyValuesInAll(Fa, Sg, Ps))
   rule dropsArg(V:KorePattern, vals(ListItem(T:KorePattern))) => notBool heldIn(V, T)
   rule dropsArg(_, evStop(unwritable(_, _))) => true
   rule dropsArg(_, _) => false [owise]
@@ -28324,7 +28413,7 @@ module KORE-NATIVE
     => updAllAt(idxOf(cxAt(Cx), "LIST.updateAll", I), Es, dec(collList, Cx, Sg, Stk, Th, S), cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L))
     requires sameFirstAt(cxSy(Cx), F)
   rule listVal("LIST.fill", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(I:KorePattern, `kore'Patterns`(N:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
-    => copyHeld(stepValuesIn(cxFa(Cx), Sg [ pBlocks <- true ], V), idxOf(cxAt(Cx), "LIST.fill", N),   // V's copies (copyHeld, above; COLLWRITE)
+    => copyHeld(copyValuesIn(cxFa(Cx), Sg, V), idxOf(cxAt(Cx), "LIST.fill", N),   // V's copies (copyHeld, above; COLLWRITE)
                 fillAt(idxOf(cxAt(Cx), "LIST.fill", I), idxOf(cxAt(Cx), "LIST.fill", N), Es, cxAt(Cx), standTerm(collList, Cx, Sg, Stk, Th, L), V))
     requires sameFirstAt(cxSy(Cx), F)
   // A result sort other than the list's, as at LIST.update: the gate's ticket.
@@ -28490,7 +28579,7 @@ module KORE-NATIVE
   // (evArgs, as MAP.lookup reads its key), its one value the place's one item; no value leaves none
   // (kk:t30-hooks-strict), a value not known its answer, as elemDec reads an element's arguments.
   rule decsOf(ListItem(collKItem) Ks, Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
-    => ListItem(argDec(evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(P, .KorePatterns)))) decsOf(Ks, Cx, Sg, Stk, Th, Ps)
+    => ListItem(argDec(collImageArgs(collKItem, Cx, Sg, Stk, Th, `kore'Patterns`(P, .KorePatterns)))) decsOf(Ks, Cx, Sg, Stk, Th, Ps)
   rule decsOf(_, _, _, _, _, _) => .List [owise]   // the places and the arguments agree, by the signature
   syntax Dec ::= argDec(EvArgs) [function, total, symbol(argDec)]
   rule argDec(argVals(`kore'Patterns`(V:KorePattern, .KorePatterns))) => decItems(ListItem(V))
@@ -28661,8 +28750,14 @@ module KORE-NATIVE
   syntax KorePattern ::= collWrite(KoreSymbolId, KoreSymbolId, CollSort, List) [function, total, symbol(collWrite)]
   syntax KorePatterns ::= elemArgs(CollSort, KItem)                       [function, total, symbol(elemArgs)]
   syntax String ::= unwrittenTicket(CollSort)                             [function, total, symbol(unwrittenTicket)]
-  rule collOut(Cx, K, S:KoreSort, Is)
-    => collOutBy(collSym(Cx, K, S, roleUnit), collSym(Cx, K, S, roleElem), collSym(Cx, K, S, roleConcat), K, Is)
+  // collOutBy and its unwrittenBy read exactly the same roles at each length.
+  // Pass noElem in the unused places so no declaration scan runs for them.
+  rule collOut(Cx, K, S:KoreSort, .List)
+    => collOutBy(collSym(Cx, K, S, roleUnit), noElem, noElem, K, .List)
+  rule collOut(Cx, K, S:KoreSort, ListItem(I))
+    => collOutBy(noElem, collSym(Cx, K, S, roleElem), noElem, K, ListItem(I))
+  rule collOut(Cx, K, S:KoreSort, ListItem(I) ListItem(J) Is)
+    => collOutBy(noElem, collSym(Cx, K, S, roleElem), collSym(Cx, K, S, roleConcat), K, ListItem(I) ListItem(J) Is)
   rule collOutBy(elemIs(U:KoreSymbolId), _, _, _, .List) => vals(ListItem(`kore'App`(U, .KoreSorts, .KorePatterns)))
   rule collOutBy(_, elemIs(E:KoreSymbolId), _, K, ListItem(I)) => vals(ListItem(`kore'App`(E, .KoreSorts, elemArgs(K, I))))
   rule collOutBy(_, elemIs(E:KoreSymbolId), elemIs(C:KoreSymbolId), K, ListItem(I) ListItem(J) Is) => vals(ListItem(collWrite(E, C, K, ListItem(I) ListItem(J) Is)))
@@ -28844,8 +28939,16 @@ module KORE-NATIVE
   // control c7712: a bijection swapping 1 and 2 at inj{SortKItem, SortKItem} turns a hit at key 1 into
   // the default). Where the text declares two or more injections, injLink holds of none, and the key
   // keeps rmKeyIntAt's t841 route (INJAPART4; controls c4139, c4390, c4391).
+  // HOOKS5 (c7820, c7821). t399 (4)-(5) supplies injectivity on a link, which is true
+  // even of an empty relation. Reading or writing a key or Range through it also needs
+  // the instance's one-value fact (including the triangle of valued links). Require it
+  // even with several injections. In a text with no Int sort, rmKeyOther can establish
+  // that a value is no Int without asking which injection carries the convention.
+  syntax Bool ::= rmImage(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(rmImage)]
+  rule rmImage(Fa, I:KoreSymbolId, Ss:KoreSorts) => injLink(Fa, I, Ss) andBool oneValueAt(Fa, I, Ss) ==K noWhy
   rule rmKey(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rmKeyIn(Cx, `kore'App`(I, Ss, Ps), injArg(`kore'App`(I, Ss, Ps)))
     requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool (injLink(cxFa(Cx), I, Ss) orBool rmInjSym(Cx) ==K severalSyms)
+     andBool oneValueAt(cxFa(Cx), I, Ss) ==K noWhy
   rule [hooks4-range-key-off-relation]: rmKey(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rkStop(evRangeRest)
     requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool notBool injLink(cxFa(Cx), I, Ss) andBool rmInjSym(Cx) =/=K severalSyms
   rule rmKey(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
@@ -29007,16 +29110,21 @@ module KORE-NATIVE
   rule rmDecTerm(false, _, _, _, _, _) => decStop(evStop(unsupported(ticketCollArg())))
   rule rmDecStop(vals(_)) => decStop(evStop(unsupported(ticketCollArg())))
   rule rmDecStop(E) => decStop(E) [owise]
+  // The payload must itself denote one element before a range can be stored, even for
+  // size or a query that never compares payloads. valuesIn reads oneValueAt throughout
+  // V, including off-relation instances where no embedding is needed (c7822, t413 (4)).
   rule rmElem(Cx, argVals(`kore'Patterns`(R:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))) => rmRange(Cx, R, V)
+    requires valuesIn(cxFa(Cx), V) ==K noWhy
   rule rmElem(_, argNone) => decNone
   rule rmElem(_, argStop(E)) => decStop(E)
-  rule rmElem(_, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // two places, by the signature: none reaches it
+  rule rmElem(_, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   // The head's mark first (rangeMark), then the rule of that mark, so that no two rules overlap.
   syntax Dec ::= rmRangeAt(RMark, Ctx, KoreSymbolId, KorePatterns, KorePattern) [function, total, symbol(rmRangeAt)]
   rule rmRange(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), V:KorePattern) => rmRangeAt(rangeMark(Cx, G), Cx, G, Ps, V)
   rule rmRange(_, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRangeAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), V:KorePattern)
     => rmBounds(rmKey(Cx, A), A, rmKey(Cx, B), B, V, G)
+    requires oneValueWhy(cxFa(Cx), G) ==K noWhy
   rule rmRangeAt(rmParted, _, _, _, _) => decStop(evRangeRest)   // t790's rest (9): the applications at it have no stated value (lanes COLLRESID2, COLLRESID3)
   rule [t761-range-foreign-element]: rmRangeAt(rmNotRange, Cx, G:KoreSymbolId, _, _) => decStop(evRangeForeign)
     requires ctorSelected(cxSy(Cx), cxAt(Cx), G)
@@ -29186,11 +29294,13 @@ module KORE-NATIVE
   rule rmVal("RANGEMAP.in_keys", Cx, R:KoreSort, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmInKeys(R, rmFind(rmKey(Cx, K), Is))
   rule rmVal("RANGEMAP.lookupOrDefault", Cx, _, Is, `kore'Patterns`(K:KorePattern, `kore'Patterns`(D:KorePattern, .KorePatterns)))
     => rmOrDefault(rmFind(rmKey(Cx, K), Is), D)
+    requires valuesIn(cxFa(Cx), D) ==K noWhy
   rule rmVal("RANGEMAP.lookup", Cx, _, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmLookup(rmFind(rmKey(Cx, K), Is))
   rule rmVal("RANGEMAP.find_range", Cx, _, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmFindRange(rmGrow(cxFa(Cx), rmFind(rmKey(Cx, K), Is), Is))
   rule rmVal("RANGEMAP.updateRng", Cx, R:KoreSort, Is, `kore'Patterns`(Q:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
     => rmUpd(Cx, R, rmRng(Cx, Q), Is, V)
-  rule rmVal(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list per signature: none reaches it
+    requires valuesIn(cxFa(Cx), V) ==K noWhy
+  rule rmVal(_, _, _, _, _) => evStop(unsupported(ticketRangeArg())) [owise]
   // A Range argument read as written, its bounds and their terms: rr(A, A', B, B', G) of G(A', B'), at
   // every A and B, so that a range that holds no key reaches the operation's own rule (kk:t717), not
   // the element's ([t469-empty-range-no-value]).
@@ -29204,6 +29314,7 @@ module KORE-NATIVE
   rule rmRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => rmRngBy(rmKey(Cx, A), A, rmKey(Cx, B), B, G)
+    requires oneValueWhy(cxFa(Cx), G) ==K noWhy
   rule rmRngAt(rmParted, _, _, _) => rrStop(evRangeRest)   // as rmRangeAt's (lanes COLLRESID2, COLLRESID3)
   rule [t761-range-foreign-element-rng]: rmRngAt(rmNotRange, Cx, G:KoreSymbolId, _) => rrStop(evRangeForeign)   // as rmRangeAt's: the reading hook's basis decides where it is answered (rmRestBy, rmOn)
     requires ctorSelected(cxSy(Cx), cxAt(Cx), G)
@@ -29432,7 +29543,7 @@ module KORE-NATIVE
   // argument's ticket stands (HOOKS4, Astra's R4SB-3, DECISIONS F5; control c7713).
   syntax RRng ::= rmSetRng(Ctx, KorePattern) [function, total, symbol(rmSetRng)]
   rule rmSetRng(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rmRng(Cx, injArg(`kore'App`(I, Ss, Ps)))
-    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool (injLink(cxFa(Cx), I, Ss) orBool rmInjSym(Cx) ==K severalSyms)
+    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool rmImage(cxFa(Cx), I, Ss)
   rule rmSetRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   syntax List ::= rmCutAll(List, List) [function, total, symbol(rmCutAll)]
   rule rmCutAll(L1, .List) => L1
@@ -29518,8 +29629,13 @@ module KORE-NATIVE
                  | rmRangeOne(Ctx, MaybeSym, RItem)                     [function, total, symbol(rmRangeOne)]
                  | rmValuesOut(Ctx, KoreSort, KeyV, List)               [function, total, symbol(rmValuesOut)]
                  | rmChoiceBy(Ctx, Dec)                                 [function, total, symbol(rmChoiceBy)]
+  // The count is the same at every key and bound. Read convWith's result,
+  // falling back to the same fold for facts without the conventions.
   syntax MaybeSym ::= rmInjSym(Ctx) [function, total, symbol(rmInjSym)]
-  rule rmInjSym(Cx) => injSymIn(cxAt(Cx), symIds(cxAt(Cx)))
+                    | rmInjAt(Map, KItem) [function, total, symbol(rmInjAt)]
+  rule rmInjSym(ectx(facts(_, _, _, At, _), _, _, _, _, _)) => rmInjAt(At, At:Map [ injCountKey ] orDefault injCountKey)
+  rule rmInjAt(_, M:MaybeSym) => M
+  rule rmInjAt(At, _) => injSymIn(At, symIds(At)) [owise]
   rule [t736-keys]: rmListBy("RANGEMAP.keys", Cx, R:KoreSort, decItems(L)) => rmRangesOut(Cx, collSet, R, rmInjSym(Cx), L)
   rule [t566-keys-list]: rmListBy("RANGEMAP.keys_list", Cx, R:KoreSort, decItems(L)) => rmRangesOut(Cx, collList, R, rmInjSym(Cx), L)
     requires size(L) <=Int 1
@@ -29565,7 +29681,7 @@ module KORE-NATIVE
   rule rmInjAll(Cx, I:KoreSymbolId, ListItem(X:RItem) L) => ListItem(rmInjRange(Cx, I, X)) rmInjAll(Cx, I, L)
   rule rmInjAll(Cx, I:KoreSymbolId, ListItem(_) L) => rmInjAll(Cx, I, L) [owise]
   rule rmInjOk(_, _, .List) => true
-  rule rmInjOk(Cx, I:KoreSymbolId, ListItem(X:RItem) L) => injLink(cxFa(Cx), I, rmInjSorts(Cx, X)) andBool rmInjOk(Cx, I, L)
+  rule rmInjOk(Cx, I:KoreSymbolId, ListItem(X:RItem) L) => rmImage(cxFa(Cx), I, rmInjSorts(Cx, X)) andBool rmInjOk(Cx, I, L)
   rule rmInjOk(Cx, I:KoreSymbolId, ListItem(_) L) => rmInjOk(Cx, I, L) [owise]
   rule rmVals(.List) => .List
   rule rmVals(ListItem(X:RItem) L) => ListItem(rVal(X)) rmVals(L)
@@ -29956,7 +30072,13 @@ module KORE-NATIVE
   // values: every value one element with the first (kSame), one list under every order; a value apart
   // from the first, two lists (the keys' two orders); an undecided pair, its answer.
   rule sameAll(_, .List) => kSame
-  rule sameAll(Fa, ListItem(V:KorePattern) Vs) => qAll(Fa, qItemIn, Vs, ListItem(V))
+  // COLLWRITE2 (R2B-03): every pair, not each value against the first. Two values apart give two
+  // orders whichever value is first in dec's order, and an undecided pair with the first does not
+  // hide a pair of later values that is apart; so the verdict (allJoin: one apart decides, else
+  // every pair one element, else the worse undecided answer) is the same at every order of the
+  // map's entries, as the map is one element at every order of its concatenation's operands
+  // (kk:t34-collection-values).
+  rule [collwrite2-values-all-pairs]: sameAll(Fa, ListItem(V:KorePattern) Vs) => allJoin(qAll(Fa, qItemIn, Vs, ListItem(V)), sameAll(Fa, Vs))
   rule sameAll(_, _) => kNoItems [owise]   // valsOf's items are patterns: none reaches it
   rule valuesOut(Cx, R:KoreSort, _, kSame, Vs) => collOut(Cx, collList, R, Vs)
   rule valuesOut(Cx, R:KoreSort, A:KorePattern, kApart, Vs) => listOut("MAP.values", Cx, R, A, Vs)
@@ -35921,7 +36043,7 @@ module KORE-NATIVE
             keqKeep(Q, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy), U, Us, L)
   rule keqCx(Cx) => Cx [owise]
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
-    => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
+    => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs), injSymsIn(At, symIds(At)))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
   // text's one injection, and the pairs where it gives each element one element. injItems reads
   // whether the injection symbols are exactly one, which no order changes, so they are listed in
@@ -35931,11 +36053,15 @@ module KORE-NATIVE
   // is (as symOrderKey, section 2), so a fold over them visits a List
   // and no Facts gains an argument; where the key is absent no pair is known and no reader passes.
   syntax KItem ::= "subPairsKey" [symbol(subPairsKey)]
-  syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
-  rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
-    => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, injSyms(At, symIds(At)), Fu, Ps)
+  // injSymsIn filters symIds by the same sortInjection name test as injSyms.
+  // Share that list with injItems and retain injSymIn's result for rmInjSym.
+  // This counts declarations even where injSym fails its signature test.
+  syntax KItem ::= "injCountKey" [symbol(injCountKey)]
+  syntax Facts ::= convWith(Facts, List, Set, List) [function, total, symbol(convWith)]
+  rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov, Is)
+    => facts(Fu |Set subClosure(supersOf(Ps, .Map), Ps) |Set Ov |Set injItems(Sy, At, Is, Fu, Ps)
              |Set meetItems(supersOf(Ps, .Map), Ps) |Set belowItems(Ps) |Set t260Items(Sy, At, Ps)
-             |Set schemaItems(supersOf(Ps, .Map), Ps), Di, In, At [ subPairsKey <- Ps ], Sy)
+             |Set schemaItems(supersOf(Ps, .Map), Ps), Di, In, At [ subPairsKey <- Ps ] [ injCountKey <- injSymOne(Is) ], Sy)
 
   // ---- schematic pairs: where a missing item is no answer (NAMING2, review V01)
   //

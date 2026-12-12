@@ -1,0 +1,13 @@
+module = "MAIN"
+argument = '''
+HOOKS5, HOOKS4-02 (T3). The existential equality gives one image of every integer, so both bounds of [0,1) exist.
+The other axiom makes the injection of every Range empty, including this pair.
+Take an embedding of the integers into KItem, Range the pairs of KItems and its image in KItem empty.
+The two images are disjoint, neither identifies distinct arguments and there is no chain, as required by kk:t401-inj-ctor-distinct (2) and kk:t399-inj-coherence-convention [ruling.kore] (4)-(5).
+SET.element applied to the empty image denotes nothing. By kk:t30-hooks-strict (1) this leaves removeAll without a Set argument and size without a map.
+The zero of kk:t736-rangemap-keys-size (3) counts the pairs of an empty map, which would require an actual removal result.
+The start has no initial state by kk:t07-undefined-initial-term (3), so the end is empty.
+'''
+
+[[end]]
+finals = []

@@ -1,0 +1,13 @@
+[]
+module R2C-04
+  sort SortS{} []
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortS{}} (Lblk{}(\dv{SortF{}}("\x31.0p1x8")), Lblb{}()) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblk{}(K0:SortF{}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblb{}(), Lblk{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblk{}(X0:SortF{}), Lblk{}(Y0:SortF{})), Lblk{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblb{}(), \exists{SortS{}}(X0:SortF{}, Lblk{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
