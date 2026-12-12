@@ -6,7 +6,7 @@
 # why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 698 (p3 345, ticket-value 353).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 702 (p3 345, ticket-value 357).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -667,6 +667,10 @@ programs = [
   { program = "native/controls/c7603-endkind-und-held-dv-constant-head/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7607-endkind-unwr-source-held-dv/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c761-kdfloat6-literal-at-threshold/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7672-endkind2-ctor-eq-dropped-var-existence/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7673-endkind2-keq-overload-member-sift/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7675-endkind2-eq-top-restricted-value/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c7676-endkind2-ctor-eq-dropped-var-value/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7700-eqprio2-cc-duplicate-swapped-order/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c7705-eqprio2-arg-empty-intersection/kore-k.toml", why = "p3" },
   { program = "native/controls/c7742-naming-r4name03-premise-binder-y/kore-k.toml", why = "ticket-value" },

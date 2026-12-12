@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7676-endkind2-ctor-eq-dropped-var-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts K and S; z : -> K and c : K -> S with no attribute; b : -> S stated one element. The
+#   bare sentence \equals(c(X), b), X : K. No rewrite axiom; the start c(z()).
+#   What the axioms state. c(x) = b at every element x of K. No sentence or decided default states that
+#   z() has an element (z's result sort K is outside kk:t400-ctor-functional (3)'s test). c(z()) is the
+#   union of c(x) over z()'s elements: b's element where z() has one, empty where it has none.
+#   The models. K = {k}, S = {s}, b = {s}, c(k) = {s}, with z() = {k} or z() empty: both are models. The
+#   start steps nowhere, so its finals are the elements c(z()) denotes, which the start pattern denotes in
+#   every model: the end is [c(z())].
+#   What kore.k answers (measured): KK-WAVE0-L3-UNSTATED since ENDKIND2 (rule
+#   [endkind2-dropped-var-existence]). Before ENDKIND2 it answered {b}, a T3: where z() is empty the
+#   finals are none.
+
+[inputs]
+DEF = { "$file" = "c7676-endkind2-ctor-eq-dropped-var-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7676-ENDKIND2-CTOR-EQ-DROPPED-VAR-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]
