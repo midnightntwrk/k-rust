@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1828; inside 1068, outside 469, unjudged 291.
+# Programs: 1862; inside 1079, outside 480, unjudged 303.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -9313,6 +9313,14 @@ reasons = [
 ]
 
 [[program]]
+id = "native/controls/c7131-keeps3-nojunk-extra-generator-not-coverage"
+verdict = "unjudged"
+reasons = [
+  { kind = "overload-member-fact", count = 1, first = "overload-member-fact (apart) at C7131-KEEPS3-NOJUNK-EXTRA-GENERATOR-NOT-COVERAGE#4: LbldblExp, Lble" },
+  { kind = "no-junk-omits-constructor", count = 1, first = "no-junk-omits-constructor at C7131-KEEPS3-NOJUNK-EXTRA-GENERATOR-NOT-COVERAGE#20: Lble" },
+]
+
+[[program]]
 id = "native/controls/c72-nomodel-ids-differ"
 verdict = "inside"
 
@@ -9323,6 +9331,192 @@ verdict = "inside"
 [[program]]
 id = "native/controls/c730-keqite-in-equation"
 verdict = "inside"
+
+[[program]]
+id = "native/controls/c7300-readord-claim-generator-first"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7301-readord-claim-generator-last"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7302-readord-nojunk-flat"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 7, first = "unstated-fact (apart) at REV3-03#2: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at REV3-03#2: SortS{}, Lbla, Lblb, Lblc, q" },
+]
+
+[[program]]
+id = "native/controls/c7303-readord-nojunk-nested"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 6, first = "unstated-fact (apart) at REV3-03#2: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at REV3-03#2: SortS{}, Lbla, Lblb, Lblc, q" },
+  { kind = "fact-in-unread-axiom", count = 1, first = "fact-in-unread-axiom (apart) at REV3-03#5: d, e, REV3-03#15" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (or) at REV3-03#15" },
+]
+
+[[program]]
+id = "native/controls/c7304-readord-nojunk-ctor-flat"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at ZOOM-08#1: Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7305-readord-nojunk-ctor-nested"
+verdict = "unjudged"
+reasons = [
+  { kind = "fact-in-unread-axiom", count = 1, first = "fact-in-unread-axiom (apart) at ZOOM-08#1: Lbla, Lblb, ZOOM-08#5" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at ZOOM-08#1: SortS{}, Lbla, Lblb" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (or) at ZOOM-08#5" },
+]
+
+[[program]]
+id = "native/controls/c7306-readord-nojunk-list-flat"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (one-way) at C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE#6: Lblc" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE#9: SortU{}, Lblgo, Lbld" },
+]
+
+[[program]]
+id = "native/controls/c7307-readord-nojunk-list-nested"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE#10: Lbld" },
+  { kind = "fact-in-unread-axiom", count = 2, first = "fact-in-unread-axiom (one-way) at C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE#6: Lblc, C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE#24" },
+  { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE#6: SortT{}, Lblc, Lbla, Lblb" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (or) at C6289-K224D-NOJUNK-EVERY-SYMBOL-LISTED-OVER-MAKE#24" },
+]
+
+[[program]]
+id = "native/controls/c7308-readord-and-preds-equals-first"
+verdict = "unjudged"
+reasons = [
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at REV4-08#3: Lblf, top" },
+]
+
+[[program]]
+id = "native/controls/c7309-readord-and-preds-ceil-first"
+verdict = "unjudged"
+reasons = [
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at REV4-08#3: Lblf, top" },
+]
+
+[[program]]
+id = "native/controls/c7310-readord-and-top-nottop"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at ZOOM-05#1: SortS{}, Lbla" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at ZOOM-05#4: Lblf, top" },
+]
+
+[[program]]
+id = "native/controls/c7311-readord-and-nottop-top"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at ZOOM-05#1: SortS{}, Lbla" },
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at ZOOM-05#4: Lblf, top" },
+]
+
+[[program]]
+id = "native/controls/c7312-readord-and-three-flat"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at ZOOM-05#1: SortS{}, Lbla" },
+]
+
+[[program]]
+id = "native/controls/c7313-readord-and-three-nested"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at ZOOM-05#1: SortS{}, Lbla" },
+]
+
+[[program]]
+id = "native/controls/c7314-readord-tie-literals-first"
+verdict = "unjudged"
+reasons = [
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at REV4-09#3: Lblf, or" },
+]
+
+[[program]]
+id = "native/controls/c7315-readord-tie-literal-last"
+verdict = "unjudged"
+reasons = [
+  { kind = "many-valued-right-side", count = 1, first = "many-valued-right-side at REV4-09#3: Lblf, or" },
+]
+
+[[program]]
+id = "native/controls/c7316-readord-tie-apart-first"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at ZOOM-06#1: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at ZOOM-06#1: SortS{}, Lbla, Lblb, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c7317-readord-tie-apart-split"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 2, first = "unstated-fact (apart) at ZOOM-06#1: Lbla, Lblb" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at ZOOM-06#1: SortS{}, Lbla, Lblb, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c7318-readord-setvar-label"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 7, first = "unstated-fact (apart) at C402-SETVAR-RHS-BOTH-SIDES#1: Lblz, Lbla" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C402-SETVAR-RHS-BOTH-SIDES#1: SortS{}, Lblz, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7319-readord-setvar-mirror"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 7, first = "unstated-fact (apart) at C402-SETVAR-RHS-BOTH-SIDES#1: Lblz, Lbla" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C402-SETVAR-RHS-BOTH-SIDES#1: SortS{}, Lblz, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7320-readord-poly-top"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7321-readord-poly-top-top"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7322-readord-two-covers-short-first"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at L3-06-A#1: Lbla, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c7323-readord-two-covers-long-first"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 3, first = "unstated-fact (apart) at L3-06-B#1: Lbla, Lblc" },
+]
+
+[[program]]
+id = "native/controls/c7324-readord2-exists-two-ceils-flat"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7324-READORD2-EXISTS-TWO-CEILS-FLAT#1: SortS{}, Lbla, Lblb" },
+]
+
+[[program]]
+id = "native/controls/c7325-readord2-exists-two-ceils-nested"
+verdict = "unjudged"
+reasons = [
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7325-READORD2-EXISTS-TWO-CEILS-NESTED#1: SortS{}, Lbla, Lblb" },
+]
 
 [[program]]
 id = "native/controls/c740-floatslice-t143-zero-result-sign-defined"
@@ -9455,6 +9649,34 @@ reasons = [
 
 [[program]]
 id = "native/controls/c762-kdfloat6-t144-infinity-ends"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7650-t2halt-zero-p2x22"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7651-t2halt-p3x66-tie"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7652-t2halt-box-edge-m17"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7653-t2halt-box-past-m18"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7654-t2halt-box-edge-n16384"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7655-t2halt-box-past-n16385"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7656-t2halt-zero-p2x17"
 verdict = "inside"
 
 [[program]]
