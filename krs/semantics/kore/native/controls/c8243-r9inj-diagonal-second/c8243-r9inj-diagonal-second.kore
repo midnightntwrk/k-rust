@@ -1,0 +1,13 @@
+[]
+module DIAGONAL
+  sort SortS{} []
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lbla{}() : SortS{} [functional{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [idem{}(), functional{}()]
+  symbol Lblf{}(SortS{}, SortS{}) : SortI{} [function{}()]
+  axiom{R} \implies{R}(
+    \exists{R}(Y:SortS{}, \and{R}(
+      \in{SortS{}, R}(X:SortS{}, Y:SortS{}),
+      \in{SortS{}, R}(Z:SortS{}, Y:SortS{}))),
+    \equals{SortI{}, R}(Lblf{}(X:SortS{}, Z:SortS{}), \dv{SortI{}}("1"))) []
+endmodule []

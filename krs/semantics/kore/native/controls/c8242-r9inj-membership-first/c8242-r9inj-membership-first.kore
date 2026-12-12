@@ -1,0 +1,15 @@
+[]
+module LITERAL
+  sort SortS{} []
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lblc{}(SortI{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortI{} [function{}()]
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, Lblc{}(K:SortI{}))) []
+  axiom{R} \implies{R}(
+    \exists{R}(Y:SortI{}, \and{R}(
+      \in{SortS{}, R}(X:SortS{}, Lblc{}(Y:SortI{})),
+      \equals{SortI{}, R}(Y:SortI{}, \dv{SortI{}}("0")),
+      \equals{SortI{}, R}(Y:SortI{}, \dv{SortI{}}("1")))),
+    \equals{SortI{}, R}(Lblf{}(X:SortS{}), \dv{SortI{}}("1"))) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortI{}, R}(Lblf{}(X:SortS{}), \dv{SortI{}}("0"))) [priority{}("60")]
+endmodule []

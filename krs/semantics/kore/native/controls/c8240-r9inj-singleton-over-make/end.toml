@@ -1,0 +1,18 @@
+# R9INJ-01. The result sort of c is constrained independently of its symbols.
+module = "SINGLETON"
+argument = '''
+At every valuation X:T and Y:T denote the same singleton by the written equality
+(kk:t746-definedness-equality-membership (1), kk:t750-element-variable (2)-(3)).
+They range independently over the nonempty carrier, so T has exactly one element.
+k(0) has one value by its sentence. mk(0,k(0)) denotes the empty list w by
+kk:t356-list-off-range (1) and kk:t405-hook-attribute (2)-(3). Although L has no unit,
+c(w) and a each denote one element of T by their written sentences, hence the same one.
+Thus go has just the successor d(a) by its sole rewrite and the one-value sentences
+(kk:t02-step-successors (2)-(3)). It is final by the written apartness of go from
+every d-term (kk:t06-final-configuration). The final needs no name for w.
+A model takes KItem the k(n), L finite sequences over KItem, T = {a}, c constant a,
+and U = {go,d(a)} with distinct elements and the sole edge from go to d(a).
+'''
+
+[[end]]
+finals = ['Lbld{}(Lbla{}())']
