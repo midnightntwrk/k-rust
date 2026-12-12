@@ -1,0 +1,14 @@
+module = "MAIN"
+argument = '''
+T3 (R8A-01). As at c7685 the only rewrite takes go to d(c(mk(0,k(0)))).
+The written one-value axioms and the integer literal give a single result, apart from go and therefore final (kk:t02-step-successors [ruling.kore] (2)-(3), kk:t06-final-configuration (1)).
+mk at zero gives the empty list of L by kk:t356-list-off-range (1).
+Both L and M carry LIST.List with a KItem element. At P = M the declaration of cat has signature (M,M) -> L (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)).
+Each position passes the List domain test of kk:t405-hook-attribute [ruling.kore] (2).
+Its graph is over values (ibid. (4)). nil denotes the empty sequence in M, and concatenating two empty sequences gives the empty sequence in L (kk:t34-collection-values (3)).
+Both actual operands have sort M, so this writing is well sorted even though L has no unit symbol.
+For a model take the integers as KItem with k the identity, L and M copies of the finite sequences, c and d embeddings and go a fresh element with just the stated step.
+'''
+
+[[end]]
+finals = ["Lbld{}(Lblc{}(Lblcat{SortM{}}(Lblnil{}(),Lblnil{}())))"]

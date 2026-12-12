@@ -1,0 +1,14 @@
+module = "MAIN"
+argument = '''
+K-DET (R8A-08). The universal quantifier binds Y only in its body. Renaming that variable to W leaves the argument Y of c free.
+At every valuation the bound element variable denotes a singleton, so its ceiling is the whole carrier of S (kk:t750-element-variable (2)-(3), kk:t746-definedness-equality-membership (1)).
+Their universal intersection is the carrier as well (kk:t745-propositional-connectives-quantifiers (2)).
+The premise therefore holds at X equal to b's unique element, for every argument y of SortK.
+The equation gives c(b,y) = b for each such y.
+total makes z nonempty (kk:t464-total-attribute-alone (5)-(6)), so the union over y in z is exactly b even when z has several elements (kk:t30-hooks-strict (1)).
+For example, take S a singleton, c constantly b and z the whole two-element carrier of SortK.
+There is no rewrite, hence b is the only final by kk:t06-final-configuration (1).
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+K-DET (R8A-07). The union of the empty set, the carrier and the empty set is the carrier, just as when the last two operands form a binary disjunction (kk:t745-propositional-connectives-quantifiers (2), (3)(a)).
+Intersecting go with that predicate leaves exactly go (kk:t234-lhs-and-pred (1)).
+The written axioms make go and c distinct singletons.
+Thus go has the sole successor c by kk:t02-step-successors [ruling.kore] (2)-(3), and the only rule cannot apply there.
+This gives the single final c (kk:t06-final-configuration (1)), realized already on a two-element carrier with that one transition.
+'''
+
+[[end]]
+finals = ["Lblc{}()"]

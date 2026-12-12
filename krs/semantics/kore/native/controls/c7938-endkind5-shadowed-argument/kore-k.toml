@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7938-endkind5-shadowed-argument.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET (R8A-08). The universal quantifier binds Y only in its body. Renaming that variable to W leaves the argument Y of c free.
+#   At every valuation the bound element variable denotes a singleton, so its ceiling is the whole carrier of S (kk:t750-element-variable (2)-(3), kk:t746-definedness-equality-membership (1)).
+#   Their universal intersection is the carrier as well (kk:t745-propositional-connectives-quantifiers (2)).
+#   The premise therefore holds at X equal to b's unique element, for every argument y of SortK.
+#   The equation gives c(b,y) = b for each such y.
+#   total makes z nonempty (kk:t464-total-attribute-alone (5)-(6)), so the union over y in z is exactly b even when z has several elements (kk:t30-hooks-strict (1)).
+#   For example, take S a singleton, c constantly b and z the whole two-element carrier of SortK.
+#   There is no rewrite, hence b is the only final by kk:t06-final-configuration (1).
+
+[inputs]
+DEF = { "$file" = "c7938-endkind5-shadowed-argument.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

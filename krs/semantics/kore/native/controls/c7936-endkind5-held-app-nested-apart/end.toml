@@ -1,0 +1,14 @@
+module = "MAIN"
+argument = '''
+K-DET (R8A-06). The singleton intersection of l is l, so the sentence on W says exactly that l and r are apart (kk:t745-propositional-connectives-quantifiers (2), (3)(a)).
+Take W with two elements, l and r distinct singletons, in both of the following models.
+On S take go = {0} and d = {1, 2}.
+The written one-value and apart axioms hold. anywhere alone leaves d outside kk:t400-ctor-functional [ruling.kore] (3) and imposes no count (kk:t490-anywhere-symbol-attribute).
+Let 0 step only to 1 in one model and only to 2 in the other, with no further transitions.
+Each satisfies the only rule because its successor belongs to d (kk:t02-step-successors [ruling.kore] (2)-(3)).
+Neither successor is go, so their respective finals are {1} and {2} by kk:t06-final-configuration (1).
+All allowed finals patterns have identical interpretations in the two models under every reading, which gives kk:t423-unstated-fact-conditional-end (7)'s pair as at c135.
+'''
+
+[[end]]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }

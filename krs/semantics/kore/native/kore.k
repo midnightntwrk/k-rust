@@ -924,6 +924,10 @@ module KORE-NATIVE
   // conjunction (the matcher, ctorTerm, topIn, appConj) meets the two-operand form it reads.
   rule [endkind4-and-nested]: canonAt(Th, _, \and { S:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, `kore'Patterns`(P3:KorePattern, Ps:KorePatterns))) ))
     => canonPat(Th, \and { S } ( `kore'Patterns`(P1, `kore'Patterns`(\and { S } ( `kore'Patterns`(P2, `kore'Patterns`(P3, Ps)) ), .KorePatterns)) ))
+  // R8A-07: the same association preserves the union at every valuation (kk:t745 (2), (3)(a)).
+  // Read it before preparation so predRead and the judge see the same binary disjunctions.
+  rule [endkind5-or-nested]: canonAt(Th, _, \or { S:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, `kore'Patterns`(P3:KorePattern, Ps:KorePatterns))) ))
+    => canonPat(Th, \or { S } ( `kore'Patterns`(P1, `kore'Patterns`(\or { S } ( `kore'Patterns`(P2, `kore'Patterns`(P3, Ps)) ), .KorePatterns)) ))
   rule canonAt(Th, _, P:KorePattern) => rebuild(P, Th, canonAll(Th, subPatterns(P))) [owise]
   rule canonAll(_, .List) => expl(.List)
   rule canonAll(Th, ListItem(P:KorePattern) L) => expCons(canonPat(Th, P), canonAll(Th, L))
@@ -10546,6 +10550,7 @@ module KORE-NATIVE
                 | appOther(Map, KoreSymbolId, KoreSort, KItem)           [function, total, symbol(appOther)]
                 | appStated(KoreSymbolId, List)                            [function, total, symbol(appStated)]
                 | appSentence(KoreSymbolId, KorePattern)                   [function, total, symbol(appSentence)]
+                | appApartPair(KoreSymbolId, List)                         [function, total, symbol(appApartPair)]
                 | appRules(KoreSymbolId, List)                             [function, total, symbol(appRules)]
                 | appRight(KoreSymbolId, KorePattern)                      [function, total, symbol(appRight)]
                 | symIn(KoreSymbolId, KorePattern)                         [function, total, symbol(symIn)]
@@ -10619,10 +10624,12 @@ module KORE-NATIVE
   rule appStated(_, .List) => true
   rule appStated(F:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => appSentence(F, P) andThenBool appStated(F, L)
   rule appStated(_, _) => false [owise]
-  rule appSentence(F:KoreSymbolId, \not { _:KoreSort } ( \and { _:KoreSort } ( `kore'Patterns`(`kore'App`(G:KoreSymbolId, Gs:KoreSorts, As:KorePatterns),
-         `kore'Patterns`(`kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns), .KorePatterns)) ) ))
-    => notBool (symIn(F, `kore'App`(G, Gs, As)) andBool symIn(F, `kore'App`(H, Hs, Bs)))
-       andBool appTerm(`kore'App`(G, Gs, As), true) andBool appTerm(`kore'App`(H, Hs, Bs), true)
+  // R8A-06: nesting does not change the intersection (kk:t745 (2), (3)(a)).
+  // The witness above still needs two applications with F on at most one side.
+  rule appSentence(F:KoreSymbolId, \not { _:KoreSort } ( P:KorePattern )) => appApartPair(F, conjOf(P))
+  rule appApartPair(F:KoreSymbolId, ListItem(A:KoreApp) ListItem(B:KoreApp))
+    => notBool (symIn(F, A) andBool symIn(F, B)) andBool appTerm(A, true) andBool appTerm(B, true)
+  rule appApartPair(_, _) => false [owise]
   rule appSentence(F:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
          \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(G:KoreSymbolId, Gs:KoreSorts, As:KorePatterns) ) ))
     => freeVars(`kore'App`(G, Gs, As), .Set) ==K .Set andBool notBool symIn(F, `kore'App`(G, Gs, As))
@@ -17501,8 +17508,10 @@ module KORE-NATIVE
   rule manyWhy(Fa, Th, ListItem(X:KorePattern) Xs, P:KorePattern, Q:KorePattern)
     => worse(manyOne(Fa, X, Th [ X ] orDefault noValuation(), P, Q), manyWhy(Fa, Th, Xs, P, Q))
   rule manyWhy(Fa, Th, ListItem(_) Xs, P:KorePattern, Q:KorePattern) => manyWhy(Fa, Th, Xs, P, Q) [owise]
+  // R8A-08: only free occurrences read the argument binding (kk:t418 (3)).
+  // Count occurrences only in an application term, where no binder can shadow X.
   rule manyOne(Fa, X:KorePattern, V:KorePattern, P:KorePattern, Q:KorePattern)
-    => #if occursIn(X, P) orBool occCount(X, Q) >=Int 2 orBool (occCount(X, Q) ==Int 1 andBool notBool appTerm(Q, true))
+    => #if X in freeVars(P, .Set) orElseBool (X in freeVars(Q, .Set) andThenBool (notBool appTerm(Q, true) orElseBool occCount(X, Q) >=Int 2))
        #then valuesIn(Fa, V) #else noWhy #fi
   rule manyOne(_, _, _, _, _) => noWhy [owise]
   rule occCount(X:KorePattern, P:KorePattern) => #if X ==K P #then 1 #else occCountList(X, subPatterns(P)) #fi
@@ -29033,17 +29042,30 @@ module KORE-NATIVE
   syntax RoleNeeds ::= makeNeeds(Int) [function, total, symbol(makeNeeds)]
   rule makeNeeds(N) => needs(collList, N ==Int 0, N >Int 0, N >Int 1)
   syntax EvRes ::= unwrAt(Ctx, RoleNeeds, String, KoreSort, EvRes) [function, total, symbol(unwrAt)]
-  syntax Bool ::= paramWriterAt(Map, Map, RoleNeeds, KoreSort, List) [function, total, symbol(paramWriterAt)]
+  syntax Bool ::= otherWriterAt(Map, Map, RoleNeeds, KoreSort, List) [function, total, symbol(otherWriterAt)]
+                | mixedConcatAt(Map, KoreSymbolId, KoreSort, KItem) [function, total, symbol(mixedConcatAt)]
                 | roleNotNeeded(CollRole, RoleNeeds)                [function, total, symbol(roleNotNeeded)]
                 | paramRoleOff(Map, KoreSymbolId, RoleNeeds)        [function, total, symbol(paramRoleOff)]
   rule [a8-unwritable-terminal]: unwrAt(Cx, N, E, S:KoreSort, evStop(unsupported(T)))
-    => evStop(unwritable(#if paramWriterAt(cxSy(Cx), cxAt(Cx), N, S, symIds(cxAt(Cx))) #then "" #else sortText(S) #fi, E))
+    => evStop(unwritable(#if otherWriterAt(cxSy(Cx), cxAt(Cx), N, S, symIds(cxAt(Cx))) #then "" #else sortText(S) #fi, E))
     requires E =/=String "" andBool (T ==String ticketCollUnwritten() orBool T ==String ticketListUnwritten())
   rule unwrAt(_, _, _, _, R) => R [owise]
-  rule paramWriterAt(_, _, _, _, .List) => false
-  rule paramWriterAt(Sy, At, N, S:KoreSort, ListItem(G:KoreSymbolId) L)
-    => (paramWriter(Sy, At, G, sortText(S)) andBool notBool paramRoleOff(At, G, N)) orBool paramWriterAt(Sy, At, N, S, L)
-  rule paramWriterAt(Sy, At, N, S:KoreSort, ListItem(_) L) => paramWriterAt(Sy, At, N, S, L) [owise]
+  rule otherWriterAt(_, _, _, _, .List) => false
+  rule otherWriterAt(Sy, At, N, S:KoreSort, ListItem(G:KoreSymbolId) L)
+    => (paramWriter(Sy, At, G, sortText(S)) andBool notBool paramRoleOff(At, G, N))
+       orElseBool mixedConcatAt(At, G, S, Sy:Map [ G ] orDefault G) orElseBool otherWriterAt(Sy, At, N, S, L)
+  rule otherWriterAt(Sy, At, N, S:KoreSort, ListItem(_) L) => otherWriterAt(Sy, At, N, S, L) [owise]
+  // R8A-01: the size test assumes concatenation at (S,S) -> S. With another operand sort
+  // even an empty collection may have a writing through that sort's unit (c7939).
+  // t405 (2), (4) tests the domains at each position. Keep the ticket if a concatenation
+  // could supply that writing, with or without sort parameters (t454 (2)).
+  rule mixedConcatAt(At, G:KoreSymbolId, S:KoreSort,
+         sym(_:KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), R:KoreSort, _))
+    => (A =/=K R orBool B =/=K R) andThenBool sortInstOf(S, R)
+       andThenBool (listHas(hookNamesIn(attrsAt(At, G)), "LIST.concat")
+                    orBool listHas(hookNamesIn(attrsAt(At, G)), "SET.concat")
+                    orBool listHas(hookNamesIn(attrsAt(At, G)), "MAP.concat"))
+  rule mixedConcatAt(_, _, _, _) => false [owise]
   rule paramRoleOff(At, G:KoreSymbolId, needs(K, U, El, C)) => roleNotNeeded(collRole(K, hookOf(At, G)), needs(K, U, El, C))
   rule paramRoleOff(_, _, _) => false [owise]
   rule roleNotNeeded(roleUnit, needs(_, U, _, _)) => notBool U

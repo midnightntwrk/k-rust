@@ -1,0 +1,12 @@
+[]
+module MAIN
+  sort SortK{} []
+  sort SortS{} []
+  symbol Lblz{}() : SortK{} [total{}()]
+  symbol Lblc{}(SortS{}, SortK{}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R}(V:SortS{},\equals{SortS{},R}(V:SortS{},Lblb{}())) []
+  axiom{R} \implies{R}(
+    \equals{SortS{},R}(X:SortS{},\and{SortS{}}(Lblb{}(),\forall{SortS{}}(Y:SortK{},\ceil{SortK{},SortS{}}(Y:SortK{})))),
+    \equals{SortS{},R}(Lblc{}(X:SortS{},Y:SortK{}),Lblb{}())) []
+endmodule []

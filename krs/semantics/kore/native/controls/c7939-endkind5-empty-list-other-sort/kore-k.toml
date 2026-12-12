@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7939-endkind5-empty-list-other-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3 (R8A-01). As at c7685 the only rewrite takes go to d(c(mk(0,k(0)))).
+#   The written one-value axioms and the integer literal give a single result, apart from go and therefore final (kk:t02-step-successors [ruling.kore] (2)-(3), kk:t06-final-configuration (1)).
+#   mk at zero gives the empty list of L by kk:t356-list-off-range (1).
+#   Both L and M carry LIST.List with a KItem element. At P = M the declaration of cat has signature (M,M) -> L (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)).
+#   Each position passes the List domain test of kk:t405-hook-attribute [ruling.kore] (2).
+#   Its graph is over values (ibid. (4)). nil denotes the empty sequence in M, and concatenating two empty sequences gives the empty sequence in L (kk:t34-collection-values (3)).
+#   Both actual operands have sort M, so this writing is well sorted even though L has no unit symbol.
+#   For a model take the integers as KItem with k the identity, L and M copies of the finite sequences, c and d embeddings and go a fresh element with just the stated step.
+
+[inputs]
+DEF = { "$file" = "c7939-endkind5-empty-list-other-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]
