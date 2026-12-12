@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c7650-t2halt-zero-p2x22 (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane T2HALT, Astra's R4-ARITH-02); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C-T2HALT"
+argument = '''
+The text: one sort F hooked FLOAT.Float, no symbol and no axiom; the start is the literal 0.0p2x22.
+The value. Both fields are positive and neither is 1, so p2x22 is a format like any other
+(kk:t141-float-thin-formats (1)-(2)); the literal is of both of kk:t90-float-literal-forms's
+readings' forms (1)-(2), and its rational is 0, exactly the zero of the written sign, positive
+(kk:t290-float-literal-neg-zero, decided written-sign). No expansion of the format's largest value
+is needed to know the zero is in range.
+The step. No axiom rewrites anything, so the start is final with no step
+(kk:t06-final-configuration (1)), and the end is {0.0p2x22}.
+What kore.k answers. Before T2HALT its writer compared the zero with maxValueFloat(2, 22), which
+the host refuses past 21 exponent bits, and the run halted at depth 19 with no Answer (OBLIGATIONS
+T2). Since T2HALT fFmtTk decides the host's box (N <= 16384, M <= 17) before any host call, and
+p2x22 is past it: the literal is kept unread (KK-WAVE0-S2-FLOAT-FORMAT's fSome), no host call is
+made, and with no step the end is the start as written, which is this end (measured, kink-flow
+baselines). A step that needs the value answers the ticket instead. A zero admitted past the box
+would be a datum every FLOAT consumer then hands to the host at that format, so it is not read apart.
+What this control tells. A halt here again (a gate that admits a format past the host's bounds),
+or a value other than the positive zero of p2x22.
+'''
+
+[[end]]
+finals = ['\dv{SortF{}}("0.0p2x22")']

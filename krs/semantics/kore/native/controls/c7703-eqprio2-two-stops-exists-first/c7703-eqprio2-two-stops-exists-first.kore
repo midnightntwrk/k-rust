@@ -1,0 +1,11 @@
+[]
+module C7703-EQPRIO2-TWO-STOPS-EXISTS-FIRST
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  hooked-symbol Lbld{}(SortI{}, SortI{}) : SortI{} [function{}(), hook{}("INT.tdiv")]
+  symbol Lblg{}() : SortI{} [function{}()]
+  // d's three equation axioms at (-7, 0): two at 40 with no value, each under a premise that holds; g() at 50, withdrawn
+  axiom{R} \implies{R} (\exists{R} (Y:SortI{}, \equals{SortI{}, R} (Y:SortI{}, \dv{SortI{}}("1"))), \equals{SortI{}, R} (Lbld{}(\dv{SortI{}}("-7"), \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("40")]
+  axiom{R} \implies{R} (\equals{SortI{}, R} (Z:SortI{}, \dv{SortI{}}("1")), \equals{SortI{}, R} (Lbld{}(\dv{SortI{}}("-7"), \dv{SortI{}}("0")), \bottom{SortI{}}())) [priority{}("40")]
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lbld{}(\dv{SortI{}}("-7"), \dv{SortI{}}("0")), Lblg{}())) []
+  axiom{R} \implies{R} (\top{R}(), \equals{SortI{}, R} (Lblg{}(), \dv{SortI{}}("9"))) []
+endmodule []

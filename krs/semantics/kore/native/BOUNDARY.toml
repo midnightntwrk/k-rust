@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 1849; inside 1064, outside 479, unjudged 306.
+# Programs: 1867; inside 1080, outside 481, unjudged 306.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 
@@ -8931,6 +8931,24 @@ id = "native/controls/c6906-eqprio-hook-anywhere-priority-mark"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c6907-eqprio2-param-instance-equality-withdrawn"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6908-eqprio2-two-splits-equality-withdrawn"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c6909-eqprio2-cc-duplicate-same-order"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C6909-EQPRIO2-CC-DUPLICATE-SAME-ORDER#2: Lblb, Lblc" },
+  { kind = "fact-in-unread-axiom", count = 4, first = "fact-in-unread-axiom (apart) at C6909-EQPRIO2-CC-DUPLICATE-SAME-ORDER#1: Lbla, Lblb, C6909-EQPRIO2-CC-DUPLICATE-SAME-ORDER#11" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C6909-EQPRIO2-CC-DUPLICATE-SAME-ORDER#1: SortS{}, Lbla, Lblb, Lblc, Lbld" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C6909-EQPRIO2-CC-DUPLICATE-SAME-ORDER#11" },
+]
+
+[[program]]
 id = "native/controls/c6910-eqwit-exists-not-outer-witness"
 verdict = "inside"
 
@@ -9668,6 +9686,34 @@ id = "native/controls/c762-kdfloat6-t144-infinity-ends"
 verdict = "inside"
 
 [[program]]
+id = "native/controls/c7650-t2halt-zero-p2x22"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7651-t2halt-p3x66-tie"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7652-t2halt-box-edge-m17"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7653-t2halt-box-past-m18"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7654-t2halt-box-edge-n16384"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7655-t2halt-box-past-n16385"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7656-t2halt-zero-p2x17"
+verdict = "inside"
+
+[[program]]
 id = "native/controls/c77-dd-t03-unmet-applied"
 verdict = "unjudged"
 reasons = [
@@ -9676,6 +9722,44 @@ reasons = [
 
 [[program]]
 id = "native/controls/c770-strslice-t466-base2string-values"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7700-eqprio2-cc-duplicate-swapped-order"
+verdict = "outside"
+reasons = [
+  { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (apart) at C7700-EQPRIO2-CC-DUPLICATE-SWAPPED-ORDER#2: Lblb, Lblc" },
+  { kind = "fact-in-unread-axiom", count = 4, first = "fact-in-unread-axiom (apart) at C7700-EQPRIO2-CC-DUPLICATE-SWAPPED-ORDER#1: Lbla, Lblb, C7700-EQPRIO2-CC-DUPLICATE-SWAPPED-ORDER#11" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at C7700-EQPRIO2-CC-DUPLICATE-SWAPPED-ORDER#1: SortS{}, Lbla, Lblb, Lblc, Lbld" },
+  { kind = "unread-axiom", count = 1, first = "unread-axiom (unmarked-equation) at C7700-EQPRIO2-CC-DUPLICATE-SWAPPED-ORDER#11" },
+]
+
+[[program]]
+id = "native/controls/c7701-eqprio2-arg-and-nested"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7702-eqprio2-arg-and-flat"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7703-eqprio2-two-stops-exists-first"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7704-eqprio2-two-stops-free-first"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7705-eqprio2-arg-empty-intersection"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7706-eqprio2-param-instance-hook-sentence-withdrawn"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c7707-eqprio2-witness-under-negation-sibling"
 verdict = "inside"
 
 [[program]]

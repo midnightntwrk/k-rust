@@ -3507,3 +3507,48 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-ENDS-UN
 cites = "kk:t409-priority-not-numeral"
 ticket = "KK-EQ-ENDS-UNDECIDED"
 reason = "Lane ENDKIND (R3-REF-01): the end is [b] (end.toml's argument); t409's refusal is withheld where a \\not\\next\\next sentence leaves the interpretations' ends equal (orderShown), and kore.k answers the undecided-ends ticket. It closes when kore.k compares the interpretations' ends."
+
+# EQPRIO2 (a8, 2026-12-12): expectation waivers at the tickets kore.k answers at c6907, c7706 (an equation axiom of
+# a sort-parametric hook instance, which kore.k does not index, now reads as unread rather than giving nomodel or a
+# value) and c7703, c7704, c7707 (an \exists witness kore.k does not search). The argued ends are end.toml's; each
+# ticket is sound and, where the text is inside the boundary, N3 debt. Measured with kink-flow run --baselines-only
+# on main d766c3fdd6 merged with eqprio 7cd0e77ae6.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c6907-eqprio2-param-instance-equality-withdrawn/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "Lane EQPRIO2 (EQPRIO-01): the end is [9] (end.toml's argument). The priority-40 equation of the instance ite{N} is not indexed by eqsOf, so its place reads as unread (eqOffOf, eqRankOff) and kore.k answers the hook-equation ticket where main answered nomodel. It closes when kore.k indexes equation axioms of sort-parametric instances."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7706-eqprio2-param-instance-hook-sentence-withdrawn/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t454-sort-parametric-hook-signature"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "Lane EQPRIO2 (EQPRIO-01, hook-sentence reader): the end is [1] (end.toml's argument); kore.k answers the hook-equation ticket before and after EQPRIO2, as at c6907. It closes as c6907's does."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7703-eqprio2-two-stops-exists-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "Lane EQPRIO2 (EQPRIO-06): the end is [9] (end.toml's argument). Of the two priority-40 premises' stops, the worse under the fixed ticket order is kept (worseEv), so this control and its twin c7704 answer the same missing-witness ticket. It closes when kore.k finds the witness Y := 1."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7704-eqprio2-two-stops-free-first/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "Lane EQPRIO2 (EQPRIO-06): c7703's text with the two priority-40 axioms in the other order, one theory, so the end is c7703's, [9], and kore.k answers c7703's ticket. It closes as c7703's does."
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c7707-eqprio2-witness-under-negation-sibling/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-EXISTS-WITNESS\\\"\",\"String\"))" } }] }
+cites = "kk:t750-element-variable"
+ticket = "KK-WAVE0-S2-EXISTS-WITNESS"
+reason = "Lane EQPRIO2 (EQPRIO-03): the end is [9] (end.toml's argument); the priority-40 premise needs a witness Y apart from X under a negation, which kore.k does not search, and EQWIT's closed marks give the missing witness's ticket. It closes when kore.k finds a witness under a negated conjunction."
