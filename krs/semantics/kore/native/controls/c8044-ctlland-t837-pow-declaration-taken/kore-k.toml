@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8044-ctlland-t837-pow-declaration-taken.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   NaN and 2.0 both have binary64 format (kk:t90-float-literal-forms (2)-(3)).
+#   The exponent is nonzero and the base differs from one. By kk:t837-float-arith-nan-operand reasons (2)-(4), this pair gives one NaN under nan-propagates and unit-power-one.
+#   The particular NaN is immaterial. The written singleton and apartness sentences give the only path go to c of that datum to d, since X accepts every Float (kk:t02-step-successors reason (1)).
+#   Neither rule applies at d, so d alone is final by kk:t06-final-configuration reason (1).
+#   Under nan-no-value the power and hence the first right side are empty (kk:t10-fn-innermost (2)). By kk:t03-applied-rule-blocks reasons (1)-(4), applied-blocks then gives no finals and undefined-rhs-does-not-block gives go. Both strict points therefore bear.
+
+[inputs]
+DEF = { "$file" = "c8044-ctlland-t837-pow-declaration-taken.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "T837-POW-DECLARATION-TAKEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

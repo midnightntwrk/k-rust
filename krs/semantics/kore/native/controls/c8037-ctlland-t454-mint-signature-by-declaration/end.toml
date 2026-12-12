@@ -1,0 +1,16 @@
+# The end the native kore.k must give the control c8037-ctlland-t454-mint-signature-by-declaration
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "T454-MINT-SIGNATURE-BY-DECLARATION"
+argument = '''
+Both width arguments are Sort8. Its name and nat attribute agree with the p8 literals (kk:t800-mint-kore-width (4), kk:t427-mint-literal-width reasons (1)-(4)).
+By kk:t454-sort-parametric-hook-signature reasons (3)-(4) and [ruling.kore] (2),(4), the instantiated operands and result all have the same eight-bit sort. No totality sentence is asserted across unequal widths.
+By kk:t497-mint-bitwise reasons (2)-(5), 00001100 AND 00001010 gives 00001000, the word 8p8.
+The written one-value sentences give go and each c application one element, and the written no-confusion sentence separates them.
+By kk:t02-step-successors (1) and [ruling.kore] (2)-(3), the sole rule takes go to that c term alone.
+No rule applies there, so it is the only final by kk:t06-final-configuration reason (1).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortM{Sort8{}}}("8p8"))']

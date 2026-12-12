@@ -1,6 +1,6 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 819.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 829.
 
 source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
 programs = [
@@ -784,6 +784,16 @@ programs = [
   "native/controls/c8034-ctlland-t401-overload-unread/kore-k.toml",
   "native/controls/c8035-ctlland-t407-as-written-taken/kore-k.toml",
   "native/controls/c8036-ctlland-t407-overload-equal-covered-only-taken/kore-k.toml",
+  "native/controls/c8037-ctlland-t454-mint-signature-by-declaration/kore-k.toml",
+  "native/controls/c8038-ctlland-t470-string2float-nan-some-nan-taken/kore-k.toml",
+  "native/controls/c8039-ctlland-t471-round-trip-nan-some-nan-taken/kore-k.toml",
+  "native/controls/c8040-ctlland-t522-far-degree-rounded-one/kore-k.toml",
+  "native/controls/c8041-ctlland-t538-signed-taken-length/kore-k.toml",
+  "native/controls/c8042-ctlland-t828-signed-division-unread/kore-k.toml",
+  "native/controls/c8043-ctlland-t831-inj-ctor-common-lower-unread/kore-k.toml",
+  "native/controls/c8044-ctlland-t837-pow-declaration-taken/kore-k.toml",
+  "native/controls/c8045-ctlland-t90-nan-literal-identity-occurrence-distinct-taken/kore-k.toml",
+  "native/controls/c8046-ctlland-t90-nan-literal-sign-rest-taken/kore-k.toml",
   "native/controls/c81-h2-int-powmod/kore-k.toml",
   "native/controls/c820-kddefcite-t712-chrchar-surrogate/kore-k.toml",
   "native/controls/c821-kddefcite-t448-replaceat-empty-below/kore-k.toml",
