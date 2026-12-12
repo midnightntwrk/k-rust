@@ -66,7 +66,11 @@ ticket = "KK-WAVE0-S2-SORTVAR"
 family = "KK-WAVE0-S2"
 construct = "sort-variable rule"
 function = "ticketSortVar"
-prose = "A rule at the start's sort that still writes a sort variable once its sort is that sort (prepare, rule t02-sort-residual, residSortVarIn; NAMING3, review R7A-01). kk:t02-step-successors [ruling] states that a rewrite axiom with sort parameters stands for its instances and enters the closure instance by instance; kore.k section 2 forms the instance at which the axiom's sort is the start's (matchSort, rules t02-sort-same, t02-sort-instance), and a variable the sort does not hold, one written only at an operand, is left in place. Such a rule is no one instance: its successor holds the variable as one sort, and another axiom's variable of the same name (each axiom's variables are renamed by place, SortVarBound0 first) was read as the same sort, so two independent instances were judged equal by their spelling (native/controls/c7840-naming3-r7a01-rule-param-escapes: finals {finish} where the end is []). No reader forms those instances one by one, so the run stops with this ticket before any rule of the step is read. From KDCOREA until NAMING3 no rule produced it; before KDCOREA it was answered by any rewrite axiom whose sort holds a sort variable, anywhere in scope. No text of the corpus writes such a rule (a binding scan, NAMING3)."
+prose = """A rule at the start's sort still writes a sort variable after instantiation (prepare, t02-sort-residual, residSortVarIn).
+kk:t02-step-successors (2) enters a rewrite schema into the closure instance by instance.
+matchSort fixes variables of the rewrite sort at the start's sort.
+For a ground rewrite sort and one operand parameter, finiteRules enumerates every instance when all sort declarations are nullary.
+Where a variable remains, the ticket prevents identifying independent instances by their variable names (NAMING3, R7A-01, c7840)."""
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-ATTR"
