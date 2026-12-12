@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7675-endkind2-eq-top-restricted-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort S with a, b and c, each stated one element, a and b stated apart; f : S -> S carrying
+#   function{}() alone. f(a) = a with priority{}("40"); f(\top) = c with no mark (number 50). No rewrite
+#   axiom; the start f(b).
+#   What the axioms state (kk:t12-eq-priority-owise [ruling.kore]). The rank-40 axiom states f(a) = a. The
+#   rank-50 axiom's A_50 is \exists x'. \and(\top, \in(\top, a)), read at its written argument \top: a has
+#   an element, so A_50 is \top and the rank-50 axiom states nothing. No sentence states f(b).
+#   The models. S = {0, 1, 2}, a = 0, b = 1, c = 2, f(0) = {0}: f(1) may be empty, {1} or {2} (function{}()
+#   bounds it at one element), and each choice is a model. The start f(b) steps nowhere, and the pattern
+#   f(b) denotes its finals in every model: the end is [f(b)].
+#   What kore.k answers (measured): KK-WAVE0-S2-CONNECTIVE since ENDKIND2 (rule [endkind2-eq-top-below]).
+#   Before ENDKIND2 it answered {c}, a T3: it read A_50 at b, where the rank-40 axiom fails, and applied
+#   f(\top) = c there.
+
+[inputs]
+DEF = { "$file" = "c7675-endkind2-eq-top-restricted-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7675-ENDKIND2-EQ-TOP-RESTRICTED-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }, { cells = { answer = "unsupported(_)" } }]

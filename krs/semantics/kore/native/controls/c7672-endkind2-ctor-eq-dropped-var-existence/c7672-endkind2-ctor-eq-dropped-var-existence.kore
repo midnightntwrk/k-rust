@@ -1,0 +1,13 @@
+[]
+module C7672-ENDKIND2-CTOR-EQ-DROPPED-VAR-EXISTENCE
+  sort SortK{} []
+  sort SortS{} []
+  symbol Lblz{}() : SortK{} []
+  symbol Lblc{}(SortK{}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}() : SortS{} [function{}()]
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{},R}(V:SortS{}, Lblb{}())) []
+  axiom{R} \equals{SortS{},R}(Lblc{}(X:SortK{}), Lblb{}()) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortS{},R}(Lblf{}(), \bottom{SortS{}}())) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortS{},R}(Lblf{}(), Lblc{}(Lblz{}()))) []
+endmodule []

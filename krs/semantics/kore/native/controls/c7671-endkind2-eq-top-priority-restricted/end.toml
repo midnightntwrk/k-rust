@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c7671-endkind2-eq-top-priority-restricted (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND2, Astra NOMODEL-02, /artifacts/astra/VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7671-ENDKIND2-EQ-TOP-PRIORITY-RESTRICTED"
+argument = '''
+The text: a sort S with a and b, each stated one element and stated apart; f : S -> S carrying
+function{}() and total{}(). f(a) = a with priority{}("40"); f(\top) = \bottom with no mark (number 50);
+the bare sentence \equals(f(b), b). No rewrite axiom; the start f(b).
+What the axioms state (kk:t12-eq-priority-owise [ruling.kore]). The rank-40 axiom has no smaller
+sibling and states f(a) = a. The rank-50 axiom's A_50 is \exists x'. \and(\top, \in(\top, a)) over the
+rank-40 axiom, at the rank-50 axiom's written argument \top: \in(\top, a) holds wherever a has an
+element, and a has one, so A_50 is \top, the restricted premise \and(\top, \not(\top)) holds nowhere,
+and the rank-50 axiom states nothing. The bare \equals is no equation axiom (t12's form key) and states
+f(b) = b at every valuation. total{}() with function{}() states one value at every argument
+(kk:t465-total-with-function), which f(a) = a and f(b) = b meet.
+The models. S = {0, 1}, f the identity, no transitions: every axiom holds. In every model f(b) is b's
+element, which steps nowhere: the end is [b].
+What kore.k answers (measured): KK-WAVE0-S2-CONNECTIVE since ENDKIND2 (a level holding a \top
+argument beside a smaller sibling is not read at the element, rule [endkind2-eq-top-below]). Before
+ENDKIND2 it answered nomodel({kk:t465-total-with-function}), a T3: it judged A_50 at b, where the
+rank-40 axiom fails, read f(b) as empty, and read the empty value beside total{}() as no model.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

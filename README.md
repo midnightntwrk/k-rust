@@ -210,6 +210,11 @@ by the in-process Rust backend. Both modes write:
 - `syntaxDefinition.kore`
 - `macros.kore`
 
+On Linux, set `KRUST_RULE_PARSE_CACHE` to a trusted directory outside the output directory to reuse successful rule parses across fresh `krust kcompile` invocations.
+The cache is off by default and bypassed for checked inference and ambiguity listings.
+An unidentified build or solver, an inaccessible cache or a damaged entry falls back to parsing.
+The directory contains source-derived data and has no automatic eviction. It can be deleted at any time.
+
 An ordinary successful Rust definition compilation also publishes a versioned runnable artifact in the output directory.
 Run it without reopening or transforming the source definition:
 

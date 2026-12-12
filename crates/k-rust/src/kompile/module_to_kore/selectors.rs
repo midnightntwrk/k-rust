@@ -18,7 +18,7 @@ pub(crate) fn contract_forward_id(id: &str) -> Option<&str> {
     CONTRACT_SUFFIXES.contains(&suffix).then_some(forward)
 }
 
-/// Whether `rule` states a fact about the value or the domain of the projection `label`: its
+/// A rule states a fact about the value or the domain of the projection `label` when its
 /// left side is headed by `label` (the forward equation itself, an authored equation,
 /// simplification, anywhere or macro rule), or is `#Ceil` of a term headed by `label` (a
 /// definedness lemma, such as `#Ceil({X}:>S) => #Ceil(X) [simplification]`). An alias
@@ -26,42 +26,53 @@ pub(crate) fn contract_forward_id(id: &str) -> Option<&str> {
 ///
 /// A generated exact domain `\ceil(project:S(I)) = \exists V. I = e(V)` beside such a rule
 /// could contradict it (that lemma makes `project:S` defined on every defined `X`), so the
-/// contracts are emitted only where the forward equation is the one rule this predicate
+/// contracts are emitted only where the forward equation is the one rule this index
 /// admits. It is the criterion the native backend's selector catalog applies to the loaded
 /// axioms (`k-rust-backend` `observation::Selectors::checked`): a selector is used only when
 /// the projection's function, ceil and simplification rows indexed at its symbol are exactly
 /// the forward equation, the domain and (for `K`) the inverse. A `#Ceil` row is indexed at
 /// the head under `#Ceil`, an equation or simplification at its left side's head, so this
-/// predicate names the same author rules; it also counts rewrite-shaped rules the backend
+/// index names the same author rules. It also counts rewrite-shaped rules the backend
 /// files elsewhere, which only withholds contracts more often.
-fn speaks_about_projection(rule: &Sentence, label: &Label) -> bool {
-    fn headed_by(term: &Term, label: &Label) -> bool {
-        match term.unannotated() {
-            Term::Apply { label: head, .. } => head.name == label.name,
-            Term::As { pattern, .. } => headed_by(pattern, label),
-            Term::InjectedLabel(_)
-            | Term::Rewrite { .. }
-            | Term::Variable { .. }
-            | Term::Sequence(_)
-            | Term::Token { .. }
-            | Term::Annotated { .. } => false,
+pub(super) struct ProjectionHeads<'a>(BTreeMap<&'a str, Option<usize>>);
+
+impl<'a> ProjectionHeads<'a> {
+    pub(super) fn new(rules: impl Iterator<Item = &'a Sentence>) -> Self {
+        let mut heads = BTreeMap::new();
+        for (index, rule) in rules.enumerate() {
+            let Sentence::Rule { body, .. } = rule else {
+                continue;
+            };
+            let Term::Rewrite { left, .. } = body.unannotated() else {
+                continue;
+            };
+            // Only a direct #Ceil selects its arguments. Peel aliases on each selected
+            // term, including the whole left side in the ordinary case.
+            let terms = match left.unannotated() {
+                Term::Apply { label, arguments } if label.is(InternalLabel::Ceil) => {
+                    arguments.as_slice()
+                }
+                _ => std::slice::from_ref(left.as_ref()),
+            };
+            for term in terms {
+                if let Term::Apply { label, .. } =
+                    crate::definition::peel_aliases(term).unannotated()
+                {
+                    // Keep the sole rule's index until a distinct rule mentions this name.
+                    // Repeated arguments of one #Ceil count once. None means two or more.
+                    let sole = heads.entry(label.name.as_str()).or_insert(Some(index));
+                    if *sole != Some(index) {
+                        *sole = None;
+                    }
+                }
+            }
         }
+        Self(heads)
     }
-    let Sentence::Rule { body, .. } = rule else {
-        return false;
-    };
-    let Term::Rewrite { left, .. } = body.unannotated() else {
-        return false;
-    };
-    if let Term::Apply {
-        label: head,
-        arguments,
-    } = left.unannotated()
-        && head.is(InternalLabel::Ceil)
-    {
-        return arguments.iter().any(|argument| headed_by(argument, label));
+
+    fn unique(&self, label: &str) -> bool {
+        matches!(self.0.get(label), Some(Some(_)))
     }
-    headed_by(left, label)
 }
 
 /// Companion axioms of a canonical generated sort projection's identity equation.
@@ -69,6 +80,7 @@ fn speaks_about_projection(rule: &Sentence, label: &Label) -> bool {
 pub(super) fn contracts(
     sentence: &Sentence,
     context: &RuleEmissionContext<'_, '_>,
+    heads: &ProjectionHeads<'_>,
 ) -> Result<Vec<(KoreSentence, KAttributes)>, ModuleToKoreError> {
     if !sentence.attributes().has(AttributeKey::Projection)
         || !sentence.attributes().input_addresses().is_empty()
@@ -120,12 +132,7 @@ pub(super) fn contracts(
     // An authored override, an additional equation or a definedness lemma is not the
     // compiler's canonical selector implementation. Do not strengthen that source with a
     // generated exact domain.
-    let offered = context
-        .module_rules
-        .iter()
-        .filter(|rule| speaks_about_projection(rule, label))
-        .count();
-    if offered != 1 {
+    if !heads.unique(&label.name) {
         return Ok(Vec::new());
     }
     let converter = context.converter.with_sort_variables(&variables);
@@ -253,4 +260,44 @@ pub(super) fn contracts(
         )
     })
     .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn count_each_projection_name_once_per_rule_including_overrides() {
+        let alias = |term| Term::As {
+            pattern: Box::new(term),
+            alias: Box::new(Term::variable("A")),
+        };
+        let head = |name| Term::apply(name, vec![Term::variable("X")]);
+        let rule = |left| Sentence::Rule {
+            body: Term::Rewrite {
+                left: Box::new(left),
+                right: Box::new(head("rhs")),
+            },
+            requires: bool_token(true),
+            ensures: bool_token(true),
+            attributes: KAttributes::default(),
+        };
+        let ceil = |args| Term::apply(InternalLabel::Ceil.as_str(), args);
+        let mut extra = rule(ceil(vec![alias(head("p")), head("p"), head("q")]));
+        extra.attributes_mut().mark(AttributeKey::Simplification);
+        let rules = [
+            extra,
+            rule(alias(alias(head("q")))),
+            rule(alias(ceil(vec![head("hidden")]))),
+            rule(head("q")),
+        ];
+        let first = ProjectionHeads::new(rules[..1].iter());
+        assert!(first.unique("p") && first.unique("q"));
+        let heads = ProjectionHeads::new(rules.iter());
+        assert!(heads.unique("p"));
+        assert!(!heads.unique("q"));
+        assert!(heads.unique(InternalLabel::Ceil.as_str()));
+        assert!(!heads.unique("hidden"));
+        assert!(!heads.unique("rhs"));
+    }
 }

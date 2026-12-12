@@ -659,7 +659,7 @@ fn mapped_file(address: usize) -> Option<String> {
 }
 
 /// The lowercase hexadecimal SHA-256 of the file at `path`, read in pieces.
-fn file_sha256(path: &std::path::Path) -> Option<String> {
+pub(crate) fn file_sha256(path: &std::path::Path) -> Option<String> {
     use sha2::{Digest, Sha256};
     use std::io::Read;
     let mut file = std::fs::File::open(path).ok()?;

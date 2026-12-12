@@ -1,0 +1,11 @@
+[]
+module EMPTY
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortP{} [hook{}("BOOL.Bool")]
+  hooked-sort SortT{} [element{}(el{}()), hook{}("SET.Set")]
+  hooked-symbol el{}(SortKItem{}) : SortT{} [function{}(), hook{}("SET.element")]
+  hooked-symbol nil{}() : SortT{} [function{}(), hook{}("SET.unit")]
+  hooked-symbol member{}(SortKItem{},SortT{}) : SortP{} [function{}(), hook{}("SET.in")]
+  hooked-symbol byte{}(SortB{},SortKItem{}) : SortKItem{} [function{}(), hook{}("BYTES.get")]
+endmodule []

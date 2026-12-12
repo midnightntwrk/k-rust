@@ -85,7 +85,6 @@ fn generate_sort_predicate_syntax_from_resolved(
             .module_id(&module.name)
             .expect("resolved definition contains every source module");
         let sorts = views.sort_catalog(module_id);
-        let visible = resolved.sentences(module_id);
         let mut generated = Vec::new();
         // Predicate rules produce Boolean tokens even in standalone definitions.
         // Supply their token sort at the compilation root when the source does
@@ -118,11 +117,22 @@ fn generate_sort_predicate_syntax_from_resolved(
                 Attributes::from_pairs([(AttributeKey::Predicate, sort_json(sort))]),
             ));
         }
+        if generated.is_empty() {
+            continue;
+        }
+        // Only a sort declaration or production can equal one of these candidates.
+        // Keep the visible representatives and every local sentence of those variants.
         let mut generated = retain_new_sentences(
-            visible
-                .iter()
-                .copied()
-                .chain(module.local_sentences.iter().map(Arc::as_ref)),
+            resolved
+                .sentences(module_id)
+                .into_iter()
+                .chain(module.local_sentences.iter().map(Arc::as_ref))
+                .filter(|sentence| {
+                    matches!(
+                        sentence,
+                        Sentence::SyntaxSort { .. } | Sentence::Production { .. }
+                    )
+                }),
             generated,
         );
         if !generated.is_empty() {
@@ -718,6 +728,49 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn existing_local_and_privately_imported_predicates_are_not_regenerated() {
+        let predicate = |name| {
+            let sort = Sort::new(name);
+            sort_predicate_production(
+                &sort,
+                Attributes::from_pairs([(AttributeKey::Predicate, sort_json(&sort))]),
+            )
+        };
+        let mut definition = one_module(vec![
+            sort_declaration("Local", &[]),
+            sort_declaration("Imported", &[]),
+            sort_declaration("New", &[]),
+            predicate("Local"),
+            Sentence::Rule {
+                body: Term::variable("X"),
+                requires: truth(),
+                ensures: truth(),
+                attributes: Attributes::default(),
+            },
+        ]);
+        definition.modules[0]
+            .imports
+            .push(crate::definition::FlatImport {
+                name: "PRIVATE".into(),
+                public: false,
+            });
+        definition.modules.push(FlatModule {
+            name: "PRIVATE".into(),
+            imports: vec![],
+            local_sentences: vec![Arc::new(predicate("Imported"))],
+            attributes: Attributes::default(),
+        });
+        let output = generate_sort_predicate_syntax(&definition).unwrap();
+        let predicates = labels_with(&output, AttributeKey::Predicate);
+        assert_eq!(
+            predicates.iter().filter(|name| *name == "isLocal").count(),
+            1
+        );
+        assert!(!predicates.iter().any(|name| name == "isImported"));
+        assert!(predicates.iter().any(|name| name == "isNew"));
     }
 
     /// F13: a numeral (the width argument of `MInt{8}`) and a `#`-prefixed parser sort are no

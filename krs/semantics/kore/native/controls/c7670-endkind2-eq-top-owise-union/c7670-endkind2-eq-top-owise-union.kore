@@ -1,0 +1,12 @@
+[]
+module C7670-ENDKIND2-EQ-TOP-OWISE-UNION
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{},R}(V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{},R}(V:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortS{},R}(Lblf{}(Lbla{}()), \bottom{SortS{}}())) [owise{}()]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortS{},R}(Lblf{}(\top{SortS{}}()), Lblb{}())) [owise{}()]
+endmodule []

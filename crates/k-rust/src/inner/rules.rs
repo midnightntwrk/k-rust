@@ -305,7 +305,7 @@ pub(crate) fn resolve_rule_bubbles_with_resolved(
         }
         !checked
     });
-    let mut grammar_keys = bubble_cache::GrammarKeys::default();
+    let mut grammar_keys = bubble_cache::GrammarKeys::for_cache(cache.as_deref());
     let mut load_state = bubble_cache::LoadState::default();
 
     for module in &mut transformed.modules {
@@ -560,6 +560,7 @@ fn parse_rule_like_sentence_cached(
                 provenance: provenance.is_some(),
             },
             (source, base),
+            &attributes,
             parse,
         ),
         None => parse(),

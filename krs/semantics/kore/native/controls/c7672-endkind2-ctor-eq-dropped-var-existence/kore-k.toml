@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7672-endkind2-ctor-eq-dropped-var-existence.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts K and S; z : -> K and c : K -> S with no attribute; b : -> S stated one element; f : -> S
+#   carrying function{}(). The bare sentence \equals(c(X), b), X : K; two unmarked equation axioms of f
+#   (number 50, no smaller sibling, so unrestricted): f() = \bottom and f() = c(z()). No rewrite axiom; the
+#   start f().
+#   What the axioms state. \equals(c(X), b) states c(x) = b at every element x of K. No sentence and no
+#   decided default states that z() has an element: z's result sort K is outside kk:t400-ctor-functional
+#   (3)'s test, and z carries no attribute. c(z()) is the union of c(x) over z()'s elements: b's element
+#   where z() has one, empty where it has none. The two equations state that f() is empty and that f() is
+#   c(z())'s set.
+#   The models. Where z() has an element, c(z()) is b's element and f() would be both empty and not: no
+#   model. Where z() is empty both equations say f() is empty. K = {k}, S = {s}, z empty, b = {s},
+#   c(k) = {s}, f() empty: every axiom holds. In every model f() is empty, so the start denotes nothing:
+#   the end is [].
+#   What kore.k answers (measured): the missing fact's ticket, KK-WAVE0-L3-UNSTATED, since ENDKIND2 (an
+#   argument variable the right side does not read asks its value's existence, rule
+#   [endkind2-dropped-var-existence]). Before ENDKIND2 it answered
+#   nomodel({kk:t836-written-facts-no-denotation}), a T3: it bound X to z() and read c(z()) as b.
+
+[inputs]
+DEF = { "$file" = "c7672-endkind2-ctor-eq-dropped-var-existence.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7672-ENDKIND2-CTOR-EQ-DROPPED-VAR-EXISTENCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

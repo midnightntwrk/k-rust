@@ -1943,8 +1943,8 @@ id = "h2-powmod-euclidean"
 misunderstanding = "A ^%Int B C is the Euclidean remainder of the power, always in 0 to |C| - 1, as the declaration's smt-hook (mod (^ #1 #2) #3) would give, so (-2) ^%Int 3 5 is 2 (against kk:t203-int-powmod: A ^%Int B C is (A ^Int B) %Int C, the t-division remainder, whose sign is the power's, domains.md:1229-1231, so (-2) ^%Int 3 5 is -3; the smt-hook states no value, t203 reason (5)). native/controls/c81-h2-int-powmod kills it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)'''
-  replace = '''rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) modInt C)'''
+  find = '''rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt(A ^%Int B C)'''
+  replace = '''rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^%Int B C) modInt C)'''
 
 # --- hooks: left-side literals and KEQUAL (H3) ----------------------------------------------------
 

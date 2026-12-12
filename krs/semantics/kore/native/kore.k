@@ -14622,12 +14622,16 @@ module KORE-NATIVE
   // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq) |Set gr2Sens(gr2Of(At), Fa))
   // A KEQUAL hook's own ground sentences are decided last, once the facts are complete (keqKeep,
-  // section 9, KEQREAD): their judgement is the matcher's, which reads the facts. The stated
+  // section 9, KEQREAD): their judgement is the matcher's, which reads the facts. Complete means
+  // after convCtx (section 18) has added the conventions' items, overloadNamed among them, so the
+  // sift runs there (keqCx), not here (ENDKIND2, Astra NOMODEL-04: sifted here, t396's apartness was
+  // read at an overload member, which rule [t396-members-left-out] excludes, and a true sentence was
+  // judged false, nomodel(kk:t340-hook-eq-values) on a text with a model). The stated
   // sentences are classified once (senClass, section 6): cxUnread's symbols, then cxSens, the
   // gate's unread sentences followed by its read ones.
   syntax Ctx ::= ctxCls(Facts, Map, Map, SenCls) [function, total, symbol(ctxCls)]   // the facts, the equation axioms, the equalities, the classes
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ctxCls(exFa(Fa, Ex, eqOffOf(St, 0, At, .Set)), keqKeep(E, Fa, Ex, At, Sy), keqKeep(hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), Fa, Ex, At, Sy), senClass(St, At, Sy, Rd))
+    => ctxCls(exFa(Fa, Ex, eqOffOf(St, 0, At, .Set)), E, hlKeep(ccKeep(hbKeep(plKeep(Eq, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy), senClass(St, At, Sy, Rd))
   rule ctxCls(Fa, E:Map, Q:Map, senCls(U, Us, Ks)) => ectx(Fa, E, Q, U, Us Ks, .Set)
   rule ctxCls(Fa, E:Map, Q:Map, _) => ectx(Fa, E, Q, .Set, .List, .Set) [owise]   // not reached: senClass gives a cls
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
@@ -16801,9 +16805,34 @@ module KORE-NATIVE
     => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
   rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
   rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds))
-    => levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms,
-         emptyAt(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, F, Ms, memberVals(Cx, Sg, Stk, Ms)))))
+    => topBelowBy(topLevel(eqsNumbered(Es, Sg, N)) andBool someBelow(Es, Sg, N),
+         levelValue(Cx, Sg, Stk, F, Vs, Es, N, apartTie(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms, owiseTie(allOwiseOnly(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, Ms,
+         emptyAt(tieMembersRead(eqsNumbered(Es, Sg, N)), Cx, Sg, Stk, F, Ms, memberVals(Cx, Sg, Stk, Ms))))))
     requires Ms =/=K .List
+  // A member of the number N with a \top argument beside a sibling of a smaller number (ENDKIND2,
+  // Astra NOMODEL-02; jdgEq's note above). kk:t12-eq-priority-owise [ruling.kore] restricts the
+  // equation by A_N, the smaller siblings' premises with \in(T, T') at its written arguments T. At
+  // T = \top, \in(\top, T') holds wherever T' has an element, so A_N does not depend on the element V
+  // the walk asks at: a sibling that fails at V may still make A_N hold, and the equation then states
+  // nothing anywhere (NOMODEL-02: f(a) = a at 40 beside f(\top) = \bottom, so f(\top) = \bottom states
+  // nothing and f(b) = b stands). The walk reads A_N at V, which is not what the sentence states, so
+  // a level holding such a member, applied at V beside a smaller sibling, answers the connective's
+  // ticket (topBelowBy). Without a smaller sibling A_N is \bottom and the member is read as jdgEq reads
+  // it. As a smaller sibling itself, a \top argument restricts at V exactly as \in(T, \top) does
+  // wherever T has an element, so nothing changes there.
+  // The alternative, topBelowBy's first argument false, is kore.k before ENDKIND2; no mutation is
+  // written. Measured: nomodel at native/controls/c7671 and {c} at c7675, against the ticket.
+  syntax EvRes ::= topBelowBy(Bool, EvRes)  [function, total, symbol(topBelowBy)]
+  syntax Bool  ::= topLevel(List)           [function, total, symbol(topLevel)]
+                 | someBelow(List, Map, Int) [function, total, symbol(someBelow)]
+  rule [endkind2-eq-top-below]: topBelowBy(true, _) => evStop(unsupported(ticketConnective()))
+  rule topBelowBy(false, E) => E
+  rule topLevel(.List) => false
+  rule topLevel(ListItem(eqn(_, _, Ts:KorePatterns, _, _, _)) L) => topInAll(Ts) orBool topLevel(L)
+  rule topLevel(ListItem(_) L) => topLevel(L) [owise]
+  rule someBelow(.List, _, _) => false
+  rule someBelow(ListItem(E:EqAx) L, Sg, N:Int) => numLess(eqNumber(E, Sg), N) orBool someBelow(L, Sg, N)
+  rule someBelow(ListItem(_) L, Sg, N:Int) => someBelow(L, Sg, N) [owise]
   // An empty value at the least number (SINGLESB, for k-rust-a8's NOMODELSET ruling of 2026-12-01 at
   // c3990's classes): kk:t836-written-facts-no-denotation [ruling], settled, states two no models of
   // this shape, each from the definition of a model alone (introduction-to-matching-logic.tex:704-713):
@@ -17030,9 +17059,65 @@ module KORE-NATIVE
                 | argsPrem(Ctx, Map, List, KorePattern, Map)      [function, total, symbol(argsPrem)]
                 | eqUnmark(List, EqJd)                            [function, total, symbol(eqUnmark)]
                 | eqOf(PJ)                                        [function, total, symbol(eqOf)]
-  rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
-    => eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))
+  rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _), Vs:KorePatterns)
+    => topJd(topInAll(Ts) andBool notBool rhsNothing(Q),
+         someJd(cxFa(Cx), droppedVars(varsOfAll(Ts, .List), freeVars(Q, .Set)),
+           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))))
     requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  // An argument pattern holding \top (ENDKIND2, Astra NOMODEL-01 and NOMODEL-02). \top denotes the
+  // whole carrier of its sort (kk:t124-rule-lhs-top (2)), and an application to a set is the union
+  // of its applications at the set's elements (introduction-to-matching-logic.tex:704-715). So
+  // \implies(P, \equals(f(\top), Q)) states that the union of f(x) over every x is Q's set, not that
+  // f(x) is Q's set at each x: at one element V the matcher's verdict (\top holds every value, rule
+  // [t124-lhs-top-match]) says that the sentence applies, which it does not state. The two readings
+  // agree where Q denotes nothing by its own form (rhsNothing: the union is empty exactly where each
+  // f(x) is), so the guard reads every other right side. A conjunction \and(P1, P2) is \top-free
+  // where one operand is (topIn): it holds at most the elements of that operand, \and(t, \top) being
+  // t. Where such an equation applies at V the answer is the connective's ticket, never its value
+  // (topJd); where it fails at V (another argument apart) it states nothing of f(V) either way.
+  // kk:t12-eq-priority-owise's restriction reads A_p at the written arguments, \in(T, T'), so an
+  // equation with a \top argument beside a smaller sibling is restricted by the sibling's premise at
+  // the whole carrier, not at V: that is read at the walk (topBelowBy, below).
+  // The alternative, topJd's first argument false (the equation applied at each element), is kore.k
+  // before ENDKIND2; no mutation is written. Measured: nomodel at native/controls/c7670 and {b} at c7674,
+  // against the ticket.
+  // An argument variable the right side does not read (ENDKIND2, Astra NOMODEL-03). The equation
+  // states f(x) = Q at each element x of X's sort. At a value V of the argument, f(V) is the union of
+  // f(x) over V's elements, so Q's set where V has an element and the empty set where it has none.
+  // Where Q reads X (under applications) the instance Q[V] is empty with V, so the two agree; where Q
+  // does not read X, they agree only where V has an element. So that existence is asked of V
+  // (someIn, section 3: the head's one value, or total{}()'s at least one, and the arguments'), and
+  // where no sentence states it the answer is its Why (someJd), the missing fact's, never Q's value.
+  // The alternative, someJd's list empty, is kore.k before ENDKIND2; no mutation is written.
+  // Measured: nomodel at native/controls/c7672 and {b} at c7676, against the ticket.
+  syntax EqJd ::= topJd(Bool, EqJd)                    [function, total, symbol(topJd)]
+                | someJd(Facts, List, EqJd)            [function, total, symbol(someJd)]   // facts, the variables Q does not read, ..
+                | someJdBy(Why, EqJd)                  [function, total, symbol(someJdBy)]
+  syntax Bool ::= topIn(KorePattern)                   [function, total, symbol(topIn)]
+                | topInAll(KorePatterns)               [function, total, symbol(topInAll)]
+  syntax List ::= droppedVars(List, Set)               [function, total, symbol(droppedVars)]
+  syntax Why  ::= boundSome(Facts, Map, List)          [function, total, symbol(boundSome)]
+                | boundSomeOf(Facts, KItem)            [function, total, symbol(boundSomeOf)]
+  rule [endkind2-eq-top-union]: topJd(true, eqHolds(_)) => eqStop(evStop(unsupported(ticketConnective())))
+  rule topJd(true, eqAll(_)) => eqStop(evStop(unsupported(ticketConnective())))
+  rule topJd(_, J) => J [owise]
+  rule topIn(\top { _:KoreSort } ( )) => true
+  rule topIn(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => topInAll(Ps)
+  rule topIn(\and { _:KoreSort } ( `kore'Patterns`(P1:KorePattern, `kore'Patterns`(P2:KorePattern, .KorePatterns)) )) => topIn(P1) andBool topIn(P2)
+  rule topIn(_) => false [owise]
+  rule topInAll(.KorePatterns) => false
+  rule topInAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => topIn(P) orBool topInAll(Ps)
+  rule droppedVars(.List, _) => .List
+  rule droppedVars(ListItem(V:KorePattern) Vs, Fs) => #if V in Fs #then .List #else ListItem(V) #fi droppedVars(Vs, Fs)
+  rule droppedVars(ListItem(_) Vs, Fs) => droppedVars(Vs, Fs) [owise]
+  rule someJd(Fa, Xs, eqHolds(Th)) => someJdBy(boundSome(Fa, Th, Xs), eqHolds(Th))
+  rule someJd(_, _, J) => J [owise]
+  rule [endkind2-dropped-var-existence]: someJdBy(why(A:Answer), _) => eqStop(evStop(A))
+  rule someJdBy(noWhy, J) => J
+  rule boundSome(_, _, .List) => noWhy
+  rule boundSome(Fa, Th, ListItem(X) Xs) => worse(boundSomeOf(Fa, Th [ X ] orDefault noWhy), boundSome(Fa, Th, Xs))
+  rule boundSomeOf(Fa, T:KorePattern) => someIn(Fa, T)
+  rule boundSomeOf(_, _) => noWhy [owise]
   rule eqUnmark(Vs:List, eqHolds(Th)) => eqHolds(unmarkLoose(Th, Vs))
   rule eqUnmark(_, J) => J [owise]
   // An argument pattern ctorTerms does not read: the construct the gate names in a rule's left side
@@ -21069,7 +21154,7 @@ module KORE-NATIVE
   rule hookValue("INT.ediv", L)               => h2Value(divDom(L), "INT.ediv", L)
   rule hookValue("INT.emod", L)               => h2Value(divDom(L), "INT.emod", L)
   rule hookValue("INT.shr", L)                => h2Value(shiftDom(L), "INT.shr", L)
-  rule hookValue("INT.shl", L)                => h2Value(shiftDom(L), "INT.shl", L)
+  rule hookValue("INT.shl", L)                => h2Value(shlBox(shiftDom(L), L), "INT.shl", L)
   rule hookValue("INT.log2", L)               => h2Value(log2Dom(L), "INT.log2", L)
   rule hookValue("INT.bitRange", L)           => h2Value(bitRangeDom(L), "INT.bitRange", L)
   rule hookValue("INT.signExtendBitRange", L) => h2Value(sextDom(L), "INT.signExtendBitRange", L)
@@ -21118,7 +21203,29 @@ module KORE-NATIVE
   rule sextDom(_) => h2In [owise]
   // t202 at B < 0: the registry's decided default (powNeg, below).
   rule powDom(ListItem(hInt(A)) ListItem(hInt(B))) => powNeg(A, B) requires B <Int 0
+  // HOOKS4 (OBLIGATIONS T2; T2HALT's open routes): the host's box. The host computes an Int result
+  // of at most hostIntBits() bits (2^24) and refuses a larger one, leaving the application
+  // unevaluated, which no rule turns into an Answer: pow(2, 100000000) halted so. So kore.k decides
+  // the box by integer constants before any host call, as fHostBox does for FLOAT: at |A| > 1 the
+  // power A ^Int B has at most B * bits(|A|) bits, bitsUp(A) bounding bits(|A|) from above with total
+  // operations only, and past the box the answer is the host-size ticket (an implementation limit,
+  // never a value or an absence). At |A| <= 1 and at B = 0 the power is 1, -1 or 0 whatever B, which
+  // the host gives at any B. Control c7716.
+  rule powDom(ListItem(hInt(A)) ListItem(hInt(B))) => h2Open(ticketHostSize())
+    requires B >=Int 0 andBool absInt(A) >Int 1 andBool B *Int bitsUp(A) >Int hostIntBits()
   rule powDom(_) => h2In [owise]
+  // A << N has at most N + bits(|A|) bits: past the box, the host-size ticket (h-ishl, control c7717).
+  // shiftDom's own answers (a negative N's stated no value) come first.
+  syntax HDom ::= shlBox(HDom, List) [function, total, symbol(shlBox)]
+  rule shlBox(h2In, ListItem(hInt(A)) ListItem(hInt(N))) => h2Open(ticketHostSize())
+    requires N +Int bitsUp(A) >Int hostIntBits()
+  rule shlBox(D, _) => D [owise]
+  syntax Int ::= hostIntBits() [function, total, symbol(hostIntBits)]
+               | bitsUp(Int)   [function, total, symbol(bitsUp)]
+  rule hostIntBits() => 16777216
+  rule bitsUp(A) => log2Int(absInt(A) +Int 1) +Int 1
+  syntax String ::= ticketHostSize() [function, total, symbol(ticketHostSize)]
+  rule ticketHostSize() => "KK-WAVE0-S2-HOST-SIZE"
   // t203: at C = 0 no value, at every B (tested first); t208 at B < 0 and C not 0: the registry's
   // decided default (powmodNeg, below), read from int-pow-negative's answer at the same A and B.
   rule [t203-powmod-zero-stated-no-value]: powmodDom(ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hInt(C))) => h2NoneStated requires C ==Int 0
@@ -21225,7 +21332,11 @@ module KORE-NATIVE
   // (bMIntAt's h2From rule, KK-WAVE0-S2-UNBUILT), so bMIntAt passes h2Value no h2From.
   syntax HVal ::= h2Value(HDom, String, List) [function, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
-  rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
+  // t203's statement: A ^%Int B C is (A ^Int B) %Int C, the host's INT.powmod (HOOK-PLAN: the library's
+  // arithmetic is the host's). Before HOOKS4 kore.k composed the power and the remainder, which asks the
+  // host for A ^Int B itself, past its box at a huge B (R2C-01 route A: 2 ^Int 2^64, a ten-minute
+  // timeout); the host's powmod reduces by C at each step, so its result is below |C| (control c7718).
+  rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt(A ^%Int B C)
   rule h2Value(h2In, "INT.tdiv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A /Int B)
   rule h2Value(h2In, "INT.tmod", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A %Int B)
   rule h2Value(h2In, "INT.ediv", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A divInt B)
@@ -25165,13 +25276,16 @@ module KORE-NATIVE
   // whatever the index denotes, one integer no sentence names, several, or none. So the no value the
   // text states (hNoValueStated, as rule t177-get-stated-no-value gives it at a literal index, read
   // against a written one-value sentence of get by hookNoValueIn) holds at any index, named or not.
-  // Read where the arguments are not all literals (hargsNoDv, or hargsUnnamed where the index is an
-  // H1 hook's unnamed value) and the first is the empty Bytes literal; a Bytes argument that is no
-  // literal, or of another length, keeps its answer. Alternative: mutation t177-get-empty-any-index-unread.
+  // Read where the arguments are not all literals (hargsNoDv, hargsUnnamed where the index is an
+  // H1 hook's unnamed value, or hargsHeld where it is a \dv at Int that is no Int literal, kept by
+  // [t405-no-literal-held]: it denotes some set of integers no sentence names, and the union over that
+  // set is empty as at any other; HOOKS4, Astra's R4SB-5, control c7715) and the first is the empty
+  // Bytes literal; a Bytes argument that is no literal, or of another length, keeps its answer.
+  // Alternative: mutation t177-get-empty-any-index-unread.
   syntax HArgs ::= getArgs(String, Map, Map, KorePatterns, HArgs) [function, total, symbol(getArgs)]   // the hook, attributes, symbols, the arguments, as read
                  | "hargsGetEmpty" [symbol(hargsGetEmpty)]   // BYTES.get at the empty Bytes, its index no literal
   rule [t177-get-empty-any-index]: getArgs(H, At, Sy, `kore'Patterns`(B:KorePattern, `kore'Patterns`(_:KorePattern, .KorePatterns)), A) => hargsGetEmpty
-    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed)
+    requires H ==String "BYTES.get" andBool (A ==K hargsNoDv orBool A ==K hargsUnnamed orBool A ==K hargsHeld)
      andBool argsOf(At, Sy, `kore'Patterns`(B, .KorePatterns)) ==K hargs(ListItem(hBytes(.Bytes)))
   rule getArgs(_, _, _, _, A) => A [owise]
   rule hookBy(true, _, R:KoreSort, hargsGetEmpty) => encodeH(R, hNoValueStated)
@@ -25281,7 +25395,16 @@ module KORE-NATIVE
   rule [t181-pad-stated-no-value]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2NoneStated
     requires N <Int 0 orBool V <Int 0 orBool V >Int 255
   rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In
-    requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255
+    requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255 andBool N *Int 8 <=Int hostIntBits()
+  // HOOKS4 (OBLIGATIONS T2): the host's box, as at INT.pow (powDom). The host builds a padded Bytes
+  // only where its length fits the process's memory allowance, which depends on the machine, and
+  // leaves the application unevaluated past it, which no rule turns into an Answer: padRight(.Bytes,
+  // 10^12, 0) halted so. kore.k asks the host for a result of at most hostIntBits() bits, decided by
+  // integer constants before the call, and past it answers the host-size ticket (an implementation
+  // limit, never a value or an absence). The result is the input itself where it already has N bytes,
+  // else N bytes, so N alone decides what the host must build. Control c7719.
+  rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketHostSize())
+    requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255 andBool N *Int 8 >Int hostIntBits()
   // padDom, for padLeft and padRight alike (one signature): its two rules, at (hBytes, hInt, hInt),
   // partition N and V; another shape is BYTESOWISE's (above).
   rule padDom(_) => h2Open(ticketUnbuilt()) [owise]
@@ -25460,7 +25583,12 @@ module KORE-NATIVE
   rule bLenMInt(W, N, B) => bLenBand(lenBand(W, N), W, B)
   rule bLenBand(lbLow, W, B) => bLenCall(W, B)
   rule [t538-bytes-mint-unsigned-length]: bLenBand(lbMid, W, B) => bLenCall(W, B)
-  rule [t296-length-mint-unnamed]: bLenBand(lbHigh, _, _) => hUnnamed
+  // At n >= 2^W only the declaration's total gives the value (t538 (9)-(10)), and kk:t296's existence
+  // is carried by the written one-value fact alone: so hDeclSilent, which the reader decides by the
+  // instance's fact (declSilentEv: the unnamed value where it is written, the residual of t468's rest
+  // where it is not), never hUnnamed unconditionally (HOOKS4, Astra's R4SB-1: len declared function and
+  // hook only, at 256 bytes and width 8, was counted as one list item; control c7710).
+  rule [t296-length-mint-unnamed]: bLenBand(lbHigh, _, _) => hDeclSilent
   syntax MInt{8}   ::= ml8(Bytes)   [function, total, symbol(ml8)]
   syntax MInt{64}  ::= ml64(Bytes)  [function, total, symbol(ml64)]
   syntax MInt{256} ::= ml256(Bytes) [function, total, symbol(ml256)]
@@ -28166,7 +28294,20 @@ module KORE-NATIVE
                 | rmKeyOther(Ctx, KorePattern, KoreSort)   [function, total, symbol(rmKeyOther)]
                 | rmKeyLit(DvLit)                          [function, total, symbol(rmKeyLit)]
                 | rmKeyIntAt(MaybeSym, DvLit)              [function, total, symbol(rmKeyIntAt)]
-  rule rmKey(Cx, P:KorePattern) => rmKeyIn(Cx, P, injArg(P)) requires injApp(cxSy(Cx), cxAt(Cx), P)
+  // The injection must be at a pair of the subsort relation (injLink, as rmInjOk reads a range's
+  // injection): off the relation inj{A, B} is an ordinary symbol (kk:t413 [ruling] (4)), whose value
+  // at the literal no sentence ties to the literal's own value or orders against another key, and a
+  // self pair inj{A, A} that no subsort{A, A}() writes is such a pair (t413 (2)-(3): its instance is
+  // any function, not the identity). So the key is not known to be the Int n, nor no Int: the
+  // hook that reads it is held as under several injections (evRangeRest, below: the application itself,
+  // a residual of unknown definedness), the point it rests on being t413 (4) (HOOKS4, Astra's R4SB-2,
+  // control c7712: a bijection swapping 1 and 2 at inj{SortKItem, SortKItem} turns a hit at key 1 into
+  // the default). Where the text declares two or more injections, injLink holds of none, and the key
+  // keeps rmKeyIntAt's t841 route (INJAPART4; controls c4139, c4390, c4391).
+  rule rmKey(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rmKeyIn(Cx, `kore'App`(I, Ss, Ps), injArg(`kore'App`(I, Ss, Ps)))
+    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool (injLink(cxFa(Cx), I, Ss) orBool rmInjSym(Cx) ==K severalSyms)
+  rule [hooks4-range-key-off-relation]: rmKey(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rkStop(evRangeRest)
+    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool notBool injLink(cxFa(Cx), I, Ss) andBool rmInjSym(Cx) =/=K severalSyms
   rule rmKey(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmKeyIn(Cx, P:KorePattern, \dv { S:KoreSort } ( L:KoreString ))
     => #if domainSort(cxAt(Cx), S, "INT.Int") #then rmKeyIntAt(rmInjSym(Cx), litOf(cxAt(Cx), S, L)) #else rmKeyOther(Cx, P, S) #fi
@@ -28729,9 +28870,14 @@ module KORE-NATIVE
   syntax EvRes ::= rmDecEnd(Dec) [function, total, symbol(rmDecEnd)]
   rule rmDecEnd(decStop(E)) => E
   rule rmDecEnd(_) => vals(.List) [owise]
-  // A Set member read as a Range: its argument under an injection, read as written (rmRng).
+  // A Set member read as a Range: its argument under an injection, read as written (rmRng), where the
+  // injection is at a pair of the subsort relation (injLink, as rmInjOk and rmKey read it). Off the
+  // relation inj is an ordinary symbol (kk:t413 [ruling] (4)): no sentence says that the member is
+  // the range it is applied to, so which range the member is, if any, is not known, and the
+  // argument's ticket stands (HOOKS4, Astra's R4SB-3, DECISIONS F5; control c7713).
   syntax RRng ::= rmSetRng(Ctx, KorePattern) [function, total, symbol(rmSetRng)]
-  rule rmSetRng(Cx, P:KorePattern) => rmRng(Cx, injArg(P)) requires injApp(cxSy(Cx), cxAt(Cx), P)
+  rule rmSetRng(Cx, `kore'App`(I:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => rmRng(Cx, injArg(`kore'App`(I, Ss, Ps)))
+    requires injApp(cxSy(Cx), cxAt(Cx), `kore'App`(I, Ss, Ps)) andBool (injLink(cxFa(Cx), I, Ss) orBool rmInjSym(Cx) ==K severalSyms)
   rule rmSetRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   syntax List ::= rmCutAll(List, List) [function, total, symbol(rmCutAll)]
   rule rmCutAll(L1, .List) => L1
@@ -35184,7 +35330,16 @@ module KORE-NATIVE
                    | overloadNamed(KoreSymbolId)   [symbol(overloadNamed)]
   syntax Ctx   ::= convCtx(Ctx, List)              [function, total, symbol(convCtx)]     // the axioms of the scope, Held items
   syntax Facts ::= convFacts(Facts, List)          [function, total, symbol(convFacts)]
-  rule convCtx(ectx(Fa, E, Q, U, Us, L), Hs) => ectx(convFacts(Fa, Hs), E, Q, U, Us, L)
+  rule convCtx(ectx(Fa, E, Q, U, Us, L), Hs) => keqCx(ectx(convFacts(Fa, Hs), E, Q, U, Us, L))
+  // The KEQUAL sift (keqKeep, section 9) over the completed facts (ctxSens's note, section 7), at the
+  // equation axioms and the equalities alike; Ex is the context's written equation axioms (cxEx).
+  // The alternative, keqCx the identity and the sift back in ctxSens, is kore.k before ENDKIND2; no
+  // mutation is written. Measured: nomodel(kk:t340-hook-eq-values) at native/controls/c7673, against [true].
+  syntax Ctx ::= keqCx(Ctx) [function, total, symbol(keqCx)]
+  rule keqCx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L))
+    => ectx(facts(Fu, Di, In, At, Sy), keqKeep(E, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy),
+            keqKeep(Q, facts(Fu, Di, In, At, Sy), cxEx(ectx(facts(Fu, Di, In, At, Sy), E, Q, U, Us, L)), At, Sy), U, Us, L)
+  rule keqCx(Cx) => Cx [owise]
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
     => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
   // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
