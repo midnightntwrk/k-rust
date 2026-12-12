@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c7600-endkind-und-setvar-hooked-sort (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# ENDKIND, Astra UND-01, /artifacts/astra/VERIFIED-6.toml); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C7600-ENDKIND-UND-SETVAR-HOOKED-SORT"
+argument = '''
+c402's text with S declared `sort SortS{} [hook{}("BOOL.Bool")]`. kk:t405-hook-attribute (3) keys a
+sort's carrier on its hook attribute whichever keyword declares it, so S = {true, false}. a, b and z pass
+kk:t400-ctor-functional (3)'s test, so under its default each is one-valued and total. Under
+kk:t411's decided model-condition the axiom a(@X) => b(@X) holds at every valuation: each singleton
+valuation asks a(x) -> b(x), and the closure keeps every edge from a's values into b's. Where a's values
+are all of S every element steps and nothing is final; otherwise a is constant, its element the start's,
+every element of b is reached, and exactly the elements of b outside a are final. In both cases the
+finals are b(\top) less a(\top) in every model, written \exists X. \and(b(X), \not(\exists Y. a(Y))) (b(\top) is no term, so the
+final binds its argument, Q70 as answered by ENDKIND2), one list (../SCHEMA.md 2.3: undetermined stands
+only where no list holds in every model). Model: z = false, a constantly false, b constantly true, the
+one edge false -> true.
+kore.k's t411 pair (svPair) built new elements of S, which the hook attribute rules out; since ENDKIND it
+reads S's freedom as appSortFree does (no attribute), and the free set variable keeps its ticket.
+Parked by ENDKIND, unparked by ENDKIND3 with that spelling. Landed as N3 debt (a8, 2026-12-12, the c6316 form): the text is inside the boundary and owed this end; while
+kore.k answers a ticket here it counts in N3 as a ticket at an owed program.
+What this control tells. A t411 pair that reads the sort keyword and not the hook attribute answers
+undetermined where one list holds (T3's undetermined clause).
+'''
+
+[[end]]
+open = ["kk:t411-rewrite-free-set-variable", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['\exists{SortS{}}(X:SortS{}, \and{SortS{}}(Lblb{}(X:SortS{}), \not{SortS{}}(\exists{SortS{}}(Y:SortS{}, Lbla{}(Y:SortS{})))))']
+defaults = { rewrite-free-set-variable = "model-condition", constructor-term-value-count = "one-value" }
