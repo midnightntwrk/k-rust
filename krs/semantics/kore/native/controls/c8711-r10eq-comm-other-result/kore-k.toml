@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8711-r10eq-comm-other-result.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   R10EQ-02. The written sentences make a and b apart singletons, give k and g one value
+#   at each input, make g injective, and give d one value outside the image of g.
+#   kk:t406-ctor-algebraic-attribute [ruling.kore] (5) adds commutativity for S,S -> S.
+#   Here k has type S,S -> U. Reversal is well sorted but its law is open by (5)(ii).
+#   No written equality states the law.
+#   Take S = {a,b}, U = S x S, k ordered pairing and V the disjoint union of d and tagged
+#   pairs over U, with g tagged pairing. Give exactly the diagonal g terms an edge to d.
+#   This satisfies the written facts and the decided conventions. The start is off the
+#   diagonal and final, refuting unconditional d. Keeping those carriers and making k
+#   constant gives d alone. Adding the reversal law would keep the latter case.
+#   Let T be the start and L the union of g(x,x) over elements x of U. Both occurrences
+#   use the same x (kk:t17-nonlinear). By injectivity T meets L exactly when the two
+#   k values coincide. At that meet the only result is d, itself final by apartness.
+#   Otherwise T is final. Thus the end is d under ceil(T intersect L), together with
+#   T minus L (kk:t02-step-successors, kk:t06-final-configuration and
+#   kk:t423-unstated-fact-conditional-end (5)). This writing works with either law choice.
+
+[inputs]
+DEF = { "$file" = "c8711-r10eq-comm-other-result.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "COMM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"V\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"d\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"V\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"V\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"V\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"g\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"k\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"k\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"V\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"U\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"g\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"U\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"U\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"V\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"g\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"k\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"k\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"V\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"V\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"U\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"g\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"U\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"U\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

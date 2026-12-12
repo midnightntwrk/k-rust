@@ -8267,18 +8267,16 @@ module KORE-NATIVE
   // a8's merge of BURN-EQ and round 9 (R9-OVL-02): BURN-EQ's sameByLaw widens the comparison by
   // t406's laws, and round 9's sameElement then checks one value on both sides before the match binds.
   rule sameGroundBack(false, Fa, U:KorePattern, W:KorePattern) => sameElement(sameByLaw(Fa, U, W, match(Fa, U, W)), Fa, U, W)
-  // t406 (5) and t17. A declared binary commutative head at two
-  // identical argument sorts gives equal sets on reversal. Both sets
-  // must be singletons before we bind the repeated element variable.
+  // t406 (5) and t17. Only S,S -> S carries the settled reversal
+  // law from the mark alone (lawCommDecl). At S,S -> U the equation
+  // is well sorted but open by (5)(ii), so leave the meet undecided.
+  // Both sets must be singletons before binding the repeated variable.
   syntax Match ::= sameByLaw(Facts, KorePattern, KorePattern, Match) [function, total, symbol(sameByLaw)]
-  syntax Bool ::= binarySame(KItem) [function, total, symbol(binarySame)]
-  rule binarySame(sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), _, _)) => true
-  rule binarySame(_) => false [owise]
   rule sameByLaw(facts(Fu, Di, In, At, Sy),
         `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))),
         `kore'App`(F, .KoreSorts, `kore'Patterns`(Y, `kore'Patterns`(X, .KorePatterns))), undecided(_))
     => matched(.Map)
-    requires symHas(At, F, #token("comm", "KoreId")) andBool binarySame(Sy:Map [ F ] orDefault F)
+    requires symHas(At, F, #token("comm", "KoreId")) andBool lawCommDecl(Sy:Map [ F ] orDefault F)
      andBool oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy
      andBool valuesIn(facts(Fu, Di, In, At, Sy), X) ==K noWhy andBool valuesIn(facts(Fu, Di, In, At, Sy), Y) ==K noWhy
   // At that identity, two distinct constructor constants apart by
@@ -10505,20 +10503,40 @@ module KORE-NATIVE
                  | terminalSize(Ctx, KoreSymbolId, KoreSymbolId, KorePattern, CondSort, KItem) [function, total, symbol(terminalSize)]
   syntax Bool ::= madeZero(Ctx, KorePattern) [function, total, symbol(madeZero)]
   rule terminalMake(Cx, Rs, Sg, T:KorePattern, ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, .KorePatterns))), .List, Seen, .Set, Next)
-    => terminalUnary(Cx, Rs, F, A, Next)
+    => terminalUnary(Cx, Rs, T, F, A, Next)
     requires Seen ==K SetItem(T) andBool notBool pCond in_keys(Sg)
      andBool (Sg[pBlocks] orDefault blocksDefault()) ==K true andBool srcShown(Cx, Sg, T)
      andBool appTerm(T, false) andBool appTerm(A, false)
   rule terminalMake(_, _, _, _, _, _, _, _, Next) => Next [owise]
-  syntax KItem ::= terminalUnary(Ctx, List, KoreSymbolId, KorePattern, KItem) [function, total, symbol(terminalUnary)]
-  rule terminalUnary(Cx, Rs, F:KoreSymbolId, A:KorePattern, Next) => terminalList(Cx, F, A, Next)
+  syntax KItem ::= terminalUnary(Ctx, List, KorePattern, KoreSymbolId, KorePattern, KItem) [function, total, symbol(terminalUnary)]
+                 | coveredEnd(Bool, Ctx, List, KorePattern, KoreSymbolId, KorePattern, KItem) [function, total, symbol(coveredEnd)]
+  rule terminalUnary(Cx, Rs, _, F:KoreSymbolId, A:KorePattern, Next) => terminalList(Cx, F, A, Next)
     requires oneValueWhy(cxFa(Cx), F) ==K noWhy andBool noRuleAt(Cx, Rs, F)
-  // t11, t12, t128. Every element is in a written alternative and each
-  // alternative has a matching bottom equation. Every sibling must
-  // also return bottom, so whichever applicable rank wins, the union
-  // of results is empty. The source is blocked under applied-blocks.
-  rule terminalUnary(Cx, _, F:KoreSymbolId, _, Next)
-    => #if emptyFamily(Cx, F, eqsAt(cxEx(Cx), F)) #then ended(finalsEnd(.Set, .List)) #else Next #fi [owise]
+  rule terminalUnary(Cx, Rs, T:KorePattern, F:KoreSymbolId, A:KorePattern, Next)
+    => #if emptyFamily(Cx, F, eqsAt(cxEx(Cx), F))
+       #then coveredEnd(pointArgs(Cx, eqsAt(cxEx(Cx), F)), Cx, Rs, T, F, A, Next)
+       #else Next #fi [owise]
+  // t11, t12, t128. At each element a written bottom case holds.
+  // If EVERY competitor's argument is a singleton at each valuation,
+  // each witness in A_p is at that very element. A least numbered
+  // written witness there therefore survives and forces bottom.
+  syntax Bool ::= pointArgs(Ctx, List) [function, total, symbol(pointArgs)]
+  rule pointArgs(_, .List) => true
+  rule pointArgs(Cx, ListItem(eqn(_, _, `kore'Patterns`(P:KorePattern, .KorePatterns), _, _, _)) Es)
+    => (isElemVar(P) orElseBool fixedTerm(Cx, P)) andThenBool pointArgs(Cx, Es)
+  rule pointArgs(_, _) => false [owise]
+  rule coveredEnd(true, _, _, _, _, _, _) => ended(finalsEnd(.Set, .List))
+  // c8710. A set can meet two disjoint arguments, so a written cover
+  // alone does not survive restriction. For a sole ground T => F(A),
+  // terminalMake proves T present and blocked (t03). A is one element
+  // and F a function, so the rule reaches exactly F(A), even if empty.
+  // A return to T adds nothing. All other results are final (t02, t06).
+  rule coveredEnd(false, Cx,
+        ListItem(rl(_, T:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, .KorePatterns)))), T, F, A, _)
+    => ended(singleFinalEnd(condAnd(noKey, resultAt(cxSy(Cx), F),
+         ListItem(`kore'App`(F, .KoreSorts, `kore'Patterns`(A, .KorePatterns))) ListItem(\not { resultAt(cxSy(Cx), F) } ( T )))))
+    requires fnAttr(cxAt(Cx), F) andBool fixedTerm(Cx, A)
+  rule coveredEnd(_, _, _, _, _, _, Next) => Next [owise]
   syntax Bool ::= emptyFamily(Ctx, KoreSymbolId, List) [function, total, symbol(emptyFamily)]
                 | allEmptyEq(List) [function, total, symbol(allEmptyEq)]
                 | hasCover(List, KoreSort, List) [function, total, symbol(hasCover)]

@@ -1,0 +1,25 @@
+module = "COMM"
+argument = '''
+R10EQ-02. The written sentences make a and b apart singletons, give k and g one value
+at each input, make g injective, and give d one value outside the image of g.
+kk:t406-ctor-algebraic-attribute [ruling.kore] (5) adds commutativity for S,S -> S.
+Here k has type S,S -> U. Reversal is well sorted but its law is open by (5)(ii).
+No written equality states the law.
+Take S = {a,b}, U = S x S, k ordered pairing and V the disjoint union of d and tagged
+pairs over U, with g tagged pairing. Give exactly the diagonal g terms an edge to d.
+This satisfies the written facts and the decided conventions. The start is off the
+diagonal and final, refuting unconditional d. Keeping those carriers and making k
+constant gives d alone. Adding the reversal law would keep the latter case.
+Let T be the start and L the union of g(x,x) over elements x of U. Both occurrences
+use the same x (kk:t17-nonlinear). By injectivity T meets L exactly when the two
+k values coincide. At that meet the only result is d, itself final by apartness.
+Otherwise T is final. Thus the end is d under ceil(T intersect L), together with
+T minus L (kk:t02-step-successors, kk:t06-final-configuration and
+kk:t423-unstated-fact-conditional-end (5)). This writing works with either law choice.
+'''
+
+[[end]]
+finals = [
+  '\and{V{}}(d{}(), \ceil{V{}, V{}}(\and{V{}}(g{}(k{}(Lbla{}(), Lblb{}()), k{}(Lblb{}(), Lbla{}())), \exists{V{}}(X:U{}, g{}(X:U{}, X:U{})))))',
+  '\and{V{}}(g{}(k{}(Lbla{}(), Lblb{}()), k{}(Lblb{}(), Lbla{}())), \not{V{}}(\exists{V{}}(X:U{}, g{}(X:U{}, X:U{}))))',
+]
