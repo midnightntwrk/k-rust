@@ -321,6 +321,7 @@ pub fn command(manifest: &FlowManifest, mutations: &Path, options: &RunOptions) 
     let lock = match Lock::read_for(lock_path, LockKind::Run, manifest.definition.as_deref()) {
         Ok(lock) => lock
             .with_assumed_totals(&manifest.assumed_totals)
+            .with_underspecified(&manifest.underspecified_functions)
             .with_hook_modules(&manifest.hook_modules),
         Err(detail) => {
             let mut document = refused(&documents, format!("{}: {detail}", lock_path.display())).0;

@@ -938,3 +938,71 @@ k::equations! {
         "{underspec:#?}"
     );
 }
+
+/// `krs check --deny-assumed` fails (exit 1) when any reachable `assumed` function exists
+/// (including after a cached passing `krs check` without the flag), and passes (exit 0) when
+/// none exist — even if unreachable `assumed` or reachable `underspecified` functions exist.
+#[test]
+fn check_deny_assumed_fails_on_reachable_assumed_only() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let functions = r#"
+#[k::function(total, internal, assumed = "reachable assumed gate")]
+pub fn ReachableAssumed(memory: k::Term<Map<Int, Int>>) -> k::Term<Int> {
+    memory[9]
+}
+
+#[k::function(total, internal, assumed = "unreachable assumed gate")]
+pub fn UnreachableAssumed(memory: k::Term<Map<Int, Int>>) -> k::Term<Int> {
+    memory[9]
+}
+
+#[k::function(total, internal, underspecified = "reachable underspecified gate")]
+pub fn ReachableUnderspec(x: k::Term<Int>) -> k::Term<Int>;
+
+k::equations! {
+    for ReachableUnderspec;
+    #[k::requires(x > 0)]
+    pos: x => x;
+}
+"#;
+    let with_assumed = package(
+        temporary.path(),
+        "deny_assumed_fail",
+        functions,
+        "ReachableAssumed(m) + ReachableUnderspec(1)",
+    );
+    // Default `krs check` passes and populates the result cache.
+    let (ok, stdout, stderr) = krs(target.path(), &with_assumed, "check", &[]);
+    assert!(ok, "{stdout}\n{stderr}");
+
+    // `krs check --deny-assumed` must bypass the non-strict cache entry and fail with exit 1,
+    // naming the reachable assumed totality only.
+    let (ok, stdout, stderr) = krs(target.path(), &with_assumed, "check", &["--deny-assumed"]);
+    assert!(!ok, "expected --deny-assumed to fail:\n{stdout}\n{stderr}");
+    assert!(
+        stderr.contains("--deny-assumed")
+            && stderr.contains("crate::ReachableAssumed (src/lib.rs:")
+            && stderr.contains("reachable assumed gate"),
+        "{stderr}"
+    );
+    assert!(
+        !stderr.contains("UnreachableAssumed") && !stderr.contains("ReachableUnderspec"),
+        "{stderr}"
+    );
+
+    // When only unreachable `assumed` and reachable `underspecified` exist, `--deny-assumed` passes.
+    let underspec_only = package(
+        temporary.path(),
+        "deny_assumed_pass",
+        functions,
+        "ReachableUnderspec(1)",
+    );
+    let (ok, stdout, stderr) = krs(target.path(), &underspec_only, "check", &["--deny-assumed"]);
+    assert!(ok, "expected --deny-assumed to pass without reachable assumed:\n{stdout}\n{stderr}");
+    assert!(
+        stdout.contains("Underspecified functions (1):")
+            && stdout.contains("crate::ReachableUnderspec"),
+        "{stdout}"
+    );
+}

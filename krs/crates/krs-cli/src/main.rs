@@ -223,6 +223,8 @@ Options:
   --profile standard|strict  Raw K profile for every package (default: each package's `profile`)
   --no-reuse                 Run the collector and compiler even on an unchanged input
   --partition                With check, print each package's program-syntax partition
+  --deny-assumed             With check, exit 1 when the definition has any reachable assumed
+                             totality (ignores underspecified functions)
   --ir                       With emit-k, also write descriptor-bundle.json, semantic-ir.json,
                              and definition-ir.json
   --stdin                    Format stdin with facade alias k and write the result to stdout
@@ -266,9 +268,10 @@ Usage:
   krs kink check   --package P --definition D [--corpus DIR] [--mutations PATH] [--cache DIR]
                    [--locked]
   krs kink coverage --package P --definition D [--corpus DIR] [--tier 1|2] [--depth N]
+                   [--parser-productions] [--only ID]... [--try SPEC]... [--deny-assumed]
                    [--verify] [--lock FILE] [--compile-workers N]
                    [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR]
-                   [--output json|text|verdicts] [--locked]
+                   [--output json|summary-json|text|verdicts] [--locked]
   krs kink run     --package P --definition D [--corpus DIR] [--mutations PATH] [--baselines-only]
                    [--only ID]... [--try SPEC]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]]
                    [--from DOCUMENT]... [--lock FILE] [--compile-workers N]
@@ -482,9 +485,9 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     (
         "coverage",
         "krs kink coverage --package P --definition D [--corpus DIR] [--tier 1|2] [--depth N] \
-         [--parser-productions] [--only ID]... [--try SPEC]... [--verify] [--lock FILE] \
-         [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
-         [--output json|summary-json|text|verdicts] [--locked]",
+         [--parser-productions] [--only ID]... [--try SPEC]... [--deny-assumed] [--verify] \
+         [--lock FILE] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] \
+         [--cache DIR] [--output json|summary-json|text|verdicts] [--locked]",
     ),
     (
         "run",
@@ -1123,6 +1126,12 @@ impl ExecOptions {
 }
 
 #[derive(Default)]
+struct CheckFlags {
+    partition: bool,
+    deny_assumed: bool,
+}
+
+#[derive(Default)]
 struct RunOptions {
     exec: ExecOptions,
     manifest_path: Option<PathBuf>,
@@ -1139,7 +1148,7 @@ struct RunOptions {
     no_reuse: bool,
     message_format: Option<MessageFormat>,
     measure: MeasureOptions,
-    partition: bool,
+    check: CheckFlags,
     ir: bool,
     profile: Option<krs_ir::RawKProfile>,
 }
@@ -1264,7 +1273,8 @@ fn parse_run(parser: &mut lexopt::Parser, kind: CommandKind) -> Result<ParseResu
         match argument {
             Short('h') | Long("help") => return Ok(ParseResult::Help),
             Long("no-reuse") => options.no_reuse = true,
-            Long("partition") if kind == CommandKind::Check => options.partition = true,
+            Long("partition") if kind == CommandKind::Check => options.check.partition = true,
+            Long("deny-assumed") if kind == CommandKind::Check => options.check.deny_assumed = true,
             Long("ir") if kind == CommandKind::EmitK => options.ir = true,
             Long("k-rust-wasm") if kind == CommandKind::Bundle => set_once(
                 &mut options.k_rust_wasm,
@@ -2423,7 +2433,7 @@ fn finish_run(kind: CommandKind, options: RunOptions) -> Result<ParseResult, Usa
         no_reuse,
         message_format,
         measure,
-        partition,
+        check,
         ir,
         profile,
     } = options;
@@ -2466,7 +2476,11 @@ fn finish_run(kind: CommandKind, options: RunOptions) -> Result<ParseResult, Usa
         CommandKind::Check if output.is_some() => {
             return Err(usage("--output does not apply to check"));
         }
-        CommandKind::Check => Command::Check { backend, partition },
+        CommandKind::Check => Command::Check {
+            backend,
+            partition: check.partition,
+            deny_assumed: check.deny_assumed,
+        },
         CommandKind::Expand => Command::Expand { output },
         CommandKind::EmitK => Command::EmitK {
             output: output.ok_or_else(|| usage("missing --output"))?,
@@ -3527,6 +3541,7 @@ mod tests {
             Command::Check {
                 backend: Some(Backend::Haskell),
                 partition: false,
+                deny_assumed: false,
             }
         );
         assert_eq!(request.root.package, PackageSelector::Id("exact-id".into()));
@@ -3548,6 +3563,37 @@ mod tests {
                 output: Some(PathBuf::from("printed"))
             }
         );
+    }
+
+    #[test]
+    fn parses_check_deny_assumed_and_rejects_on_other_commands() {
+        let (denied, _) = run(&[
+            "check",
+            "--package",
+            "imp",
+            "--definition",
+            "main",
+            "--deny-assumed",
+        ]);
+        assert_eq!(
+            denied.command,
+            Command::Check {
+                backend: None,
+                partition: false,
+                deny_assumed: true,
+            }
+        );
+        assert!(parse_args(&[
+            "emit-k",
+            "--package",
+            "imp",
+            "--definition",
+            "main",
+            "--output",
+            "out",
+            "--deny-assumed",
+        ])
+        .is_err());
     }
 
     #[test]

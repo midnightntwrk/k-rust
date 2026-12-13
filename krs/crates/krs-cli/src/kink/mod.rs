@@ -1791,8 +1791,9 @@ impl Resolvers {
 /// views evaluated in the definition or in one of `observers`), and which sentences are claim
 /// helpers. Only claims apply a claim helper, and the claims are not in the K kink loads, so the
 /// emission, which wrote both, names them. Also the functions of the definition's declared ends,
-/// which `coverage` tells apart from what a run applies, and its assumed totalities, which the
-/// record states in each section it writes ([`krs_compiler::assumed_totals`]).
+/// which `coverage` tells apart from what a run applies, and its reachable assumed totalities and
+/// underspecified functions, which the record states in each section it writes
+/// ([`krs_compiler::assumed_totals`], [`krs_compiler::underspecified_functions`]).
 fn with_front_end_facts(
     manifest: kink_flow::FlowManifest,
     emitted: &EmittedDefinition,
@@ -1805,24 +1806,20 @@ fn with_front_end_facts(
     let config_defaults = krs_exec::config_default_functions(definition);
     let all_assumed = krs_compiler::assumed_totals(definition);
     let all_underspecified = krs_compiler::underspecified_functions(definition);
-    let mut seen_all = std::collections::BTreeSet::new();
-    let assumed = all_assumed
-        .iter()
-        .filter(|entry| seen_all.insert(entry.label.as_str()))
-        .map(|entry| (entry.label.clone(), entry.reason.clone()))
-        .collect::<Vec<_>>();
-    let mut seen_reachable_assumed = std::collections::BTreeSet::new();
-    let reachable_assumed = all_assumed
-        .iter()
-        .filter(|entry| entry.reachable && seen_reachable_assumed.insert(entry.label.as_str()))
-        .map(|entry| (entry.label.clone(), entry.reason.clone()))
-        .collect::<Vec<_>>();
-    let mut seen_underspecified = std::collections::BTreeSet::new();
-    let underspecified = all_underspecified
-        .iter()
-        .filter(|entry| entry.reachable && seen_underspecified.insert(entry.label.as_str()))
-        .map(|entry| (entry.label.clone(), entry.reason.clone()))
-        .collect::<Vec<_>>();
+    let mut assumed_map = BTreeMap::new();
+    for entry in all_assumed.iter().filter(|entry| entry.reachable) {
+        assumed_map
+            .entry(entry.label.clone())
+            .or_insert_with(|| entry.reason.clone());
+    }
+    let assumed = assumed_map.into_iter().collect::<Vec<_>>();
+    let mut underspecified_map = BTreeMap::new();
+    for entry in all_underspecified.iter().filter(|entry| entry.reachable) {
+        underspecified_map
+            .entry(entry.label.clone())
+            .or_insert_with(|| entry.reason.clone());
+    }
+    let underspecified = underspecified_map.into_iter().collect::<Vec<_>>();
     let assumptions = assumption_names(&all_assumed, &all_underspecified, sources);
     let manifest = manifest
         .with_end_renderer(Arc::new(render::KrsEnds::new(decoder.clone(), observers)))
@@ -1832,7 +1829,6 @@ fn with_front_end_facts(
         .with_end_functions(ends)
         .with_config_default_functions(config_defaults)
         .with_assumed_totals(assumed)
-        .with_reachable_assumed_totals(reachable_assumed)
         .with_underspecified_functions(underspecified);
     (manifest, assumptions)
 }
@@ -1940,6 +1936,7 @@ fn selection_request(request: &KinkRequest) -> CommandRequest {
         command: Command::Check {
             backend: None,
             partition: false,
+            deny_assumed: false,
         },
         manifest_path: request.manifest_path.clone(),
         root: request.root.clone(),
@@ -2353,6 +2350,12 @@ fn finish(
     // A kill whose premise a claim found contradicted past its point denies: one line each.
     outcome.notes.extend(
         kink_flow::report::contradicted_later_lines(&document)
+            .into_iter()
+            .map(|line| format!("krs kink: {line}")),
+    );
+    // `coverage --deny-assumed`: reachable assumed totalities rejected by the policy gate.
+    outcome.notes.extend(
+        kink_flow::coverage::denied_assumed_lines(&document)
             .into_iter()
             .map(|line| format!("krs kink: {line}")),
     );

@@ -166,8 +166,8 @@
 //! names what a rewrite would change.
 
 use crate::verdicts::{
-    ASSUMED_TOTALS, PROGRAM_ROW, VERDICTS_SCHEMA, expectation_rows, lock_section_with,
-    record_header, rendered_killed_by,
+    ASSUMED_TOTALS, PROGRAM_ROW, UNDERSPECIFIED, VERDICTS_SCHEMA, expectation_rows,
+    lock_section_with, record_header, rendered_killed_by,
 };
 use kink_corpus::Store;
 use serde_json::{Map, Value, json};
@@ -449,9 +449,14 @@ pub struct Lock {
     /// The definition the file's header names; `None` when the file is absent or names none (a K
     /// flow's record, or one written before records named their definition).
     pub recorded_definition: Option<String>,
-    /// The definition's assumed totalities, each its symbol and its reason
-    /// ([`Lock::with_assumed_totals`]), which a write states in the command's section.
+    /// The definition's reachable assumed totalities, each its symbol and its reason, sorted and
+    /// deduplicated by symbol ([`Lock::with_assumed_totals`]), which a write states in the
+    /// command's section.
     pub assumed_totals: Vec<(String, String)>,
+    /// The definition's reachable underspecified functions, each its symbol and its reason, sorted
+    /// and deduplicated by symbol ([`Lock::with_underspecified`]), which a write states in the
+    /// command's section.
+    pub underspecified: Vec<(String, String)>,
     /// The identities of the hook modules the definition is run with, sorted
     /// ([`Lock::with_hook_modules`]), which a write states in the command's section.
     pub hook_modules: Vec<String>,
@@ -710,17 +715,28 @@ impl Lock {
         Ok(self)
     }
 
-    /// The lock as the record of a definition whose functions `assumed` (each a symbol and its
-    /// reason) are total on its author's word, which a write states in the command's section
-    /// (`[<command>.assumed_totals]`, [`crate::verdicts::lock_section_with`]). Every verdict of
-    /// the section may rest on each: a backend takes a total function's application to have a
-    /// value. So a change of the list changes the section, as a change of the definition's
-    /// verdicts does, and `--locked` finds the section stale; a definition with none writes no
-    /// such table, so its section is the one it was. The list is in the record only: no document
-    /// prints it, and a difference in it is named by its line alone.
+    /// The lock as the record of a definition whose reachable functions `assumed` (each a symbol
+    /// and its reason) are total on its author's word, which a write states in the command's
+    /// section (`[<command>.assumed_totals]`, [`crate::verdicts::lock_section_with`]). Entries are
+    /// sorted and deduplicated by symbol. Every verdict of the section may rest on each: a backend
+    /// takes a total function's application to have a value. So a change of the list changes the
+    /// section, as a change of the definition's verdicts does, and `--locked` finds the section
+    /// stale; a definition with none writes no such table, so its section is the one it was.
     #[must_use]
     pub fn with_assumed_totals(mut self, assumed: &[(String, String)]) -> Self {
-        self.assumed_totals = assumed.to_vec();
+        self.assumed_totals = normalize_table_entries(assumed);
+        self
+    }
+
+    /// The lock as the record of a definition whose reachable functions `underspecified` (each a
+    /// symbol and its reason) are explicitly marked underspecified, which a write states in the
+    /// command's section (`[<command>.underspecified]`, [`crate::verdicts::lock_section_with`]),
+    /// right after `[<command>.assumed_totals]`. Entries are sorted and deduplicated by symbol. A
+    /// change of the list changes the section, so `--locked` finds it stale; a definition with
+    /// none writes no such table, preserving byte-identical lockfiles.
+    #[must_use]
+    pub fn with_underspecified(mut self, underspecified: &[(String, String)]) -> Self {
+        self.underspecified = normalize_table_entries(underspecified);
         self
     }
 
@@ -960,6 +976,7 @@ impl Lock {
             definition: None,
             recorded_definition,
             assumed_totals: Vec::new(),
+            underspecified: Vec::new(),
             hook_modules: Vec::new(),
             programs,
         })
@@ -1085,7 +1102,12 @@ impl Lock {
         self.attest(run.locked, &mut clock);
         self.keep_expectations(&mut clock);
         let document = &clock.document;
-        let section = match lock_section_with(document, &self.assumed_totals, &self.hook_modules) {
+        let section = match lock_section_with(
+            document,
+            &self.assumed_totals,
+            &self.underspecified,
+            &self.hook_modules,
+        ) {
             Ok(section) if LockKind::of(document) == self.kind => section,
             _ => return (self.not_written("refused"), true),
         };
@@ -1587,11 +1609,14 @@ impl Lock {
                 (a, b) => break (a, b),
             }
         };
-        // A line of the assumed totalities is named by its place alone: no output prints them
-        // ([`Lock::with_assumed_totals`]).
+        // A line of the assumed totalities or underspecified functions is named by its place alone
+        // ([`Lock::with_assumed_totals`], [`Lock::with_underspecified`]).
         let at = usize::try_from(line - 1).unwrap_or(usize::MAX);
         if in_assumed_totals(old, at) || in_assumed_totals(section, at) {
             return json!({"kind": ASSUMED_TOTALS, "line": line + offset});
+        }
+        if in_underspecified(old, at) || in_underspecified(section, at) {
+            return json!({"kind": UNDERSPECIFIED, "line": line + offset});
         }
         json!({"kind": "text", "line": line + offset, "recorded": recorded, "now": now})
     }
@@ -1974,8 +1999,9 @@ fn header_values(table: &toml::Table, kind: LockKind) -> BTreeMap<String, Value>
     let mut header = BTreeMap::new();
     for (key, value) in table {
         match value {
-            // The assumed totalities are named by no change: no output prints them.
-            _ if key == kind.row() || key == ASSUMED_TOTALS => {}
+            // The assumed totalities and underspecified functions are classified via `difference`
+            // rather than `header_changes`.
+            _ if key == kind.row() || key == ASSUMED_TOTALS || key == UNDERSPECIFIED => {}
             // A run section's expectation rows are rows, whose changes name them.
             toml::Value::Array(_) if kind == LockKind::Run && key == PROGRAM_ROW => {}
             // A run section's counts per projection are a function of its rows, whose changes
@@ -2068,9 +2094,18 @@ fn id_lines(text: &str, kind: LockKind) -> Vec<(u64, &str)> {
     lines
 }
 
-/// Whether line `at` (from 0) of the section `text` is inside its `assumed_totals` table
-/// ([`Lock::with_assumed_totals`]), its heading included.
-fn in_assumed_totals(text: &str, at: usize) -> bool {
+/// Normalize `(symbol, reason)` lock table entries: sorted and deduplicated by symbol.
+fn normalize_table_entries(entries: &[(String, String)]) -> Vec<(String, String)> {
+    let mut map = BTreeMap::new();
+    for (symbol, reason) in entries {
+        map.entry(symbol.clone()).or_insert_with(|| reason.clone());
+    }
+    map.into_iter().collect()
+}
+
+/// Whether line `at` (from 0) of the section `text` is inside its `[<cmd>.<name>]` sub-table, its
+/// heading included.
+fn in_section_table(text: &str, at: usize, name: &str) -> bool {
     let mut inside = false;
     for (index, line) in text.split('\n').enumerate() {
         let trimmed = line.trim();
@@ -2080,14 +2115,28 @@ fn in_assumed_totals(text: &str, at: usize) -> bool {
                 .trim_end_matches(']')
                 .rsplit('.')
                 .next()
-                == Some(ASSUMED_TOTALS)
+                == Some(name)
                 && !trimmed.starts_with("[[");
+        } else if trimmed.is_empty() {
+            inside = false;
         }
         if index == at {
             return inside;
         }
     }
     false
+}
+
+/// Whether line `at` (from 0) of the section `text` is inside its `assumed_totals` table
+/// ([`Lock::with_assumed_totals`]), its heading included.
+fn in_assumed_totals(text: &str, at: usize) -> bool {
+    in_section_table(text, at, ASSUMED_TOTALS)
+}
+
+/// Whether line `at` (from 0) of the section `text` is inside its `underspecified` table
+/// ([`Lock::with_underspecified`]), its heading included.
+fn in_underspecified(text: &str, at: usize) -> bool {
+    in_section_table(text, at, UNDERSPECIFIED)
 }
 
 /// The header of a section of `kind`: a run section's lines before its first `[[run.mutation]]`
@@ -2933,11 +2982,11 @@ mod tests {
     fn the_assumed_totalities_are_in_the_section_and_a_change_of_them_is_stale() {
         let document = run_document(&[("m1", "killed", Some("p1")), ("m2", "survived", None)]);
         assert_eq!(
-            crate::verdicts::lock_section_with(&document, &[], &[]).unwrap(),
+            crate::verdicts::lock_section_with(&document, &[], &[], &[]).unwrap(),
             lock_section(&document).unwrap()
         );
         let first = [("Lblsame".to_owned(), "the first reason".to_owned())];
-        let section = crate::verdicts::lock_section_with(&document, &first, &[]).unwrap();
+        let section = crate::verdicts::lock_section_with(&document, &first, &[], &[]).unwrap();
         assert!(
             section.contains("\n[run.assumed_totals]\n")
                 && section.contains("\n\"Lblsame\" = \"the first reason\"\n"),
@@ -2986,6 +3035,157 @@ mod tests {
         );
     }
 
+    /// Reachable `underspecified` functions are persisted in `[<cmd>.underspecified]` right after
+    /// `[<cmd>.assumed_totals]` across all four lock sections (`run`, `coverage`, `compare`,
+    /// `query`), omitted completely when empty, never included in `--output verdicts`, sorted and
+    /// deduplicated by symbol, decoded cleanly, and detected as `difference.kind = "underspecified"`
+    /// under `--locked` when added, removed, or changed.
+    #[test]
+    fn the_underspecified_functions_are_in_all_sections_and_a_change_of_them_is_stale() {
+        let query = json!({
+            "schema": crate::query::QUERY_SCHEMA,
+            "profile": "no-z3",
+            "spec": {"outcome": "admitted"},
+            "obligations": [],
+        });
+        let sections = [
+            (
+                LockKind::Run,
+                "run",
+                run_document(&[("m1", "killed", Some("p1")), ("m2", "survived", None)]),
+            ),
+            (
+                LockKind::Coverage,
+                "coverage",
+                coverage_document(&[], &["rule:a"]),
+            ),
+            (
+                LockKind::Compare,
+                "compare",
+                compare_document(vec![answered("p1", "acc")]),
+            ),
+            (LockKind::Query, "query", query),
+        ];
+        let assumed = [("Lblassumed".to_owned(), "assumed reason".to_owned())];
+        let first = [("Lblunder".to_owned(), "first underspec".to_owned())];
+        let changed = [("Lblunder".to_owned(), "second underspec".to_owned())];
+        let added = [
+            ("Lblunder".to_owned(), "first underspec".to_owned()),
+            ("Lblzebra".to_owned(), "extra underspec".to_owned()),
+        ];
+
+        // Normalization sorts and deduplicates by symbol.
+        let unsorted = [
+            ("Lblz".to_owned(), "z-reason".to_owned()),
+            ("Lbla".to_owned(), "a-first".to_owned()),
+            ("Lbla".to_owned(), "a-dup".to_owned()),
+        ];
+        let normalized = Lock::default()
+            .with_assumed_totals(&unsorted)
+            .with_underspecified(&unsorted);
+        let expected_norm = vec![
+            ("Lbla".to_owned(), "a-first".to_owned()),
+            ("Lblz".to_owned(), "z-reason".to_owned()),
+        ];
+        assert_eq!(normalized.assumed_totals, expected_norm);
+        assert_eq!(normalized.underspecified, expected_norm);
+
+        for (kind, name, document) in sections {
+            // Empty underspecified is byte-identical to lock_section.
+            assert_eq!(
+                crate::verdicts::lock_section_with(&document, &[], &[], &[]).unwrap(),
+                lock_section(&document).unwrap(),
+                "{name}"
+            );
+            assert!(
+                !lock_text(&document).unwrap().contains(UNDERSPECIFIED),
+                "{name}"
+            );
+
+            // Emitted right after assumed_totals when both are present.
+            let both =
+                crate::verdicts::lock_section_with(&document, &assumed, &first, &[]).unwrap();
+            let assumed_heading = format!("\n[{name}.{ASSUMED_TOTALS}]\n");
+            let underspec_heading = format!("\n[{name}.{UNDERSPECIFIED}]\n");
+            let assumed_pos = both
+                .find(&assumed_heading)
+                .unwrap_or_else(|| panic!("{name}: missing assumed_totals:\n{both}"));
+            let underspec_pos = both
+                .find(&underspec_heading)
+                .unwrap_or_else(|| panic!("{name}: missing underspecified:\n{both}"));
+            assert!(assumed_pos < underspec_pos, "{name}:\n{both}");
+            assert!(
+                both.contains("\n\"Lblunder\" = \"first underspec\"\n"),
+                "{name}:\n{both}"
+            );
+
+            // Round-trip write, decode, and --locked staleness checks.
+            let dir = scratch(&format!("underspecified-{name}"));
+            let path = dir.join(LOCK_FILE);
+            let store = Store::new(&dir);
+            let read = |a: &[(String, String)], u: &[(String, String)]| {
+                Lock::read_kind(&path, kind)
+                    .unwrap()
+                    .with_assumed_totals(a)
+                    .with_underspecified(u)
+            };
+
+            // Start with assumed + first underspecified.
+            let (value, ok) = read(&assumed, &first).settle(&store, &document, WRITE);
+            assert!(ok, "{name}: {value:#}");
+            assert_eq!(value["status"], "created", "{name}: {value:#}");
+            let written = fs::read_to_string(&path).unwrap();
+            assert!(
+                written.contains(&format!("[{name}.{UNDERSPECIFIED}]"))
+                    && written.contains("\"Lblunder\" = \"first underspec\""),
+                "{name}:\n{written}"
+            );
+
+            // Unchanged passes --locked cleanly (and decodes `[<cmd>.underspecified]`).
+            let (value, _) = read(&assumed, &first).settle(&store, &document, LOCKED);
+            assert_eq!(value["status"], "unchanged", "{name}: {value:#}");
+
+            // Changing reason, adding an entry, or removing all underspecified entries is stale
+            // with difference.kind == "underspecified".
+            for next in [&changed[..], &added[..], &[][..]] {
+                let (value, _) = read(&assumed, next).settle(&store, &document, LOCKED);
+                assert_eq!(value["status"], "stale", "{name}: {value:#}");
+                assert_eq!(value["header"], true, "{name}: {value:#}");
+                assert_eq!(value["header_changes"], json!([]), "{name}: {value:#}");
+                assert_eq!(
+                    value["difference"]["kind"], UNDERSPECIFIED,
+                    "{name}: {value:#}"
+                );
+                assert_eq!(value["rendering_only"], false, "{name}: {value:#}");
+                let shown = value.to_string();
+                for hidden in [
+                    "Lblunder",
+                    "Lblzebra",
+                    "first underspec",
+                    "second underspec",
+                    "extra underspec",
+                ] {
+                    assert!(!shown.contains(hidden), "{name}: {value:#}");
+                }
+            }
+
+            // Rewriting without --locked clears the table when empty, then adding one back is
+            // detected under --locked with difference.kind == "underspecified".
+            let (value, ok) = read(&assumed, &[]).settle(&store, &document, WRITE);
+            assert!(ok, "{name}: {value:#}");
+            assert_eq!(value["status"], "written", "{name}: {value:#}");
+            let without = fs::read_to_string(&path).unwrap();
+            assert!(!without.contains(UNDERSPECIFIED), "{name}:\n{without}");
+
+            let (value, _) = read(&assumed, &first).settle(&store, &document, LOCKED);
+            assert_eq!(value["status"], "stale", "{name}: {value:#}");
+            assert_eq!(
+                value["difference"]["kind"], UNDERSPECIFIED,
+                "{name}: {value:#}"
+            );
+        }
+    }
+
     /// A definition run without hook modules writes the section it wrote before; one run with
     /// some states their identities, sorted and without their paths, in the section's `spec`
     /// table, before its rows, which the verdicts rendering never holds. A changed module, with
@@ -2996,7 +3196,7 @@ mod tests {
         use crate::manifest::HookModule;
         let document = run_document(&[("m1", "killed", Some("p1")), ("m2", "survived", None)]);
         assert_eq!(
-            crate::verdicts::lock_section_with(&document, &[], &[]).unwrap(),
+            crate::verdicts::lock_section_with(&document, &[], &[], &[]).unwrap(),
             lock_section(&document).unwrap()
         );
         assert_eq!(
@@ -3019,7 +3219,7 @@ mod tests {
             sorted
         );
         let section =
-            crate::verdicts::lock_section_with(&document, &[], &lock.hook_modules).unwrap();
+            crate::verdicts::lock_section_with(&document, &[], &[], &lock.hook_modules).unwrap();
         let expected = format!(
             "\n[run.spec]\noutcome = \"admitted\"\nhook_modules = [\n  \"{}\",\n  \"{}\",\n]\n",
             sorted[0], sorted[1]

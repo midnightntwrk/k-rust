@@ -3208,6 +3208,7 @@ fn the_emitted_definition_is_the_one_emit_k_writes() {
         command: krs_cli::Command::Check {
             backend: None,
             partition: false,
+            deny_assumed: false,
         },
         manifest_path: project.path().join("Cargo.toml"),
         root: krs_cli::FacetSelector {

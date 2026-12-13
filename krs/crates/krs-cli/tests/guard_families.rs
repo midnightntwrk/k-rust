@@ -53,6 +53,7 @@ fn lowered(
         command: krs_cli::Command::Check {
             backend: None,
             partition: false,
+            deny_assumed: false,
         },
         manifest_path: manifest,
         root: krs_cli::FacetSelector {

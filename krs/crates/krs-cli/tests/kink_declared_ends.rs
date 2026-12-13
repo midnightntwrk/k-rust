@@ -1148,10 +1148,10 @@ fn admit_compares_a_candidate_and_writes_only_the_answers() {
     );
 }
 
-/// The record states every assumed totality in the definition in each section it writes (even an
-/// unreachable one like `Same`, which `coverage`'s active `assumptions` summary omits), and a
-/// change of them makes the section stale under `--locked`, naming the line only; a definition
-/// with none writes no such table.
+/// The record states only reachable assumed totalities in each section it writes (excluding
+/// unreachable ones like an uncalled `Same`), and a change of a reachable assumed totality makes
+/// the section stale under `--locked`, naming the line only; a definition with no reachable
+/// assumed totality writes no such table.
 #[test]
 fn the_record_states_the_assumed_totalities() {
     let cases: &[(&str, &str)] = &[("halt", "[inputs]\nn = 0\n")];
@@ -1160,7 +1160,29 @@ fn the_record_states_the_assumed_totalities() {
     let without = package.read("kink/kink.lock");
     assert!(!without.contains("assumed_totals"), "{without}");
 
-    package.library(Some("the first reason"));
+    // Unreachable `Same` is excluded from `kink.lock` and editing its reason does not churn it.
+    package.library(Some("dead reason"));
+    assert_status(&package.kink("coverage", &[]), 0);
+    let with_dead = package.read("kink/kink.lock");
+    assert!(
+        !with_dead.contains("assumed_totals") && !with_dead.contains("dead reason"),
+        "{with_dead}"
+    );
+    package.library(Some("dead reason edited"));
+    assert_status(&package.kink("coverage", &["--locked"]), 0);
+    assert_eq!(package.read("kink/kink.lock"), with_dead);
+
+    // Making `Same` reachable writes `[coverage.assumed_totals]` to `kink.lock`.
+    let with_reachable = |reason: &str| {
+        let source = LIBRARY
+            .replace("/*ASSUMED*/", &ASSUMED.replace("REASON", reason))
+            .replace(
+                "halt: { k: [Start(), ..], n } => { k: [Halt(), ..] };",
+                "halt: { k: [Start(), ..], n } => { k: [Halt(), ..], n: Same(0) };",
+            );
+        package.write("src/lib.rs", &source);
+    };
+    with_reachable("the first reason");
     let output = package.kink("coverage", &[]);
     assert_status(&output, 0);
     let written = package.read("kink/kink.lock");
@@ -1168,16 +1190,9 @@ fn the_record_states_the_assumed_totalities() {
         written.contains("[coverage.assumed_totals]") && written.contains("= \"the first reason\""),
         "{written}"
     );
-    // Unreachable `Same` is omitted from coverage's active `assumptions` summary (and never printed
-    // in lock notes).
-    assert!(
-        !String::from_utf8_lossy(&output.stdout).contains("the first reason"),
-        "{}",
-        String::from_utf8_lossy(&output.stdout)
-    );
     assert_status(&package.kink("coverage", &["--locked"]), 0);
 
-    package.library(Some("another reason"));
+    with_reachable("another reason");
     let output = package.kink("coverage", &["--locked"]);
     assert_status(&output, 1);
     let document = json_of(&output);
@@ -1191,12 +1206,11 @@ fn the_record_states_the_assumed_totalities() {
         "{:#}",
         document["lock"]
     );
-    // kink's own lines: the document and the record's notes (the compiler's diagnostics quote
-    // the source, as they do of every attribute).
+    // Lock JSON and `krs kink` stderr notes name the line only (not the reason).
     let stderr = String::from_utf8_lossy(&output.stderr);
     let shown = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
+        "{}\n{}",
+        document["lock"],
         stderr
             .lines()
             .filter(|line| line.starts_with("krs kink"))
@@ -1682,15 +1696,146 @@ k::equations! {
         "{verdicts_stdout}"
     );
 
-    // Full `coverage` writes `[coverage.assumed_totals]` (never `underspecified`) to `kink.lock`
-    // and passes `--locked`.
+    assert_coverage_lock_persists_reachable_assumptions(&package, &source);
+}
+
+fn assert_coverage_lock_persists_reachable_assumptions(package: &Package, source: &str) {
+    // Full `coverage` writes reachable `[coverage.assumed_totals]` AND
+    // `[coverage.underspecified]` (excluding unreachable functions) to `kink.lock` and passes
+    // `--locked`.
     assert_status(&package.kink("coverage", &[]), 0);
     let lock = package.read("kink/kink.lock");
     assert!(
         lock.contains("[coverage.assumed_totals]")
             && lock.contains("\"reachableAssumed\" = \"reachable assumed check\"")
-            && !lock.contains("reachable underspec check"),
+            && lock.contains("[coverage.underspecified]")
+            && lock.contains("\"reachableUnderspec\" = \"reachable underspec check\"")
+            && !lock.contains("deadAssumed")
+            && !lock.contains("dead assumed check")
+            && !lock.contains("deadUnderspec")
+            && !lock.contains("dead underspec check"),
+        "{lock}"
+    );
+    assert!(
+        lock.find("[coverage.assumed_totals]") < lock.find("[coverage.underspecified]"),
         "{lock}"
     );
     assert_status(&package.kink("coverage", &["--locked"]), 0);
+
+    // Changing only unreachable functions does not churn `kink.lock`.
+    let dead_edited = source
+        .replace("dead assumed check", "dead assumed edited")
+        .replace("dead underspec check", "dead underspec edited");
+    package.write("src/lib.rs", &dead_edited);
+    assert_status(&package.kink("coverage", &["--locked"]), 0);
+    assert_eq!(package.read("kink/kink.lock"), lock);
+
+    // Changing a reachable `underspecified` reason makes `--locked` fail with
+    // `difference.kind == "underspecified"`.
+    let underspec_edited =
+        dead_edited.replace("reachable underspec check", "reachable underspec updated");
+    package.write("src/lib.rs", &underspec_edited);
+    let stale_underspec = package.kink("coverage", &["--locked"]);
+    assert_status(&stale_underspec, 1);
+    let stale_doc = json_of(&stale_underspec);
+    assert_eq!(stale_doc["lock"]["status"], "stale", "{:#}", stale_doc["lock"]);
+    assert_eq!(
+        stale_doc["lock"]["difference"]["kind"], "underspecified",
+        "{:#}",
+        stale_doc["lock"]
+    );
+}
+
+/// `krs kink coverage --deny-assumed` fails (exit 1) when a reachable `assumed` function exists,
+/// leaves `kink.lock` unchanged, and exits 0 when no reachable `assumed` function exists (even if
+/// reachable `underspecified` or unreachable `assumed` functions exist).
+#[test]
+fn coverage_deny_assumed_gate_enforces_only_reachable_assumed() {
+    let cases: &[(&str, &str)] = &[("halt", "[inputs]\nn = 0\n")];
+    let package = Package::new(None, cases);
+    let extra = r#"
+#[k::function(total, internal, assumed = "reachable assumed gate")]
+pub fn ReachableAssumed(x: Term<Int>) -> Term<Int> {
+    10 / x
+}
+
+#[k::function(total, internal, assumed = "dead assumed gate")]
+pub fn DeadAssumed(x: Term<Int>) -> Term<Int> {
+    10 / x
+}
+
+#[k::function(total, internal, underspecified = "reachable underspec gate")]
+pub fn ReachableUnderspec(x: Term<Int>) -> Term<Int>;
+
+k::equations! {
+    for ReachableUnderspec;
+    #[k::requires(x > 0)]
+    ru_pos: x => x;
+}
+"#;
+    let with_assumed = LIBRARY
+        .replace("/*ASSUMED*/", extra)
+        .replace(
+            "halt: { k: [Start(), ..], n } => { k: [Halt(), ..] };",
+            "halt: { k: [Start(), ..], n } => { k: [Halt(), ..], n: ReachableAssumed(1) + ReachableUnderspec(1) };",
+        );
+    package.write("src/lib.rs", &with_assumed);
+
+    // Baseline write without `--deny-assumed` succeeds and populates `kink.lock`.
+    assert_status(&package.kink("coverage", &[]), 0);
+    let lock_before = package.read("kink/kink.lock");
+
+    // With `--deny-assumed`, JSON exits 1 with `assumptions.denied = true`, stderr lists the
+    // reachable assumed totality, and `kink.lock` stays byte-identical.
+    let denied_json = package.kink("coverage", &["--deny-assumed"]);
+    assert_status(&denied_json, 1);
+    let doc = json_of(&denied_json);
+    assert_eq!(doc["assumptions"]["denied"], true, "{:#}", doc["assumptions"]);
+    let stderr = String::from_utf8_lossy(&denied_json.stderr);
+    assert!(
+        stderr.contains("--deny-assumed")
+            && stderr.contains("crate::ReachableAssumed")
+            && !stderr.contains("DeadAssumed")
+            && !stderr.contains("ReachableUnderspec"),
+        "{stderr}"
+    );
+    assert_eq!(package.read("kink/kink.lock"), lock_before);
+
+    // `--locked --deny-assumed` also exits 1 on a clean lock when a reachable assumed totality exists.
+    let denied_locked = package.kink("coverage", &["--locked", "--deny-assumed"]);
+    assert_status(&denied_locked, 1);
+    let denied_locked_doc = json_of(&denied_locked);
+    assert_eq!(denied_locked_doc["lock"]["status"], "unchanged");
+    assert_eq!(denied_locked_doc["assumptions"]["denied"], true);
+    assert_eq!(package.read("kink/kink.lock"), lock_before);
+
+    // `--deny-assumed --output text` also exits 1 and renders the finding clearly.
+    let denied_text = package.kink("coverage", &["--tier", "1", "--deny-assumed", "--output", "text"]);
+    assert_status(&denied_text, 1);
+    let stdout = String::from_utf8_lossy(&denied_text.stdout);
+    assert!(
+        stdout.contains("finding: --deny-assumed rejected 1 reachable assumed totality"),
+        "{stdout}"
+    );
+
+    // Remove the call to `ReachableAssumed` so only `ReachableUnderspec` + unreachable `DeadAssumed`
+    // remain: `--deny-assumed` must exit 0.
+    let underspec_only = LIBRARY
+        .replace("/*ASSUMED*/", extra)
+        .replace(
+            "halt: { k: [Start(), ..], n } => { k: [Halt(), ..] };",
+            "halt: { k: [Start(), ..], n } => { k: [Halt(), ..], n: ReachableUnderspec(1) };",
+        );
+    package.write("src/lib.rs", &underspec_only);
+    let allowed = package.kink("coverage", &["--deny-assumed"]);
+    assert_status(&allowed, 0);
+    let allowed_doc = json_of(&allowed);
+    assert!(
+        allowed_doc["assumptions"].get("denied").is_none(),
+        "{:#}",
+        allowed_doc["assumptions"]
+    );
+    assert_eq!(allowed_doc["assumptions"]["counts"]["assumed_totals"], 0);
+    assert_eq!(allowed_doc["assumptions"]["counts"]["underspecified"], 1);
+    assert_status(&package.kink("coverage", &["--locked", "--deny-assumed"]), 0);
 }

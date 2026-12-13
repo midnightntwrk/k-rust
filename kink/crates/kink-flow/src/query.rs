@@ -438,6 +438,7 @@ pub(crate) fn query_with(
         Some(path) => match Lock::read_for(path, LockKind::Query, manifest.definition.as_deref()) {
             Ok(lock) => Some(
                 lock.with_assumed_totals(&manifest.assumed_totals)
+                    .with_underspecified(&manifest.underspecified_functions)
                     .with_hook_modules(&manifest.hook_modules),
             ),
             Err(detail) => {

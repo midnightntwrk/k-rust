@@ -540,6 +540,9 @@ pub struct CoverageOptions {
     /// `--try SPEC`: try a program first on a condition flip without hand-editing `kink.lock`
     /// (repeatable): `PROG` (with a single `--only ID`) or `FLIP=PROG`.
     pub try_killers: Vec<crate::search::TryKiller>,
+    /// `--deny-assumed`: fail with a finding (exit 1) when the definition has any reachable
+    /// `assumed` totality; ignores `underspecified` functions and is not recorded in `kink.lock`.
+    pub deny_assumed: bool,
 }
 
 /// Why `--only` or `--try` cannot be used with `options`, or `None`.
@@ -641,6 +644,7 @@ pub fn command(
     let read = |path: &Path| {
         Lock::read_for(path, LockKind::Coverage, manifest.definition.as_deref()).map(|lock| {
             lock.with_assumed_totals(&manifest.assumed_totals)
+                .with_underspecified(&manifest.underspecified_functions)
                 .with_hook_modules(&manifest.hook_modules)
         })
     };
@@ -1084,22 +1088,24 @@ pub fn coverage_front(
     document["result"] = spec.result.value();
     document["spec"]["exclusion"] = runner.definition_exclusion();
     document["spec"]["short_circuit"] = runner.short_circuit();
-    if !manifest.reachable_assumed_totals.is_empty()
-        || !manifest.underspecified_functions.is_empty()
-    {
+    if !manifest.assumed_totals.is_empty() || !manifest.underspecified_functions.is_empty() {
         let entries = |list: &[(String, String)]| {
             list.iter()
                 .map(|(label, reason)| json!({"label": label, "reason": reason}))
                 .collect::<Vec<_>>()
         };
-        document["assumptions"] = json!({
+        let mut assumptions = json!({
             "counts": {
-                "assumed_totals": manifest.reachable_assumed_totals.len(),
+                "assumed_totals": manifest.assumed_totals.len(),
                 "underspecified": manifest.underspecified_functions.len(),
             },
-            "assumed_totals": entries(&manifest.reachable_assumed_totals),
+            "assumed_totals": entries(&manifest.assumed_totals),
             "underspecified": entries(&manifest.underspecified_functions),
         });
+        if options.deny_assumed && !manifest.assumed_totals.is_empty() {
+            assumptions["denied"] = json!(true);
+        }
+        document["assumptions"] = assumptions;
     }
     if !warnings.is_empty() {
         document["warnings"] = json!(warnings);
@@ -7257,6 +7263,19 @@ pub fn text(document: &Value) -> Result<String, String> {
             .and_then(Value::as_array)
         {
             format_entries(&mut out, "assumed totals", assumed);
+            if assumptions.get("denied").and_then(Value::as_bool) == Some(true)
+                && !assumed.is_empty()
+            {
+                let noun = if assumed.len() == 1 {
+                    "totality"
+                } else {
+                    "totalities"
+                };
+                out.push_str(&format!(
+                    "finding: --deny-assumed rejected {} reachable assumed {noun}\n",
+                    assumed.len()
+                ));
+            }
         }
         if let Some(underspecified) = assumptions
             .get("underspecified")
@@ -7289,6 +7308,48 @@ pub fn text(document: &Value) -> Result<String, String> {
         }
     }
     Ok(out)
+}
+
+/// Diagnostic lines to print on stderr when `coverage --deny-assumed` rejected reachable assumed
+/// totalities; empty otherwise.
+#[must_use]
+pub fn denied_assumed_lines(document: &Value) -> Vec<String> {
+    let Some(assumptions) = document["assumptions"].as_object() else {
+        return Vec::new();
+    };
+    if assumptions.get("denied").and_then(Value::as_bool) != Some(true) {
+        return Vec::new();
+    }
+    let Some(entries) = assumptions
+        .get("assumed_totals")
+        .and_then(Value::as_array)
+        .filter(|entries| !entries.is_empty())
+    else {
+        return Vec::new();
+    };
+    let noun = if entries.len() == 1 {
+        "totality"
+    } else {
+        "totalities"
+    };
+    let mut lines = vec![format!(
+        "--deny-assumed: {} reachable assumed {noun} found",
+        entries.len()
+    )];
+    for entry in entries {
+        let name = entry["item"]
+            .as_str()
+            .or_else(|| entry["label"].as_str())
+            .unwrap_or("?");
+        let at = match (entry["file"].as_str(), entry["line"].as_u64()) {
+            (Some(file), Some(line)) => format!(" ({file}:{line})"),
+            (Some(file), None) => format!(" ({file})"),
+            _ => String::new(),
+        };
+        let reason = entry["reason"].as_str().unwrap_or_default();
+        lines.push(format!("  {name}{at}: {reason}"));
+    }
+    lines
 }
 
 /// The open ids of each family of a coverage document, in item order: what its verdicts
@@ -8507,6 +8568,27 @@ mod tests {
                 "underspecified functions (1):\n  crate::Decode (src/lib.rs:88): only valid opcodes\n"
             ),
             "{rendered}"
+        );
+        assert!(
+            !rendered.contains("--deny-assumed"),
+            "default rendering should not report a --deny-assumed finding: {rendered}"
+        );
+        assert!(denied_assumed_lines(&with_assumptions).is_empty());
+
+        let mut denied = with_assumptions;
+        denied["assumptions"]["denied"] = json!(true);
+        let denied_text = text(&denied).unwrap();
+        assert!(
+            denied_text.contains("finding: --deny-assumed rejected 1 reachable assumed totality\n"),
+            "{denied_text}"
+        );
+        let stderr_lines = denied_assumed_lines(&denied);
+        assert_eq!(
+            stderr_lines,
+            vec![
+                "--deny-assumed: 1 reachable assumed totality found".to_owned(),
+                "  crate::At9 (src/lib.rs:42): memory holds key 9".to_owned(),
+            ]
         );
     }
 }

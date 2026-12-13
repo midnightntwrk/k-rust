@@ -311,6 +311,24 @@ fn documents_give_their_exit_statuses() {
         )),
         EXIT_YES
     );
+    // `--deny-assumed` marks `assumptions.denied = true` on reachable assumed totals: exit 1
+    // (finding). Without `denied = true` (including when only `underspecified` is present), exit 0.
+    let mut with_underspec = results(json!([{"class": "comparable"}]), json!([]));
+    with_underspec["assumptions"] = json!({
+        "counts": {"assumed_totals": 0, "underspecified": 1},
+        "assumed_totals": [],
+        "underspecified": [{"label": "decode", "reason": "valid opcodes only"}],
+    });
+    assert_eq!(coverage_status(&with_underspec), EXIT_YES);
+    let mut with_assumed = results(json!([{"class": "comparable"}]), json!([]));
+    with_assumed["assumptions"] = json!({
+        "counts": {"assumed_totals": 1, "underspecified": 0},
+        "assumed_totals": [{"label": "at9", "reason": "trusted"}],
+        "underspecified": [],
+    });
+    assert_eq!(coverage_status(&with_assumed), EXIT_YES);
+    with_assumed["assumptions"]["denied"] = json!(true);
+    assert_eq!(coverage_status(&with_assumed), EXIT_NO);
     // run: the mutations' verdicts; a baseline timeout only cannot kill.
     let run = |programs: serde_json::Value, mutations: serde_json::Value| json!({"spec": admitted, "programs": programs, "mutations": mutations, "mismatches": []});
     assert_eq!(

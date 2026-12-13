@@ -274,9 +274,10 @@ fn request_key(request: &CommandRequest) -> String {
         },
         profile: profile.map(krs_ir::RawKProfile::as_str),
         judged: match command {
-            super::Command::Check { .. } => [
+            super::Command::Check { deny_assumed, .. } => [
                 ("agreement", super::agreement::enabled()),
                 ("expands", super::check_expands()),
+                ("deny-assumed", *deny_assumed),
             ]
             .into_iter()
             .filter_map(|(judgement, enabled)| enabled.then_some(judgement))

@@ -68,7 +68,7 @@ macro_rules! usage_line {
     () => {
         "usage: kink-flow --version | kink-flow check FLOW.toml [FLOW.toml]... [--mutations \
          MUTATIONS] [--cache DIR] | kink-flow \
-         coverage FLOW.toml [--tier 1|2] [--depth N] [--parser-productions] [--verify] [--lock FILE [--locked]] \
+         coverage FLOW.toml [--tier 1|2] [--depth N] [--parser-productions] [--deny-assumed] [--verify] [--lock FILE [--locked]] \
          [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
          [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--try SPEC]... [--verify] \
@@ -283,6 +283,10 @@ pub fn execute(args: Vec<OsString>) -> u8 {
     }
     // A kill whose premise a claim found contradicted past its point denies: one line each.
     for line in crate::report::contradicted_later_lines(&document) {
+        eprintln!("kink-flow: {line}");
+    }
+    // `coverage --deny-assumed`: reachable assumed totalities rejected by the policy gate.
+    for line in crate::coverage::denied_assumed_lines(&document) {
         eprintln!("kink-flow: {line}");
     }
     let text = match output {
@@ -701,6 +705,11 @@ const COVERAGE_OPTIONS: &[VerbOption] = &[
         "--parser-productions",
         "also compute the tier-1 parser_productions coverage family (overrides [coverage] \
          parser_productions; the lock is left unwritten)",
+    ),
+    option(
+        "--deny-assumed",
+        "exit 1 when the definition has any reachable assumed totality (ignores underspecified \
+         functions; not recorded in kink.lock)",
     ),
     option(
         "--only ID",
@@ -1260,7 +1269,7 @@ impl Verb {
         match self {
             Self::Check => "check FLOW.toml [FLOW.toml]... [--mutations MUTATIONS] [--cache DIR]",
             Self::Coverage => {
-                "coverage FLOW.toml [--tier 1|2] [--depth N] [--parser-productions] [--verify] \
+                "coverage FLOW.toml [--tier 1|2] [--depth N] [--parser-productions] [--deny-assumed] [--verify] \
                  [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
                  [--progress] [--cache DIR] [--output json|text|verdicts]"
             }
@@ -2609,6 +2618,11 @@ pub fn coverage_status(document: &Value) -> u8 {
     } else {
         EXIT_YES
     };
+    let assumed_denied = if document["assumptions"]["denied"] == true {
+        EXIT_NO
+    } else {
+        EXIT_YES
+    };
     [
         mismatch_status(document),
         lock_status(document),
@@ -2616,6 +2630,7 @@ pub fn coverage_status(document: &Value) -> u8 {
         failed,
         unchecked,
         pending_finding,
+        assumed_denied,
     ]
     .into_iter()
     .fold(exit_join(programs, flips), exit_join)
@@ -3097,6 +3112,7 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat, b
             "--parser-productions" if !options.parser_productions => {
                 options.parser_productions = true;
             }
+            "--deny-assumed" if !options.deny_assumed => options.deny_assumed = true,
             "--verify" if !options.verify => options.verify = true,
             "--compile-workers" if options.compile_workers.is_none() => {
                 let value = args.next().ok_or("--compile-workers needs a number")?;
@@ -5327,5 +5343,26 @@ mod tests {
                 .contains("cannot read it")
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn coverage_parses_deny_assumed_and_allows_locked() {
+        let parse = |args: &[&str]| {
+            coverage_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let (options, _, _) = parse(&["--deny-assumed"]).unwrap();
+        assert!(options.deny_assumed);
+        let (locked_options, _, _) =
+            parse(&["--deny-assumed", "--lock", "kink.lock", "--locked"]).unwrap();
+        assert!(locked_options.deny_assumed);
+        assert!(locked_options.locked);
+        assert_eq!(
+            parse(&["--deny-assumed", "--deny-assumed"])
+                .err()
+                .as_deref(),
+            Some("--deny-assumed specified more than once")
+        );
+        assert!(Verb::Coverage.synopsis().contains("[--deny-assumed]"));
+        assert!(USAGE.contains(&format!("kink-flow {}", Verb::Coverage.synopsis())));
     }
 }

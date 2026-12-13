@@ -273,19 +273,19 @@ pub struct FlowManifest {
     /// (`#[k::config_var(default = ...)]`), seeded into `coverage`'s execution reach `R`
     /// ([`Self::with_config_default_functions`]). Empty for a decoded `FLOW.toml`.
     pub config_default_functions: BTreeSet<String>,
-    /// The definition's functions whose totality its author states without a check, each its
-    /// symbol and the reason as written, which a front end sets ([`Self::with_assumed_totals`]).
-    /// The record (`--lock`) states them in each section it writes, so that a change of the
-    /// list is a change of the section, as a change of the definition's verdicts is
+    /// The definition's reachable functions whose totality its author states without a check, each
+    /// its symbol and the reason as written, sorted and deduplicated by symbol
+    /// ([`Self::with_assumed_totals`]). The record (`--lock`) states them in each section it
+    /// writes, and `coverage` reports surface them under `assumptions.assumed_totals`, so that a
+    /// change of the list is a change of the section, as a change of the definition's verdicts is
     /// ([`crate::lock`]). Empty for a decoded `FLOW.toml`.
     pub assumed_totals: Vec<(String, String)>,
-    /// The subset of [`Self::assumed_totals`] reachable from the active definition's executable
-    /// roots, surfaced in `coverage` reports (`assumptions.assumed_totals`). Empty for a decoded
-    /// `FLOW.toml`.
-    pub reachable_assumed_totals: Vec<(String, String)>,
     /// The definition's reachable functions explicitly marked `underspecified = ".."`, each its
-    /// symbol and reason, surfaced in `coverage` reports (`assumptions.underspecified`). Kept
-    /// distinct from [`Self::assumed_totals`]. Empty for a decoded `FLOW.toml`.
+    /// symbol and reason, sorted and deduplicated by symbol
+    /// ([`Self::with_underspecified_functions`]). The record (`--lock`) states them in each
+    /// section it writes (`[<command>.underspecified]`), and `coverage` reports surface them under
+    /// `assumptions.underspecified`, kept distinct from [`Self::assumed_totals`]. Empty for a
+    /// decoded `FLOW.toml`.
     pub underspecified_functions: Vec<(String, String)>,
     /// The front end's spelling of the sentences finding names name (kink-native
     /// `SentenceNames`): `[spec] assume_joined` is written in it, and every document prints names
@@ -2024,7 +2024,6 @@ impl ManifestFile {
             config_default_functions: BTreeSet::new(),
             ends: self.ends,
             assumed_totals: Vec::new(),
-            reachable_assumed_totals: Vec::new(),
             underspecified_functions: Vec::new(),
             sentence_names: kink_native::data::SentenceNames::default(),
             syntax: None,
@@ -2032,6 +2031,18 @@ impl ManifestFile {
             ruled: self.ruled,
         })
     }
+}
+
+/// Normalize `(symbol, reason)` assumption entries: deterministically sorted and deduplicated by
+/// symbol (keeping the first reason when a symbol appears more than once).
+fn normalize_assumption_pairs(
+    entries: impl IntoIterator<Item = (String, String)>,
+) -> Vec<(String, String)> {
+    let mut normalized = BTreeMap::new();
+    for (symbol, reason) in entries {
+        normalized.entry(symbol).or_insert(reason);
+    }
+    normalized.into_iter().collect()
 }
 
 /// `[owed]` or `[ruled]` (`name`) of a manifest in `directory` whose programs are `programs`
@@ -2699,36 +2710,27 @@ impl FlowManifest {
         self
     }
 
-    /// This manifest with `assumed` as its definition's assumed totalities, each a symbol and its
-    /// reason ([`Self::assumed_totals`]).
+    /// This manifest with `assumed` as its definition's reachable assumed totalities, each a
+    /// symbol and its reason, deterministically sorted and deduplicated by symbol
+    /// ([`Self::assumed_totals`]).
     #[must_use]
     pub fn with_assumed_totals(
         mut self,
         assumed: impl IntoIterator<Item = (String, String)>,
     ) -> Self {
-        self.assumed_totals = assumed.into_iter().collect();
-        self
-    }
-
-    /// This manifest with `assumed` as its definition's reachable assumed totalities, surfaced in
-    /// `coverage` reports ([`Self::reachable_assumed_totals`]).
-    #[must_use]
-    pub fn with_reachable_assumed_totals(
-        mut self,
-        assumed: impl IntoIterator<Item = (String, String)>,
-    ) -> Self {
-        self.reachable_assumed_totals = assumed.into_iter().collect();
+        self.assumed_totals = normalize_assumption_pairs(assumed);
         self
     }
 
     /// This manifest with `underspecified` as its definition's reachable underspecified functions,
-    /// surfaced in `coverage` reports ([`Self::underspecified_functions`]).
+    /// each a symbol and its reason, deterministically sorted and deduplicated by symbol
+    /// ([`Self::underspecified_functions`]).
     #[must_use]
     pub fn with_underspecified_functions(
         mut self,
         underspecified: impl IntoIterator<Item = (String, String)>,
     ) -> Self {
-        self.underspecified_functions = underspecified.into_iter().collect();
+        self.underspecified_functions = normalize_assumption_pairs(underspecified);
         self
     }
 
