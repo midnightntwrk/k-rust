@@ -113,6 +113,7 @@ pub const MODULES: &[(&str, Class)] = &[
     ("src/fuzz.rs", Class::Outcome),
     ("src/fuzz_filter.rs", Class::Outcome),
     ("src/fuzz_goal.rs", Class::Outcome),
+    ("src/gc.rs", Class::Outcome),
     ("src/grammar_set.rs", Class::Outcome),
     ("src/guards.rs", Class::Outcome),
     ("src/heap.rs", Class::Presentation),

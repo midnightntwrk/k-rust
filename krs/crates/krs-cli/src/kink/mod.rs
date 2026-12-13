@@ -154,7 +154,7 @@ mod stop;
 mod syntax;
 mod traces;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -240,6 +240,14 @@ pub enum KinkVerb {
     Flow {
         /// The verb.
         verb: Verb,
+        /// Every option after the verb that is not one of krs's own.
+        options: Vec<String>,
+    },
+    /// `gc`: prune superseded entries from `.kink-flow/`, preserving the union of active keys
+    /// across the primary corpus and any additional `--corpus DIR` directories.
+    Gc {
+        /// Additional corpus directories given via repeatable `--corpus DIR` after the first.
+        extra_corpora: Vec<PathBuf>,
         /// Every option after the verb that is not one of krs's own.
         options: Vec<String>,
     },
@@ -331,6 +339,38 @@ pub fn execute_kink(request: &KinkRequest, measurement: &mut Measurement) -> Kin
             },
             *check,
             &spelling::KrsSpelling::new(request),
+            outcome,
+            measurement,
+        ),
+        KinkVerb::Flow {
+            verb: Verb::Gc,
+            options,
+        } => gc_command(
+            request,
+            planned,
+            CorpusPaths {
+                corpus: &corpus,
+                root: root.as_deref(),
+                selected: &selected,
+            },
+            &[],
+            options,
+            outcome,
+            measurement,
+        ),
+        KinkVerb::Gc {
+            extra_corpora,
+            options,
+        } => gc_command(
+            request,
+            planned,
+            CorpusPaths {
+                corpus: &corpus,
+                root: root.as_deref(),
+                selected: &selected,
+            },
+            extra_corpora,
+            options,
             outcome,
             measurement,
         ),
@@ -520,6 +560,22 @@ fn selection_refused(
             let document = emit::emit_document(&shown, None, *check, Some(&detail));
             outcome.json(&document, EXIT_UNASKED)
         }
+        KinkVerb::Gc { options, .. } => {
+            if let Ok(command) =
+                FlowCommand::parse(Verb::Gc.as_str(), CommandFiles::default(), options)
+            {
+                let document = refused(&command, "krs-build", "krs-refused", &detail);
+                finish(outcome, document, EXIT_UNASKED, command.output())
+            } else {
+                let document = refused_document(
+                    Verb::Gc.manifest_refused(&ManifestError::new("", &detail)),
+                    "krs-build",
+                    "krs-refused",
+                    &detail,
+                );
+                outcome.json(&document, EXIT_UNASKED)
+            }
+        }
         KinkVerb::Flow { verb, options } => {
             // The command asks no pattern, so no layout pattern list is given to be read.
             if let Ok(command) = flow_arguments(&corpus, *verb, options, request.locked, true)
@@ -649,6 +705,267 @@ pub fn flow_definition(corpus: &Path) -> Result<(String, String), String> {
         )),
         Err(error) => Err(format!("{}: {error}", path.display())),
     }
+}
+
+/// `krs kink gc`: prune `.kink-flow/` against the union of active keys across the primary corpus
+/// and any additional `--corpus DIR` directories, including active `krs-judge` identities.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Coordinates multi-corpus planning, emission, binding, and kink-flow gc dispatch."
+)]
+fn gc_command(
+    request: &KinkRequest,
+    planned: crate::command::PlannedCollection,
+    paths: CorpusPaths<'_>,
+    extra_corpora: &[PathBuf],
+    options: &[String],
+    mut outcome: KinkOutcome,
+    measurement: &mut Measurement,
+) -> KinkOutcome {
+    let command = match FlowCommand::parse(Verb::Gc.as_str(), CommandFiles::default(), options) {
+        Ok(command) => command,
+        Err(message) => return outcome.usage(&message),
+    };
+    let output = command.output();
+    let FlowCommand::Gc {
+        options: gc_options,
+        ..
+    } = &command
+    else {
+        unreachable!("Verb::Gc always parses to FlowCommand::Gc");
+    };
+
+    let spelling = spelling::KrsSpelling::new(request);
+    let mut seen_corpora = Vec::new();
+    let mut push_unique = |dir: &Path| {
+        let canonical = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+        if seen_corpora.contains(&canonical) {
+            return false;
+        }
+        seen_corpora.push(canonical);
+        true
+    };
+    let _ = push_unique(paths.corpus);
+
+    let mut targets: Vec<(
+        crate::command::PlannedCollection,
+        PathBuf,
+        Option<PathBuf>,
+        Selected,
+        CommandRequest,
+        ManifestFile,
+    )> = Vec::with_capacity(1 + extra_corpora.len());
+
+    let primary_declared = match corpus_manifest(&paths.corpus.join(MANIFEST_FILE), paths.selected)
+    {
+        Ok(declared) => declared,
+        Err(CorpusRefusal::Manifest(error)) => {
+            let document = command.manifest_refused(&error);
+            return finish(outcome, document, EXIT_UNASKED, output);
+        }
+        Err(CorpusRefusal::OtherDefinition(detail)) => {
+            let document = refused(&command, "definition", ANOTHER_DEFINITION, &detail);
+            return finish(outcome, document, EXIT_UNASKED, output);
+        }
+    };
+    targets.push((
+        planned,
+        paths.corpus.to_path_buf(),
+        paths.root.map(Path::to_path_buf),
+        paths.selected.clone(),
+        selection_request(request),
+        primary_declared,
+    ));
+
+    for extra in extra_corpora {
+        if !push_unique(extra) {
+            continue;
+        }
+        let (package, definition) = match flow_definition(extra) {
+            Ok(pair) => pair,
+            Err(detail) => {
+                let document = command.manifest_refused(&ManifestError::new("", &detail));
+                return finish(outcome, document, EXIT_UNASKED, output);
+            }
+        };
+        let extra_selection = CommandRequest {
+            root: FacetSelector {
+                package: crate::PackageSelector::Name(package.clone()),
+                definition: definition.clone(),
+            },
+            ..selection_request(request)
+        };
+        let extra_planned =
+            match plan_collection(&extra_selection, None, measurement, &mut outcome.sources) {
+                Ok(planned) => planned,
+                Err(error) => {
+                    let document = refused(
+                        &command,
+                        "krs-build",
+                        "krs-refused",
+                        &krs_refused_detail(&error),
+                    );
+                    outcome.error = Some(error);
+                    return finish(outcome, document, EXIT_UNASKED, output);
+                }
+            };
+        let extra_root = extra_planned.root_directory();
+        let extra_selected = Selected {
+            package: extra_planned.root_package_name().unwrap_or(package),
+            definition,
+        };
+        let extra_declared = match corpus_manifest(&extra.join(MANIFEST_FILE), &extra_selected) {
+            Ok(declared) => declared,
+            Err(CorpusRefusal::Manifest(error)) => {
+                let document = command.manifest_refused(&error);
+                return finish(outcome, document, EXIT_UNASKED, output);
+            }
+            Err(CorpusRefusal::OtherDefinition(detail)) => {
+                let document = refused(&command, "definition", ANOTHER_DEFINITION, &detail);
+                return finish(outcome, document, EXIT_UNASKED, output);
+            }
+        };
+        targets.push((
+            extra_planned,
+            extra.clone(),
+            extra_root,
+            extra_selected,
+            extra_selection,
+            extra_declared,
+        ));
+    }
+
+    if gc_options.cache.is_none() && targets.len() > 1 {
+        return outcome.usage(
+            "multiple --corpus directories have different default cache directories: pass --cache \
+             DIR to clean a shared cache, or run `krs kink gc` separately for each corpus",
+        );
+    }
+
+    if gc_options.all && !request.locked {
+        let cache = gc_options
+            .cache
+            .clone()
+            .unwrap_or_else(|| paths.corpus.join(kink_flow::results::CACHE_DIRECTORY));
+        let (document, status) = measurement.timings.span("kink.gc", |_| {
+            kink_flow::gc::gc_manifests(&[], &cache, gc_options, None)
+        });
+        return finish(outcome, document, status, output);
+    }
+
+    let mut manifests = Vec::with_capacity(targets.len());
+    let mut judge_identities = BTreeSet::new();
+    let mut all_identities_known = true;
+
+    for (
+        target_planned,
+        target_corpus,
+        target_root,
+        target_selected,
+        target_selection,
+        declared,
+    ) in targets
+    {
+        let (emitted, _, hook_modules, _) = match build(
+            &target_planned,
+            &mut outcome,
+            measurement,
+            crate::command::RetainMode::Never,
+            true,
+        ) {
+            Ok(built) => built,
+            Err(error) => {
+                let document = refused(
+                    &command,
+                    "krs-build",
+                    "krs-refused",
+                    &krs_refused_detail(&error),
+                );
+                outcome.error = Some(error);
+                return finish(outcome, document, EXIT_UNASKED, output);
+            }
+        };
+        let definition_path = target_corpus.join(DEFINITION_FILE);
+        let status = measurement.timings.span("kink.definition", |_| {
+            emit::freshen(
+                &definition_path,
+                &emitted.definition,
+                !request.locked && !gc_options.dry_run,
+            )
+        });
+        let shown = emit::shown_path(&definition_path, target_root.as_deref());
+        let status = match status {
+            Ok(status) => status,
+            Err(error) => {
+                let document = refused(
+                    &command,
+                    "definition",
+                    error.reason(),
+                    &error.detail(&shown),
+                );
+                return finish(outcome, document, EXIT_UNASKED, output);
+            }
+        };
+        if status == DefinitionStatus::Stale {
+            let flag = if request.locked {
+                "--locked"
+            } else {
+                "--dry-run"
+            };
+            let mut document = refused(
+                &command,
+                "definition",
+                "definition-stale",
+                &stale_detail(&shown, flag, &spelling),
+            );
+            document["definition"] =
+                emit::definition_value(&shown, status, &target_selected.name());
+            return finish(outcome, document, EXIT_UNASKED, output);
+        }
+        if let Some(identity) = checks::JudgeCache::active_identity(&emitted) {
+            judge_identities.insert(identity);
+        } else {
+            all_identities_known = false;
+        }
+        let sources = outcome.sources.clone();
+        let (_, syntax) = front_syntax(&emitted, &sources);
+        let observers = render::Observers::new(target_selection.clone(), sources.clone());
+        let packages = Arc::new(patterns::KrsPackages::new(
+            &declared.patterns,
+            target_selection,
+            sources.clone(),
+        ));
+        let (manifest, _, _) = match bound_manifest(
+            &command,
+            declared,
+            Bound {
+                emitted: &emitted,
+                hook_modules,
+                observers,
+                syntax: &syntax,
+                packages: &packages,
+                sources: &sources,
+            },
+        ) {
+            Ok(bound) => bound,
+            Err(document) => return finish(outcome, document, EXIT_UNASKED, output),
+        };
+        manifests.push(manifest);
+    }
+
+    let cache = gc_options
+        .cache
+        .clone()
+        .unwrap_or_else(|| kink_flow::results::cache_directory(&manifests[0], None));
+    let refs: Vec<&kink_flow::FlowManifest> = manifests.iter().collect();
+    let judge_ids = all_identities_known.then_some(judge_identities);
+    let dispatched = measurement.timings.span("kink.gc", |_| {
+        kink_flow::on_stack(|| kink_flow::gc::gc_manifests(&refs, &cache, gc_options, judge_ids))
+    });
+    let Some((document, status_code)) = dispatched else {
+        return flow_refused(outcome, "the gc thread panicked");
+    };
+    finish(outcome, document, status_code, output)
 }
 
 /// A kink-flow verb: parse its options, read the corpus manifest, build the package, keep
@@ -1562,6 +1879,7 @@ fn command_cache(command: &FlowCommand) -> Option<&Path> {
         FlowCommand::Prune { options, .. } => options.cache.as_deref(),
         FlowCommand::Admit(options) => options.cache.as_deref(),
         FlowCommand::Accept { options, .. } => options.cache.as_deref(),
+        FlowCommand::Gc { options, .. } => options.cache.as_deref(),
     }
 }
 
@@ -2082,7 +2400,8 @@ const fn operand_flags(verb: Verb) -> &'static [&'static str] {
         | Verb::Report
         | Verb::Compare
         | Verb::Admit
-        | Verb::Accept => &[],
+        | Verb::Accept
+        | Verb::Gc => &[],
     }
 }
 

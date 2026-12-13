@@ -97,8 +97,9 @@ macro_rules! usage_line {
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
          [--compare] [--progress] | kink-flow accept FLOW.toml --projection NAME [--only \
-         CASE]... [--cache DIR] [--output json|text]; --help (or -h), anywhere, prints the loop, \
-         the mutation format and the exit statuses"
+         CASE]... [--cache DIR] [--output json|text] | kink-flow gc FLOW.toml [FLOW.toml]... \
+         [--cache DIR] [--dry-run] [--older-than DAYS] [--all] [--output json|text]; --help (or \
+         -h), anywhere, prints the loop, the mutation format and the exit statuses"
     };
 }
 
@@ -163,7 +164,7 @@ Reference: kink/crates/kink-flow/README.md; guide: kink/README.md, \"Using kink-
 /// the shape of every command line, and where the rest is.
 const GENERAL_USAGE: &str = "usage: kink-flow --version | kink-flow VERB FLOW.toml [OPERAND] \
      [OPTIONS], VERB one of check, coverage, run, report, query, fuzz, compare, prune, admit, \
-     accept\n\
+     accept, gc\n\
      `kink-flow --help` explains the loop; `kink-flow VERB --help` lists a verb's options";
 
 /// Run one command; returns the process exit status.
@@ -344,7 +345,8 @@ fn given_flows(paths: &[PathBuf], command: FlowCommand) -> Result<(Value, u8), G
         FlowCommand::Prune {
             options, progress, ..
         } => prune_flows(paths, &distinct, &options, progress),
-        _ => unreachable!("only check and prune name several flows"),
+        FlowCommand::Gc { options, .. } => gc_flows(paths, &distinct, &options),
+        _ => unreachable!("only check, prune and gc name several flows"),
     }
 }
 
@@ -497,6 +499,51 @@ fn prune_flows(
         .ok_or_else(|| Given::Panicked("the prune thread panicked".to_owned()))
 }
 
+/// `gc FLOW.toml...`: garbage-collect a cache against the union of active keys across all named
+/// manifests (`distinct`, positions in `paths`).
+fn gc_flows(
+    paths: &[PathBuf],
+    distinct: &[usize],
+    options: &crate::gc::GcOptions,
+) -> Result<(Value, u8), Given> {
+    let mut manifests = Vec::with_capacity(distinct.len());
+    for at in distinct {
+        match FlowManifest::read(&paths[*at]) {
+            Ok(manifest) => manifests.push(manifest),
+            Err(error) => {
+                let mut document = Verb::Gc.manifest_refused(&error);
+                document["flow"] = json!(paths[*at].display().to_string());
+                return Ok((document, EXIT_UNASKED));
+            }
+        }
+    }
+    let cache = match &options.cache {
+        Some(cache) => cache.clone(),
+        None => {
+            let first = cache_directory(&manifests[0], None);
+            let canonical =
+                |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+            let first_canon = canonical(&first);
+            if manifests
+                .iter()
+                .skip(1)
+                .any(|manifest| canonical(&cache_directory(manifest, None)) != first_canon)
+            {
+                return Err(Given::Usage(
+                    "multiple FLOW.toml operands have different default cache directories: pass \
+                     --cache DIR to clean a shared cache, or run `kink-flow gc` separately for \
+                     each corpus"
+                        .to_owned(),
+                ));
+            }
+            first
+        }
+    };
+    let refs: Vec<&FlowManifest> = manifests.iter().collect();
+    on_stack(|| crate::gc::gc_manifests(&refs, &cache, options, None))
+        .ok_or_else(|| Given::Panicked("the gc thread panicked".to_owned()))
+}
+
 /// A `kink-flow` command line's verb, manifest, operand files, the other flows it names, and
 /// options: `run` and `fuzz` take one more operand (the mutation list, the templates), `prune`
 /// takes the mutation list, and `query` and `prune` may take the pattern list, which replaces the
@@ -541,7 +588,7 @@ fn operands(args: &[String]) -> Option<Operands<'_>> {
                 rest
             }
         },
-        Verb::Check => {
+        Verb::Check | Verb::Gc => {
             let (given, rest) = flow_operands(rest);
             if !given.is_empty() {
                 flows = std::iter::once(PathBuf::from(manifest))
@@ -1119,6 +1166,28 @@ const ACCEPT_OPTIONS: &[VerbOption] = &[
     ),
 ];
 
+const GC_OPTIONS: &[VerbOption] = &[
+    CACHE,
+    option(
+        "--dry-run",
+        "report what would be removed without deleting any cache entry",
+    ),
+    option(
+        "--older-than DAYS",
+        "prune entries older than DAYS days (a positive integer; applies to stale entries on \
+         keyed stores and to spec-independent stores such as implementation-answers/)",
+    ),
+    option(
+        "--all",
+        "remove all cached entries across every store, still preserving report.json and in-flight \
+         .tmp* files younger than one hour",
+    ),
+    option(
+        "--output json|text",
+        "print the JSON document (default) or a human-readable summary",
+    ),
+];
+
 const PRUNE_OPTIONS: &[VerbOption] = &[
     option(
         "--full",
@@ -1205,11 +1274,12 @@ pub enum Verb {
     Prune,
     Admit,
     Accept,
+    Gc,
 }
 
 impl Verb {
     /// Every verb, in the order the usage lists them.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Check,
         Self::Coverage,
         Self::Run,
@@ -1220,6 +1290,7 @@ impl Verb {
         Self::Prune,
         Self::Admit,
         Self::Accept,
+        Self::Gc,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -1234,6 +1305,7 @@ impl Verb {
             Self::Prune => "prune",
             Self::Admit => "admit",
             Self::Accept => "accept",
+            Self::Gc => "gc",
         }
     }
 
@@ -1307,6 +1379,10 @@ impl Verb {
             Self::Accept => {
                 "accept FLOW.toml --projection NAME [--only CASE]... [--cache DIR] [--output \
                  json|text]"
+            }
+            Self::Gc => {
+                "gc FLOW.toml [FLOW.toml]... [--cache DIR] [--dry-run] [--older-than DAYS] \
+                 [--all] [--output json|text]"
             }
         }
     }
@@ -1408,6 +1484,12 @@ impl Verb {
                  snapshot of no case of the projection's domain, which is never removed. The \
                  only command that writes a snapshot; it writes no lock."
             }
+            Self::Gc => {
+                "Remove superseded cache entries from .kink-flow/ across all stores while keeping \
+                 the union of active keys for every named FLOW.toml, report.json, \
+                 implementation-answers/ (unless --all or --older-than is passed), and in-flight \
+                 .tmp* files younger than one hour."
+            }
         }
     }
 
@@ -1426,6 +1508,7 @@ impl Verb {
             Self::Prune => PRUNE_OPTIONS,
             Self::Admit => ADMIT_OPTIONS,
             Self::Accept => ACCEPT_OPTIONS,
+            Self::Gc => GC_OPTIONS,
         }
     }
 
@@ -1442,6 +1525,7 @@ impl Verb {
             Self::Prune => "Redundant programs: kink-flow prune",
             Self::Admit => "Admitting a case found elsewhere: kink-flow admit",
             Self::Accept => "Accepting snapshots: kink-flow accept",
+            Self::Gc => "kink-flow gc",
         }
     }
 
@@ -1449,7 +1533,7 @@ impl Verb {
     pub const fn operands(self) -> &'static str {
         match self {
             Self::Coverage | Self::Report | Self::Compare | Self::Accept => "FLOW.toml",
-            Self::Check => "FLOW.toml [FLOW.toml]...",
+            Self::Check | Self::Gc => "FLOW.toml [FLOW.toml]...",
             Self::Run => "FLOW.toml MUTATIONS.toml",
             Self::Query => "FLOW.toml [PATTERNS.toml]",
             Self::Fuzz => "FLOW.toml TEMPLATES.toml",
@@ -1475,6 +1559,7 @@ impl Verb {
             Self::Compare => crate::compare::COMPARE_SCHEMA,
             Self::Admit => crate::candidates::ADMIT_SCHEMA,
             Self::Accept => crate::accept::ACCEPT_SCHEMA,
+            Self::Gc => crate::gc::GC_SCHEMA,
         };
         // Under the Z3 profile the document names the build (`crate::with_z3_build`), as every
         // document of every verb does; a refused `coverage` or `run` document is also rendered
@@ -1497,6 +1582,7 @@ impl Verb {
             Self::Prune => "prune",
             Self::Admit => "admit",
             Self::Accept => "accept",
+            Self::Gc => "gc",
         }
     }
 }
@@ -1678,6 +1764,10 @@ pub enum FlowCommand {
     Admit(crate::candidates::AdmitOptions),
     Accept {
         options: crate::accept::AcceptOptions,
+        output: OutputFormat,
+    },
+    Gc {
+        options: crate::gc::GcOptions,
         output: OutputFormat,
     },
 }
@@ -1886,6 +1976,10 @@ impl FlowCommand {
                 }
                 Ok(Self::Accept { options, output })
             }
+            Verb::Gc => {
+                let (options, output) = gc_options(options)?;
+                Ok(Self::Gc { options, output })
+            }
         }
     }
 
@@ -1903,6 +1997,7 @@ impl FlowCommand {
             Self::Prune { .. } => Verb::Prune,
             Self::Admit(_) => Verb::Admit,
             Self::Accept { .. } => Verb::Accept,
+            Self::Gc { .. } => Verb::Gc,
         }
     }
 
@@ -1969,7 +2064,8 @@ impl FlowCommand {
             | Self::Report { output, .. }
             | Self::Compare { output, .. }
             | Self::Prune { output, .. }
-            | Self::Accept { output, .. } => *output,
+            | Self::Accept { output, .. }
+            | Self::Gc { output, .. } => *output,
             _ => OutputFormat::Json,
         }
     }
@@ -2371,6 +2467,7 @@ pub fn run_command(
                 .implementations
                 .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
         ),
+        FlowCommand::Gc { options, .. } => crate::gc::command(manifest, options),
     };
     let mut document = front.annotated(document);
     if matches!(command, FlowCommand::Coverage { .. }) {
@@ -3735,6 +3832,8 @@ pub fn text(document: &Value) -> Result<String, String> {
         crate::compare::fill::text(document)
     } else if document["schema"] == crate::accept::ACCEPT_SCHEMA {
         crate::accept::text(document)
+    } else if document["schema"] == crate::gc::GC_SCHEMA {
+        crate::gc::text(document)
     } else {
         crate::coverage::text(document)
     }
@@ -4120,6 +4219,44 @@ fn accept_options(args: &[String]) -> Result<(crate::accept::AcceptOptions, Outp
                 let directory = args.next().ok_or("--cache needs a directory")?;
                 options.cache = Some(PathBuf::from(directory));
             }
+            "--output" if output.is_none() => {
+                let value = args.next().ok_or("--output needs json or text")?;
+                output = Some(match value.as_str() {
+                    "json" => OutputFormat::Json,
+                    "text" => OutputFormat::Text,
+                    _ => return Err(format!("--output {value:?}: expected json or text")),
+                });
+            }
+            _ => return Err(repeated(arg)),
+        }
+    }
+    Ok((options, output.unwrap_or_default()))
+}
+
+/// `gc`'s options: `--cache DIR`, `--dry-run`, `--older-than DAYS`, `--all`, and `--output
+/// json|text`.
+fn gc_options(args: &[String]) -> Result<(crate::gc::GcOptions, OutputFormat), String> {
+    let mut options = crate::gc::GcOptions::default();
+    let mut output = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        listed(Verb::Gc, arg)?;
+        match arg.as_str() {
+            "--cache" if options.cache.is_none() => {
+                let directory = args.next().ok_or("--cache needs a directory")?;
+                options.cache = Some(PathBuf::from(directory));
+            }
+            "--dry-run" if !options.dry_run => options.dry_run = true,
+            "--older-than" if options.older_than_days.is_none() => {
+                let value = args
+                    .next()
+                    .ok_or("--older-than needs a positive integer number of days")?;
+                let days = value
+                    .parse::<std::num::NonZeroU64>()
+                    .map_err(|_| format!("--older-than {value:?}: expected a positive integer"))?;
+                options.older_than_days = Some(days.get());
+            }
+            "--all" if !options.all => options.all = true,
             "--output" if output.is_none() => {
                 let value = args.next().ok_or("--output needs json or text")?;
                 output = Some(match value.as_str() {
@@ -4839,7 +4976,7 @@ mod tests {
             | "json|summary-json|text|verdicts"
             | "json|text" => "json",
             "1|2" => "1",
-            "N" | "W" | "S" | "T" => "1",
+            "N" | "W" | "S" | "T" | "DAYS" => "1",
             _ => "value",
         }
     }
@@ -4867,6 +5004,7 @@ mod tests {
                     Verb::Prune => prune_options(&args).err(),
                     Verb::Admit => admit_options(&args).err(),
                     Verb::Accept => accept_options(&args).err(),
+                    Verb::Gc => gc_options(&args).err(),
                 };
                 assert!(
                     !error.as_deref().is_some_and(|error| {
@@ -4889,6 +5027,7 @@ mod tests {
                 Verb::Prune => prune_options(&unlisted).err(),
                 Verb::Admit => admit_options(&unlisted).err(),
                 Verb::Accept => accept_options(&unlisted).err(),
+                Verb::Gc => gc_options(&unlisted).err(),
             };
             assert_eq!(error.as_deref(), Some("invalid option '--unlisted'"));
         }
@@ -5188,6 +5327,7 @@ mod tests {
                 Verb::Prune => prune_options(&twice).err(),
                 Verb::Admit => admit_options(&twice).err(),
                 Verb::Accept => accept_options(&twice).err(),
+                Verb::Gc => gc_options(&twice).err(),
             };
             assert_eq!(
                 error.as_deref(),
@@ -5327,5 +5467,43 @@ mod tests {
                 .contains("cannot read it")
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn gc_parses_options_and_multi_flow_operands() {
+        let args = [
+            "--cache",
+            "shared",
+            "--dry-run",
+            "--older-than",
+            "14",
+            "--all",
+            "--output",
+            "text",
+        ]
+        .map(str::to_owned);
+        let (options, output) = gc_options(&args).unwrap();
+        assert_eq!(options.cache, Some(PathBuf::from("shared")));
+        assert!(options.dry_run);
+        assert_eq!(options.older_than_days, Some(14));
+        assert!(options.all);
+        assert_eq!(output, OutputFormat::Text);
+
+        let zero = ["--older-than", "0"].map(str::to_owned);
+        assert_eq!(
+            gc_options(&zero).err().as_deref(),
+            Some("--older-than \"0\": expected a positive integer")
+        );
+
+        let line = ["gc", "a/FLOW.toml", "b/FLOW.toml", "--cache", "shared"].map(str::to_owned);
+        let (verb, manifest, _, flows, rest) = operands(&line).unwrap();
+        assert_eq!(verb, Verb::Gc);
+        assert_eq!(manifest, PathBuf::from("a/FLOW.toml"));
+        assert_eq!(
+            flows,
+            vec![PathBuf::from("a/FLOW.toml"), PathBuf::from("b/FLOW.toml")]
+        );
+        assert_eq!(rest, ["--cache", "shared"]);
+        assert!(USAGE.contains(&format!("kink-flow {}", Verb::Gc.synopsis())));
     }
 }

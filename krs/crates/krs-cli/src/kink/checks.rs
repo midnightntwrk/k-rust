@@ -736,17 +736,24 @@ pub(crate) struct JudgeCache {
 }
 
 impl JudgeCache {
-    /// The judge cache of a corpus whose cache directory is `cache`, for judgements against
+    /// Active `(build, emission)` identity used to key `krs-judge/*.json` cache entries for
     /// `emitted`.
-    pub(crate) fn new(cache: &std::path::Path, emitted: &EmittedDefinition) -> Self {
-        let directory = cache.join(JUDGE_CACHE_DIRECTORY);
-        let identity = kink_campaign::identity::kink_build()
+    #[must_use]
+    pub(crate) fn active_identity(emitted: &EmittedDefinition) -> Option<(String, String)> {
+        kink_campaign::identity::kink_build()
             .ok()
             .and_then(|build| {
                 let sources = emitted.source_map.to_canonical_json().ok()?;
                 let emission = digest_parts(&[emitted.definition.as_bytes(), sources.as_bytes()]);
                 Some((build.to_string(), emission))
-            });
+            })
+    }
+
+    /// The judge cache of a corpus whose cache directory is `cache`, for judgements against
+    /// `emitted`.
+    pub(crate) fn new(cache: &std::path::Path, emitted: &EmittedDefinition) -> Self {
+        let directory = cache.join(JUDGE_CACHE_DIRECTORY);
+        let identity = Self::active_identity(emitted);
         Self {
             directory,
             identity,

@@ -3,10 +3,10 @@
 use krs_cli::{
     Backend, CasesOutput, CasesRequest, ColorChoice, Command, CommandKind, CommandRequest,
     CompareOutput, CompareRequest, CompareSides, DEFAULT_VIEW_BUDGET, DiagnosticSources,
-    FacetSelector, KrsCfg, MessageFormat, PackageSelector, ParseRequest, ProgramSource,
+    FacetSelector, GcRequest, KrsCfg, MessageFormat, PackageSelector, ParseRequest, ProgramSource,
     ProveRequest, RegistrationMode, RunRequest, SearchMode, SearchRequest, SessionRequest,
     SideFile, StopCriterion, StopRules, StopWhen, TermOutput, execute_command_reported,
-    exit_status, supervise_prove,
+    execute_gc, exit_status, supervise_prove,
 };
 use krs_fmt::{Edition, FormatOptions, TrailingCommentStyle};
 use krs_ir::measure::Measurement;
@@ -59,10 +59,12 @@ Usage:
              [--color auto|always|never]
              [--smt-resource-limit UNITS | --smt-clock-ms MS] [--smt-retries N]
   krs bundle --package P --definition D --k-rust-wasm DIRECTORY --output DIRECTORY
-  krs kink <emit|check|coverage|run|report|query|fuzz|compare|prune> --package P --definition D
+  krs kink <emit|check|coverage|run|report|query|fuzz|compare|prune|admit|accept|gc> --package P --definition D
              [OPTIONS] (krs kink --help lists the corpus loop's options)
   krs fmt [--check] [--manifest-path PATH] [PATH ...]
   krs fmt --stdin [--edition YEAR]
+  krs gc [--manifest-path PATH] [--target-dir DIR] [--dry-run] [--older-than DAYS] [--keep N]
+         [--all]
 
 Commands:
   check                     Judge the definition as emit-k, build, and the run commands do;
@@ -89,6 +91,8 @@ Commands:
   kink                      The corpus loop over the package's kink/ corpus: what the cases
                             cover, mutations killed or survived, query and fuzz
   fmt                       Format Rust and KRS rules! bodies using the package's facade aliases
+  gc                        Remove stale generated collector directories and legacy nested
+                            target/ subdirectories under target/krs/
 
 Options:
   --manifest-path PATH       Cargo manifest (default: Cargo.toml)
@@ -229,6 +233,11 @@ Options:
   --edition YEAR             Rust edition for --stdin (default: 2024)
   --check                    Report files that are not canonically formatted
   --trailing-comments STYLE  aligned or gutter (default: aligned)
+  --target-dir DIR           With gc, Cargo target directory to sweep (default: cargo metadata)
+  --dry-run                  With gc, report what would be removed without deleting anything
+  --older-than DAYS          With gc, remove marked collector directories older than DAYS days
+  --keep N                   With gc, keep the N most recently used collector directories (default: 8)
+  --all                      With gc, also remove all collector directories, collector-target and hook-modules
   -h, --help                 Show this help
 
 Exit status of run, search, prove, cases and compare, by what the caller does next:
@@ -293,6 +302,8 @@ Usage:
                    [--compare] [--progress] [--locked]
   krs kink accept  --package P --definition D [--corpus DIR] --projection NAME [--only CASE]...
                    [--cache DIR] [--output json|text] [--locked]
+  krs kink gc      --package P --definition D [--corpus DIR]... [--cache DIR] [--dry-run]
+                   [--older-than DAYS] [--all] [--output json|text] [--locked]
 
 The corpus is <package>/kink (or --corpus DIR):
   FLOW.toml         [spec] krs = { package = \"P\", definition = \"D\" }, [budget], and the
@@ -469,7 +480,7 @@ restored from its record as a run's is, unless `KRS_NO_REUSE=1`.
 
 /// Each verb of `krs kink` with its usage line, as [`KINK_USAGE`] lists it.
 #[cfg(feature = "kink")]
-const KINK_VERB_USAGE: [(&str, &str); 11] = [
+const KINK_VERB_USAGE: [(&str, &str); 12] = [
     (
         "emit",
         "krs kink emit --package P --definition D [--corpus DIR] [--check]",
@@ -533,6 +544,11 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
         "accept",
         "krs kink accept --package P --definition D [--corpus DIR] --projection NAME [--only \
          CASE]... [--cache DIR] [--output json|text] [--locked]",
+    ),
+    (
+        "gc",
+        "krs kink gc --package P --definition D [--corpus DIR]... [--cache DIR] [--dry-run] \
+         [--older-than DAYS] [--all] [--output json|text] [--locked]",
     ),
 ];
 
@@ -698,7 +714,12 @@ fn kink_verb_help(verb: &str) -> String {
     let option = |spelling, meaning| kink_flow::cli::VerbOption { spelling, meaning };
     let mut own = vec![option(
         "--corpus DIR",
-        "the corpus directory (default: kink/ beside the package's Cargo.toml)",
+        if verb == "gc" {
+            "the corpus directory (repeatable for shared caches; default: kink/ beside the \
+             package's Cargo.toml)"
+        } else {
+            "the corpus directory (default: kink/ beside the package's Cargo.toml)"
+        },
     )];
     let layout_mutations = "the mutation list (default: the corpus's mutations/, else its \
                             MUTATIONS.toml)";
@@ -787,6 +808,13 @@ fn main() {
             Ok(false) => std::process::exit(1),
             Err(error) => {
                 eprintln!("krs fmt: {error}");
+                std::process::exit(1);
+            }
+        },
+        Ok(ParseResult::Gc(request)) => match execute_gc(&request) {
+            Ok(report) => print!("{}", report.render()),
+            Err(error) => {
+                report_error(&error, MessageFormat::Human, &DiagnosticSources::default());
                 std::process::exit(1);
             }
         },
@@ -902,6 +930,7 @@ fn execute_kink(request: &krs_cli::KinkRequest, measure: &MeasureOptions) -> i32
         let verb = match &request.verb {
             krs_cli::KinkVerb::Emit { .. } => "emit",
             krs_cli::KinkVerb::Flow { verb, .. } => verb.as_str(),
+            krs_cli::KinkVerb::Gc { .. } => "gc",
         };
         eprintln!("{}", kink_usage_tail(Some(verb)));
     }
@@ -1033,6 +1062,7 @@ fn write_diagnostics(
 enum ParseResult {
     Help,
     Format(FormatRequest),
+    Gc(GcRequest),
     Run(Box<CommandRequest>, MeasureOptions),
     /// `krs kink --help`, or `krs kink VERB --help` (the verb's help).
     #[cfg(feature = "kink")]
@@ -1227,6 +1257,9 @@ fn parse(arguments: Vec<OsString>) -> Result<ParseResult, UsageError> {
     };
     if command == "fmt" {
         return parse_format(&mut parser).map_err(|error| error.of("fmt"));
+    }
+    if command == "gc" {
+        return parse_gc(&mut parser).map_err(|error| error.of("gc"));
     }
     if command == "kink" {
         #[cfg(feature = "kink")]
@@ -2545,7 +2578,7 @@ fn parse_kink_verb(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut options = RunOptions::default();
-    let mut corpus = None;
+    let mut corpora = Vec::new();
     let mut locked = false;
     let mut check = false;
     let mut rest = Vec::new();
@@ -2577,7 +2610,7 @@ fn parse_kink_verb(
                     .next()
                     .ok_or_else(|| kink(format!("{name} needs a value")))?,
             };
-            kink_selection(&mut options, &mut corpus, &name, value)
+            kink_selection(&mut options, &mut corpora, &name, value)
                 .map_err(|error| kink(error.to_string()))?;
             continue;
         }
@@ -2605,7 +2638,7 @@ fn parse_kink_verb(
     let verb = verb
         .clone()
         .ok_or_else(|| kink(format!("missing verb: emit, {}", kink_verbs())))?;
-    kink_request(options, corpus, locked, check, &verb, rest)
+    kink_request(options, corpora, locked, check, &verb, rest)
 }
 
 /// The first argument of `args`, the arguments of `krs kink VERB` that are not krs's own, that
@@ -2625,7 +2658,8 @@ fn unlisted_option(verb: kink_flow::Verb, args: &[String]) -> Option<&str> {
         | kink_flow::Verb::Report
         | kink_flow::Verb::Compare
         | kink_flow::Verb::Admit
-        | kink_flow::Verb::Accept => &[],
+        | kink_flow::Verb::Accept
+        | kink_flow::Verb::Gc => &[],
     };
     let mut args = args.iter();
     while let Some(argument) = args.next() {
@@ -2652,59 +2686,83 @@ fn unlisted_option(verb: kink_flow::Verb, args: &[String]) -> Option<&str> {
     None
 }
 
+/// Build the [`krs_cli::KinkVerb`] for `krs kink VERB`, checking verb-specific flag restrictions.
+#[cfg(feature = "kink")]
+fn build_kink_verb(
+    verb: &str,
+    locked: bool,
+    no_reuse: bool,
+    check: bool,
+    extra_corpora: Vec<PathBuf>,
+    rest: Vec<String>,
+) -> Result<krs_cli::KinkVerb, String> {
+    if verb == "emit" {
+        if let Some(argument) = rest.first() {
+            return Err(format!("krs kink emit takes no {argument}"));
+        }
+        if locked {
+            return Err(
+                "--locked does not apply to emit; emit --check writes nothing and fails on a \
+                 stale definition.k"
+                    .into(),
+            );
+        }
+        return Ok(krs_cli::KinkVerb::Emit { check });
+    }
+    let verb = kink_flow::Verb::parse(verb).expect("the verb was checked");
+    if locked && verb == kink_flow::Verb::Report {
+        return Err(
+            "--locked does not apply to report, which builds nothing and only prints the \
+             stored run; emit --check fails on a stale definition.k"
+                .into(),
+        );
+    }
+    if no_reuse && verb == kink_flow::Verb::Report {
+        return Err(
+            "--no-reuse does not apply to report, which builds nothing and only prints the \
+             stored run"
+                .into(),
+        );
+    }
+    // An option the verb does not take is the first thing wrong with the command line, before
+    // a missing selection: kink-flow's parser would refuse it only after the package is
+    // read.
+    if let Some(argument) = unlisted_option(verb, &rest) {
+        return Err(kink_flow::cli::unexpected_argument(argument));
+    }
+    if verb == kink_flow::Verb::Gc {
+        Ok(krs_cli::KinkVerb::Gc {
+            extra_corpora,
+            options: rest,
+        })
+    } else {
+        Ok(krs_cli::KinkVerb::Flow {
+            verb,
+            options: rest,
+        })
+    }
+}
+
 /// The request of `krs kink VERB` with the options `parse_kink` read, and `rest`, the
 /// arguments that are not krs's.
 #[cfg(feature = "kink")]
 fn kink_request(
     options: RunOptions,
-    corpus: Option<PathBuf>,
+    corpora: Vec<PathBuf>,
     locked: bool,
     check: bool,
     verb: &str,
     rest: Vec<String>,
 ) -> Result<ParseResult, String> {
-    let kink = |message: String| message;
-    let verb = if verb == "emit" {
-        if let Some(argument) = rest.first() {
-            return Err(kink(format!("krs kink emit takes no {argument}")));
-        }
-        if locked {
-            return Err(kink(
-                "--locked does not apply to emit; emit --check writes nothing and fails on a \
-                 stale definition.k"
-                    .into(),
-            ));
-        }
-        krs_cli::KinkVerb::Emit { check }
-    } else {
-        let verb = kink_flow::Verb::parse(verb).expect("the verb was checked");
-        if locked && verb == kink_flow::Verb::Report {
-            return Err(kink(
-                "--locked does not apply to report, which builds nothing and only prints the \
-                 stored run; emit --check fails on a stale definition.k"
-                    .into(),
-            ));
-        }
-        if options.no_reuse && verb == kink_flow::Verb::Report {
-            return Err(kink(
-                "--no-reuse does not apply to report, which builds nothing and only prints the \
-                 stored run"
-                    .into(),
-            ));
-        }
-        // An option the verb does not take is the first thing wrong with the command line, before
-        // a missing selection: kink-flow's parser would refuse it only after the package is
-        // read.
-        if let Some(argument) = unlisted_option(verb, &rest) {
-            return Err(kink(kink_flow::cli::unexpected_argument(argument)));
-        }
-        krs_cli::KinkVerb::Flow {
-            verb,
-            options: rest,
-        }
-    };
+    let mut corpora = corpora.into_iter();
+    let corpus = corpora.next();
+    let extra_corpora: Vec<PathBuf> = corpora.collect();
+    if verb != "gc" && !extra_corpora.is_empty() {
+        return Err("--corpus specified more than once".into());
+    }
+    let verb = build_kink_verb(verb, locked, options.no_reuse, check, extra_corpora, rest)?;
     if options.package.is_some() && options.package_id.is_some() {
-        return Err(kink("--package and --package-id cannot be combined".into()));
+        return Err("--package and --package-id cannot be combined".into());
     }
     // A flow names the definition it is for, so a command given `--corpus DIR` takes from the
     // flow's `[spec] krs` whichever of the package and the facet it does not name; one it does
@@ -2720,7 +2778,7 @@ fn kink_request(
     };
     let from_flow = |missing: &str| match &flow {
         Some(Ok(definition)) => Ok(definition.clone()),
-        Some(Err(why)) => Err(kink(format!("missing {missing}: {why}"))),
+        Some(Err(why)) => Err(format!("missing {missing}: {why}")),
         None => unreachable!("the flow is read when a selection is missing"),
     };
     let root = FacetSelector {
@@ -2769,7 +2827,7 @@ fn kink_verbs() -> String {
 #[cfg(feature = "kink")]
 fn kink_selection(
     options: &mut RunOptions,
-    corpus: &mut Option<PathBuf>,
+    corpora: &mut Vec<PathBuf>,
     name: &str,
     value: String,
 ) -> Result<(), UsageError> {
@@ -2810,10 +2868,72 @@ fn kink_selection(
             };
             set_once(&mut options.registration, selected, name)
         }
-        "--corpus" => set_once(corpus, PathBuf::from(value), name),
+        "--corpus" => {
+            corpora.push(PathBuf::from(value));
+            Ok(())
+        }
         "--counters" => set_once(&mut options.measure.counters, PathBuf::from(value), name),
         _ => unreachable!("kink_selection is called only for KINK_VALUE_OPTIONS"),
     }
+}
+
+fn parse_gc(parser: &mut lexopt::Parser) -> Result<ParseResult, UsageError> {
+    let mut manifest_path = None;
+    let mut target_dir = None;
+    let mut dry_run = false;
+    let mut older_than_days = None;
+    let mut keep = None;
+    let mut all = false;
+    while let Some(argument) = parser.next()? {
+        match argument {
+            Short('h') | Long("help") => return Ok(ParseResult::Help),
+            Long("manifest-path") => set_once(
+                &mut manifest_path,
+                PathBuf::from(option_value(parser, "manifest path")?),
+                "--manifest-path",
+            )?,
+            Long("target-dir") => set_once(
+                &mut target_dir,
+                PathBuf::from(option_value(parser, "target directory")?),
+                "--target-dir",
+            )?,
+            Long("dry-run") => {
+                if dry_run {
+                    return Err(usage("--dry-run specified more than once"));
+                }
+                dry_run = true;
+            }
+            Long("all") => {
+                if all {
+                    return Err(usage("--all specified more than once"));
+                }
+                all = true;
+            }
+            Long("older-than") => {
+                let value = option_value(parser, "days")?;
+                let days = value.parse::<NonZeroU64>().map_err(|_| {
+                    usage(format!("--older-than `{value}` is not a positive integer"))
+                })?;
+                set_once(&mut older_than_days, days.get(), "--older-than")?;
+            }
+            Long("keep") => {
+                let value = option_value(parser, "collector count")?;
+                let count = value.parse::<usize>().map_err(|_| {
+                    usage(format!("--keep `{value}` is not a non-negative integer"))
+                })?;
+                set_once(&mut keep, count, "--keep")?;
+            }
+            _ => return Err(argument.unexpected().into()),
+        }
+    }
+    Ok(ParseResult::Gc(GcRequest {
+        manifest_path: manifest_path.unwrap_or_else(|| PathBuf::from("Cargo.toml")),
+        target_dir,
+        dry_run,
+        older_than_days,
+        keep,
+        all,
+    }))
 }
 
 fn parse_format(parser: &mut lexopt::Parser) -> Result<ParseResult, UsageError> {
@@ -3771,7 +3891,7 @@ mod tests {
         let general = command_usage_tail(None);
         for command in [
             "check", "expand", "emit-k", "build", "parse", "run", "search", "prove", "cases",
-            "compare", "bundle", "kink", "fmt",
+            "compare", "session", "bundle", "kink", "fmt", "gc",
         ] {
             let listed = general.contains(&format!(" {command},"))
                 || general.contains(&format!(" {command}\n"));
@@ -3789,8 +3909,8 @@ mod tests {
             general,
             format!(
                 "usage: krs COMMAND [OPTIONS], COMMAND one of check, expand, emit-k, build, parse, \
-                 run, search, cases, compare, prove, bundle, {kink}fmt\n`krs --help` lists every \
-                 command and its options"
+                 run, search, cases, compare, session, prove, bundle, {kink}fmt, gc\n`krs --help` \
+                 lists every command and its options"
             )
         );
         #[cfg(not(feature = "kink"))]
@@ -4956,5 +5076,91 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn parses_gc_options_and_rejects_invalid_values() {
+        let ParseResult::Gc(request) = parse_args(&[
+            "gc",
+            "--manifest-path",
+            "ws/Cargo.toml",
+            "--target-dir",
+            "/tmp/t",
+            "--dry-run",
+            "--older-than",
+            "14",
+            "--keep",
+            "2",
+            "--all",
+        ])
+        .unwrap() else {
+            panic!("expected gc request");
+        };
+        assert_eq!(request.manifest_path, PathBuf::from("ws/Cargo.toml"));
+        assert_eq!(request.target_dir, Some(PathBuf::from("/tmp/t")));
+        assert!(request.dry_run);
+        assert_eq!(request.older_than_days, Some(14));
+        assert_eq!(request.keep, Some(2));
+        assert!(request.all);
+
+        assert!(parse_args(&["gc", "--older-than", "0"]).is_err());
+        assert!(parse_args(&["gc", "--keep", "nope"]).is_err());
+        assert!(parse_args(&["gc", "--dry-run", "--dry-run"]).is_err());
+        assert!(matches!(parse_args(&["gc", "--help"]), Ok(ParseResult::Help)));
+    }
+
+    #[cfg(feature = "kink")]
+    #[test]
+    fn kink_gc_accepts_repeatable_corpus_while_other_verbs_reject_it() {
+        let request = kink(&[
+            "kink",
+            "gc",
+            "--package",
+            "pkg",
+            "--definition",
+            "main",
+            "--corpus",
+            "a/kink",
+            "--corpus",
+            "b/kink",
+            "--cache",
+            "shared",
+            "--dry-run",
+            "--older-than",
+            "7",
+        ]);
+        assert_eq!(request.corpus, Some(PathBuf::from("a/kink")));
+        assert_eq!(
+            request.verb,
+            krs_cli::KinkVerb::Gc {
+                extra_corpora: vec![PathBuf::from("b/kink")],
+                options: vec![
+                    "--cache".to_owned(),
+                    "shared".to_owned(),
+                    "--dry-run".to_owned(),
+                    "--older-than".to_owned(),
+                    "7".to_owned(),
+                ],
+            }
+        );
+
+        let err = parse_args(&[
+            "kink",
+            "check",
+            "--package",
+            "pkg",
+            "--definition",
+            "main",
+            "--corpus",
+            "a/kink",
+            "--corpus",
+            "b/kink",
+        ])
+        .err()
+        .expect("repeated --corpus on non-gc verb should fail");
+        assert!(
+            err.to_string().contains("--corpus specified more than once"),
+            "{err}"
+        );
     }
 }

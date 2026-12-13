@@ -13,9 +13,24 @@ use krs_ir::measure::{
 use krs_ir::{PackageId, Sha256Digest, SourceFileId, SourceRange};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, Output};
+use std::time::{Duration, SystemTime};
+
+/// Stamp written inside each generated collector directory whenever it is created, built, or run.
+pub(super) const LAST_USED_FILE: &str = ".krs-last-used";
+/// Throttle stamp inside `<target>/krs/collectors/` limiting automatic eviction to once per 24h.
+const LAST_PRUNE_FILE: &str = ".last-prune";
+/// Minimum interval between automatic collector sweeps.
+const AUTO_PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+/// Minimum age before automatic eviction may remove a collector directory (prevents races with
+/// concurrent processes using or building another collector).
+const AUTO_GRACE_WINDOW: Duration = Duration::from_secs(24 * 60 * 60);
+/// Maximum number of collector directories retained by automatic eviction within the 30-day window.
+const AUTO_KEEP_RECENT: usize = 16;
+/// Maximum age for automatic collector retention even within [`AUTO_KEEP_RECENT`].
+const AUTO_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 pub(super) fn generate_collector(
     metadata: &CargoMetadata,
@@ -37,6 +52,8 @@ pub(super) fn generate_collector(
         let collector = GeneratedCollector::from_plan(plan)?;
         let collector_directory = collector_directory(target, &collector);
         collector.write_to(&collector_directory)?;
+        touch_last_used(&collector_directory);
+        maybe_evict_collectors(&collector_directory);
         Ok(collector_directory)
     })
 }
@@ -56,6 +73,122 @@ fn collector_directory(target: &Path, collector: &GeneratedCollector) -> PathBuf
         .join("krs")
         .join("collectors")
         .join(format!("{:x}", digest.finalize()))
+}
+
+/// Whether `dir` is a KRS-generated collector directory (contains the `.krs-collector` marker
+/// file with KRS's marker text).
+pub(super) fn is_krs_collector_dir(dir: &Path) -> bool {
+    let marker = dir.join(crate::generate::COLLECTOR_MARKER_FILE);
+    fs::symlink_metadata(&marker).is_ok_and(|meta| meta.is_file())
+        && fs::read_to_string(&marker)
+            .is_ok_and(|contents| contents == crate::generate::COLLECTOR_MARKER)
+}
+
+/// Best-effort last-used timestamp for a collector directory: `.krs-last-used` mtime, falling
+/// back to `.krs-collector` mtime, then the directory's own mtime.
+pub(super) fn collector_last_used(dir: &Path) -> Option<SystemTime> {
+    for candidate in [
+        dir.join(LAST_USED_FILE),
+        dir.join(crate::generate::COLLECTOR_MARKER_FILE),
+    ] {
+        if let Ok(modified) = fs::symlink_metadata(&candidate).and_then(|meta| meta.modified()) {
+            return Some(modified);
+        }
+    }
+    fs::symlink_metadata(dir)
+        .and_then(|meta| meta.modified())
+        .ok()
+}
+
+/// Best-effort touch of `<collector_directory>/.krs-last-used` so LRU eviction and `krs gc` see
+/// active use even when a collector package was not regenerated.
+pub(super) fn touch_last_used(collector_directory: &Path) {
+    let stamp = collector_directory.join(LAST_USED_FILE);
+    if let Ok(file) = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&stamp)
+    {
+        let _ = file.set_modified(SystemTime::now());
+    }
+}
+
+/// Run throttled, concurrency-safe automatic eviction over `<target>/krs/collectors/`, skipping
+/// `current`, any directory lacking `.krs-collector`, and any directory used within the last 24h.
+fn maybe_evict_collectors(current: &Path) {
+    let Some(collectors_root) = current.parent() else {
+        return;
+    };
+    if collectors_root.file_name() != Some(std::ffi::OsStr::new("collectors")) {
+        return;
+    }
+    let _ = evict_collectors_at(collectors_root, current, SystemTime::now());
+}
+
+/// Perform one throttled eviction pass over `collectors_root` at timestamp `now`, returning the
+/// number of collector directories removed.
+fn evict_collectors_at(collectors_root: &Path, current: &Path, now: SystemTime) -> usize {
+    let stamp = collectors_root.join(LAST_PRUNE_FILE);
+    let recent = fs::symlink_metadata(&stamp)
+        .and_then(|meta| meta.modified())
+        .is_ok_and(|modified| {
+            !now.duration_since(modified)
+                .is_ok_and(|age| age >= AUTO_PRUNE_INTERVAL)
+        });
+    if recent {
+        return 0;
+    }
+    let Ok(file) = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&stamp)
+    else {
+        return 0;
+    };
+    if file.set_modified(now).is_err() {
+        return 0;
+    }
+
+    let current_canonical = fs::canonicalize(current).unwrap_or_else(|_| current.to_path_buf());
+    let Ok(entries) = fs::read_dir(collectors_root) else {
+        return 0;
+    };
+    let mut collectors: Vec<(PathBuf, SystemTime, bool)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir()) {
+            continue;
+        }
+        if !is_krs_collector_dir(&path) {
+            continue;
+        }
+        let is_current = path == current
+            || fs::canonicalize(&path).is_ok_and(|canonical| canonical == current_canonical);
+        let mtime = collector_last_used(&path).unwrap_or(now);
+        collectors.push((path, mtime, is_current));
+    }
+    collectors.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+
+    let mut removed = 0usize;
+    for (rank, (path, mtime, is_current)) in collectors.into_iter().enumerate() {
+        if is_current {
+            continue;
+        }
+        // Grace window: never delete any collector touched within the last 24h (or with future
+        // mtime) to avoid racing concurrent builds.
+        let Ok(age) = now.duration_since(mtime) else {
+            continue;
+        };
+        if age < AUTO_GRACE_WINDOW {
+            continue;
+        }
+        if (rank >= AUTO_KEEP_RECENT || age > AUTO_MAX_AGE) && fs::remove_dir_all(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
 }
 
 /// What a collector run gives: the descriptor bundle's protocol bytes, the files it read, and
@@ -87,6 +220,7 @@ pub(super) fn run_collector(
     declares: Option<&CollectorPlan>,
     measurement: &mut Measurement,
 ) -> Result<CollectorRun, CommandError> {
+    touch_last_used(collector_directory);
     let read_set = scratch_file("krs-collector-read-set-")?;
     let diagnostics = scratch_file("krs-collector-diagnostics-")?;
     let mut command = ProcessCommand::new(executable);
@@ -294,6 +428,7 @@ pub(super) fn build_collector_measured(
     target: Option<&Path>,
     measurement: &mut Measurement,
 ) -> Result<PathBuf, CommandError> {
+    touch_last_used(collector_directory);
     // Share one collector-dedicated target directory (`<target>/krs/collector-target`) across all
     // generated collector selections when the caller did not specify an explicit target directory.
     // Each generated collector package carries a selection-unique name
@@ -1616,5 +1751,111 @@ mod tests {
             check_artifact_facade_mismatch(stdout.as_bytes(), &runtime).is_none(),
             "an unrelated package whose [lib] name happens to be `krs` must be ignored"
         );
+    }
+
+    fn make_collector(root: &Path, name: &str, marked: bool, age: Duration, now: SystemTime) -> PathBuf {
+        let dir = root.join(name);
+        fs::create_dir_all(&dir).unwrap();
+        let target_time = now.checked_sub(age).unwrap();
+        if marked {
+            let marker = dir.join(crate::generate::COLLECTOR_MARKER_FILE);
+            fs::write(&marker, crate::generate::COLLECTOR_MARKER).unwrap();
+            OpenOptions::new()
+                .write(true)
+                .open(&marker)
+                .unwrap()
+                .set_modified(target_time)
+                .unwrap();
+        }
+        let stamp = dir.join(LAST_USED_FILE);
+        fs::write(&stamp, b"").unwrap();
+        OpenOptions::new()
+            .write(true)
+            .open(&stamp)
+            .unwrap()
+            .set_modified(target_time)
+            .unwrap();
+        dir
+    }
+
+    #[test]
+    fn auto_eviction_respects_grace_window_and_evicts_aged_beyond_cap() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("collectors");
+        fs::create_dir_all(&root).unwrap();
+        let now = SystemTime::now();
+
+        let current = make_collector(&root, "current", true, Duration::from_secs(60), now);
+        // 19 fresh marked collectors (< 24h): none may ever be evicted even beyond cap 16.
+        let mut fresh = Vec::new();
+        for i in 0..19u64 {
+            fresh.push(make_collector(
+                &root,
+                &format!("fresh-{i:02}"),
+                true,
+                Duration::from_secs(3600 * (i + 1).min(23)),
+                now,
+            ));
+        }
+        assert_eq!(evict_collectors_at(&root, &current, now), 0);
+        for dir in &fresh {
+            assert!(dir.exists(), "fresh dir must never be evicted: {}", dir.display());
+        }
+
+        // Now create 18 aged collectors (48h old) in a separate root alongside current and an
+        // unmarked directory; expect 3 evicted (keeping current + 15 newest = 16 total) and the
+        // unmarked directory untouched.
+        let root2 = tmp.path().join("collectors-aged");
+        fs::create_dir_all(&root2).unwrap();
+        let current2 = make_collector(&root2, "current", true, Duration::from_secs(60), now);
+        let unmarked = make_collector(
+            &root2,
+            "unmarked-old",
+            false,
+            Duration::from_secs(40 * 24 * 3600),
+            now,
+        );
+        let mut aged = Vec::new();
+        for i in 0..18u64 {
+            aged.push(make_collector(
+                &root2,
+                &format!("aged-{i:02}"),
+                true,
+                Duration::from_secs(48 * 3600 + i * 60),
+                now,
+            ));
+        }
+        let removed = evict_collectors_at(&root2, &current2, now);
+        assert_eq!(removed, 3);
+        assert!(current2.exists());
+        assert!(unmarked.exists(), "unmarked dir must never be deleted");
+        for dir in &aged[..15] {
+            assert!(dir.exists(), "newest 15 aged dirs must be kept: {}", dir.display());
+        }
+        for dir in &aged[15..] {
+            assert!(!dir.exists(), "aged dirs beyond cap 16 must be evicted: {}", dir.display());
+        }
+
+        // Second pass immediately after must be throttled by `.last-prune`.
+        let ancient = make_collector(
+            &root2,
+            "ancient",
+            true,
+            Duration::from_secs(45 * 24 * 3600),
+            now,
+        );
+        assert_eq!(evict_collectors_at(&root2, &current2, now), 0);
+        assert!(ancient.exists(), "throttled pass must not run within 24h");
+
+        // Once `.last-prune` is > 24h old, the 45-day-old collector is evicted (> 30 days).
+        let old_prune = now.checked_sub(Duration::from_secs(25 * 3600)).unwrap();
+        OpenOptions::new()
+            .write(true)
+            .open(root2.join(LAST_PRUNE_FILE))
+            .unwrap()
+            .set_modified(old_prune)
+            .unwrap();
+        assert_eq!(evict_collectors_at(&root2, &current2, now), 1);
+        assert!(!ancient.exists(), "collector older than 30 days must be evicted");
     }
 }

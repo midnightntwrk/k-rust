@@ -10,6 +10,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub(crate) const COLLECTOR_MARKER_FILE: &str = ".krs-collector";
+pub(crate) const COLLECTOR_MARKER: &str = MARKER;
 const MARKER: &str = "KRS generated collector package; safe to replace.\n";
 
 /// Deterministic bytes for a generated collector package.
