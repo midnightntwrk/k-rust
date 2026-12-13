@@ -1,0 +1,17 @@
+module = "MAIN"
+argument = '''
+K-DET, R13B-06. All literals give the rational 1 in the same precision-one format and hence the same datum (kk:t90, kk:t141).
+At true every equation applies at rank 50 and fixes the same singleton (kk:t11, kk:t12).
+The start steps to b. Under the defaults this is a single element outside every k image, hence final (kk:t396, kk:t02, kk:t06).
+Constant f and disjoint constructor images realize this model.
+Each of the three count bounds alone fixes b at one element. With all absent take two elements for b and singleton k images disjoint from them.
+Choosing just one or just the other as successor leaves every symbol fixed and changes the finals (kk:t423 (7)).
+Thus each bound bears with the others absent.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value", injective-attribute-meaning = "injectivity-unless-equated" }
+finals = ['Lblb{}()']

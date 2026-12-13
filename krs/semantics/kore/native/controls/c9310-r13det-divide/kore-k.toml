@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9310-r13det-divide.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   D0, R13A-06. The written implication makes the images at distinct integers disjoint, since their intersection is contained in go of the empty set.
+#   Truncating division takes 1/2 to 0 and is undefined at 1/0 (kk:t31, kk:t405).
+#   Under one-value the sole successor of go(2) is go(0), where the same rule has an empty result (kk:t02).
+#   This state is nonfinal under applied-blocks and final under undefined-rhs-does-not-block (kk:t03, kk:t06).
+#   Keeping the latter reading, take disjoint singleton images except for go(0) = {b,c}, allowed under at-least-one (kk:t400).
+#   Keep all symbols fixed. At each nonzero input choose one allowed successor, varying only the edge from go(2), to b alone or c alone.
+#   Neither target has a successor. The finals differ and no nonmodal list distinguishes these models (kk:t423 (7)).
+#   Thus t400 bears under the second reading of t03.
+
+[inputs]
+DEF = { "$file" = "c9310-r13det-divide.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

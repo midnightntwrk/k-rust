@@ -60,12 +60,13 @@
 //     Rule 1b asks the count's ids only where some assignment of the open points puts a counted term
 //     a step writes in a final (a8's joint-bearing ruling; DEEPREVIEW K151, 2026-12-11): an end that
 //     is {} under every reading has no counted term for the count to part. The rule therefore releases
-//     a control whose text has one rewrite axiom, whose [default_end] states finals [], and whose
+//     a control whose text has one rewrite with a fixed result, whose [default_end] states finals [], and whose
 //     strict open set names kk:t03-applied-rule-blocks and no other point besides the count's.
 //     t03 must actually bear. An empty final set alone also follows from a loop with an inhabited
 //     right side (c9132, c9133), where removing the count bounds can make another successor final.
-//     In the blocking case an application at
-//     an argument with no value denotes nothing, whatever the counted symbol's element count. t03's
+//     A single axiom may first write a term and then block at that term (c9310).
+//     Require a closed right side with no schema parameters, so every application in a model
+//     has the same result. In the blocking case it is empty already at the start. t03's
 //     readings decide only whether that rule blocks, giving {} or {go}, the start as written; under
 //     neither does it write. --check fails a released control whose strict open set names a count
 //     id (surplus=). A functional sortInjection in the result is outside the counted class.
@@ -401,7 +402,8 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   // the term's elements, so the walk passes through it as through a counted symbol.
   for (const name of countedSymbols(d).keys()) if (!counted.has(name)) passes.add(name);
   const functions = comparingFunctions(d);
-  const axioms = d.sentences({ kind: "Axiom" }).map((s: P) => s.sentence.pattern);
+  const sentences = d.sentences({ kind: "Axiom" });
+  const axioms = sentences.map((s: P) => s.sentence.pattern);
   const written = new Set<string>();
   for (const ax of axioms) {
     const r = rewriteRight(ax);
@@ -436,13 +438,15 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
     return rhs !== null && [...applied(rhs)].some((name) => functionalInjections.has(name));
   });
   const countIds = injectionMayNeedValue ? [T400, T493] : [T397, T400, T493];
-  const rewrites = axioms.filter((ax: P) => rewriteRight(ax) !== null).length;
+  const rewrites = sentences.filter((s: P) => rewriteRight(s.sentence.pattern) !== null);
   const release = releasedAxioms(binding, axioms, end.count_release);
   const releasedIds = new Set<string>();
   let releaseFault = release.fault;
-  const released = stepped && strictForm === "open" && rewrites === 1 &&
+  const released = strictForm === "open" && rewrites.length === 1 &&
     Array.isArray(end.default_end?.finals) && end.default_end.finals.length === 0 &&
-    named.includes(T03) && named.every((i) => countIds.includes(i) || i === T03);
+    named.includes(T03) && named.every((i) => countIds.includes(i) || i === T03) &&
+    rewrites[0].sentence.parameters.length === 0 &&
+    binding.freeVariables({ format: "KORE", version: 1, term: rewriteRight(rewrites[0].sentence.pattern) }).length === 0;
   if (stepped) {
     // Rule 1: a counted term a step writes, in a final that is not the start as written.
     for (const f of finals) {
@@ -621,6 +625,12 @@ export const SELF_CASES: SelfCase[] = [
     text: module(["symbol Lbla{}() : SortS{} []", "symbol Lblb{}() : SortS{} []", "axiom{R} \\in{SortS{}, R}(Lbla{}(), Lblb{}()) []", "axiom{} \\rewrites{SortS{}}(Lbla{}(), Lblb{}()) []"]),
     start: "Lbla{}()", end: endOf({ open: T400 }, []), kind: "count", required: [T400], fails: false,
   },
+  ...[true, false].map((includeCount): SelfCase => ({
+    name: "rule 1b: a second application can block at the first result, count " + (includeCount ? "present" : "missing"),
+    text: module(["symbol go{}(SortS{}) : SortS{} []", "symbol f{}(SortS{}) : SortS{} [function{}()]", "axiom{} \\rewrites{SortS{}}(go{}(X:SortS{}), go{}(f{}(X:SortS{}))) []"]),
+    start: "go{}(Y:SortS{})", end: endOf({ open: includeCount ? [T03, T400] : T03 }, []),
+    kind: "count", required: [T400], fails: !includeCount,
+  })),
   {
     name: "rule 1b released: one rule, {} under the defaults, t03 alone open (K151)",
     text: module([`symbol Lblgo{}() : SortS{} ${CTOR}`, `symbol Lblc{}(SortS{}) : SortS{} ${CTOR}`, "symbol Lblf{}() : SortS{} [function{}()]", "axiom{} \\rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lblf{}())) []"]),

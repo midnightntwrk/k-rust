@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+K-DET, R13A-08. The MInt equation chooses seven at width eight on both sides (kk:t427).
+The unchosen variable is inhabited at every valuation (kk:t750), so strictness preserves the identity (kk:t30, kk:t336).
+At the Int instance both operands are inhabited and true selects 1 (kk:t454, kk:t32).
+No rule steps it (kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']

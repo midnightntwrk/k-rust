@@ -1,0 +1,11 @@
+[]
+module MAIN
+  sort SortS{} []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  sort SortW{} []
+  hooked-sort SortMInt{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortMInt{SortW{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol LblInt2MInt{W}(SortInt{}) : SortMInt{W} [klabel{}("convert"), colors{}("blue"), format{}("%1"), deprecated{}(), memo{}(), smt-lemma{}(), hook{}("MINT.integer")]
+  axiom{} \rewrites{SortS{}}(Lblgo{}(), Lblc{}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5")))) []
+endmodule []

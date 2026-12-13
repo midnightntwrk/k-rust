@@ -1,0 +1,14 @@
+module = "MAIN"
+argument = '''
+D0, beside R13A-06. Every valuation now asks for 1/0, undefined by kk:t31 and kk:t405.
+The empty argument makes the entire result empty by pointwise application (kk:t124).
+There can be no producing application. Every element of go(2) is blocked under applied-blocks and final under undefined-rhs-does-not-block (kk:t03, kk:t06).
+The empty list and the held start respectively hold whatever the count of go (kk:t400).
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks"]
+
+[default_end]
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }
+finals = []

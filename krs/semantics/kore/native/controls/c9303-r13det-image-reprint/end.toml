@@ -1,0 +1,12 @@
+module = "MAIN"
+argument = '''
+K-DET, R13A-04. The in-range MInt arguments denote 0 and 7 at width eight (kk:t427).
+No subsort pair is written, so inj at this instance has no injection laws or count bound (kk:t399, kk:t413, kk:t400).
+Take T = {a,b,c}, inj(0) = {a}, inj(7) = {b,c}, with identical interpretations in two models.
+Use only the edge a to b in one and only a to c in the other. Each gives the required successor and no other edge (kk:t02).
+The finals are respectively {b} and {c} under either blocking reading (kk:t06).
+Every admissible list denotes the same set in both models, so none suffices (kk:t423 (7)).
+'''
+
+[[end]]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
