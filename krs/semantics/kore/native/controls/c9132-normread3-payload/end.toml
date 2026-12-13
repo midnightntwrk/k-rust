@@ -1,0 +1,17 @@
+module = "LOOP"
+argument = '''
+T3, R12A-02. The string argument is allowed (kk:t418, kk:t751) and prevents the attribute from being the mark anywhere{}() of kk:t818.
+At either one-value bound, membership of r(x) in a forces equality of the singletons at every list x (kk:t746, kk:t750).
+Zero copies of k(0) give the empty list (kk:t356). The start is a, which always steps back to a (kk:t02, kk:t06).
+Take finite lists over one item, k constant, S = {A,D}, a = A, d = D, r constantly A and just the loop at A.
+With both bounds absent let a = {A,B}, still disjoint from d, and r constantly {A}.
+The equation and membership hold. A may step just to A or just to B with all symbols unchanged.
+Only the latter reaches a final, so each bound bears with the other absent (kk:t397, kk:t400).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+finals = []

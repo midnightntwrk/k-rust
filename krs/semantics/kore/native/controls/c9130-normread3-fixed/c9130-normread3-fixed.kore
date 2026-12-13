@@ -1,0 +1,10 @@
+[]
+module MAIN
+  sort SortT{} []
+  symbol Lbla{}() : SortT{} [functional{}()]
+  symbol Lblc{}() : SortT{} [functional{}()]
+  symbol Lblbox{}(SortT{}) : SortT{} [functional{}()]
+  axiom{R} \forall{R}(X:SortT{}, \implies{R}(
+    \equals{SortT{}, R}(X:SortT{}, Lblc{}()),
+    \equals{SortT{}, R}(Lblbox{}(X:SortT{}), Lbla{}()))) []
+endmodule []

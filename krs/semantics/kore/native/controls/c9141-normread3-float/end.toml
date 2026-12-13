@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+K-DET, R12A-05 at Float. Both decimals denote exactly one in the same binary64 format (kk:t90).
+Membership in itself and the ceil therefore hold (kk:t746).
+The conjunctive conclusion gives no rank (kk:t12). Its equality forces f() to denote the integer 1.
+The sole rule steps only 0, so 1 is final (kk:t405, kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']

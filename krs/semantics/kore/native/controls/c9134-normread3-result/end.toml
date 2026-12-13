@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+K-DET, R12A-03-B, paired with c8839 (A).
+The written second operand is the ensures and true equals true (kk:t05, kk:t746).
+The result is the intersection of 1 with the carrier, hence 1 (kk:t745).
+The sole rule sends 0 to 1 and cannot step 1 (kk:t405, kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']

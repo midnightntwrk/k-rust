@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+D0, R12A-03 with a false ensures. The inner meet still denotes 1 (kk:t745).
+The written second operand is false since the Boolean literals are distinct (kk:t405, kk:t746).
+Under both readings of kk:t03 the rule applies at 0 since the result without its ensures is defined.
+The false ensures leaves no successor. Since a rule applies, 0 is not final (kk:t05, kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = []

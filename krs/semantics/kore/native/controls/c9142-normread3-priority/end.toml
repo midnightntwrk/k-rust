@@ -1,0 +1,9 @@
+module = "MAIN"
+argument = '''
+T1, R12A-06 beside c8830. The priority argument is the string "40" itself, a numeral (kk:t409).
+The written axioms give disjoint singleton constants. At a the rule numbered 40 excludes the rule numbered 50.
+Only b is reached in one step and no rule applies there (kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

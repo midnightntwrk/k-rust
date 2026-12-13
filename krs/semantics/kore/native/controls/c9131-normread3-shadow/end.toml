@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+T3, R12A-01. The start's X and the axiom's bound X have independent scopes (kk:t750).
+At each valuation the only reachable elements are the initial ones and all are final, since there is no rewrite (kk:t02, kk:t06).
+The equation constrains box where the argument equals c. Instantiating its variable cannot choose the start valuation (kk:t746, kk:t750).
+Take T = {0,1}, c = 0, a = 1 and box interchanging 0 and 1. The equation and all functionality facts hold.
+At X = 1 the only final is 0, so returning a would be wrong.
+'''
+
+[[end]]
+finals = ['Lblbox{}(X:SortT{})']

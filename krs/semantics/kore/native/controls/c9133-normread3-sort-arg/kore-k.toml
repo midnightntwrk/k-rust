@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9133-normread3-sort-arg.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3, R12A-02. The sort argument is allowed (kk:t418, kk:t751) and prevents the attribute from being the mark anywhere{}() of kk:t818.
+#   At either one-value bound, membership of r(x) in a forces equality of the singletons at every list x (kk:t746, kk:t750).
+#   Zero copies of k(0) give the empty list (kk:t356). The start is a, which always steps back to a (kk:t02, kk:t06).
+#   Take finite lists over one item, k constant, S = {A,D}, a = A, d = D, r constantly A and just the loop at A.
+#   With both bounds absent let a = {A,B}, still disjoint from d, and r constantly {A}.
+#   The equation and membership hold. A may step just to A or just to B with all symbols unchanged.
+#   Only the latter reaches a final, so each bound bears with the other absent (kk:t397, kk:t400).
+
+[inputs]
+DEF = { "$file" = "c9133-normread3-sort-arg.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "LOOP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]
