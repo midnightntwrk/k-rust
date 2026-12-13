@@ -1,0 +1,9 @@
+[]
+module MAIN
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lbls{}(SortB{}) : SortB{} []
+  axiom{R} \exists{R}(V:SortB{}, \equals{SortB{}, R}(V:SortB{}, Lbls{}(U:SortB{}))) []
+  axiom{} \rewrites{SortB{}}(X:SortB{},
+    \and{SortB{}}(\and{SortB{}}(Lbls{}(X:SortB{}), \top{SortB{}}()),
+      \equals{SortB{}, SortB{}}(\dv{SortB{}}("true"), \dv{SortB{}}("true")))) []
+endmodule []

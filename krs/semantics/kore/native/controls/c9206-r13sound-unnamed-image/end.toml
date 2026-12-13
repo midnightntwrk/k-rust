@@ -1,0 +1,12 @@
+module = "M"
+argument = '''
+T3, R13B-02. The unmarked equality makes out(y) equal to box(a) for every y in the nonempty carrier D (kk:t750, kk:t746).
+If the start has elements, each is a box and steps into this same nonempty set (kk:t02, kk:t839).
+Closure admits no other targets. No reachable element is final, including when the start is empty (kk:t06).
+For a model take S the naturals, a zero, box successor, D a singleton, out constantly one and precisely the steps from positive integers to one.
+No constructor term supplies D, so the ground congruence of kk:t818 (5) imposes no separation between this image and box.
+In that model the existential image contains one, which steps to itself.
+'''
+
+[[end]]
+finals = []

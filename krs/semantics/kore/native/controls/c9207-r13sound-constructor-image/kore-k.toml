@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9207-r13sound-constructor-image.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3 beside R13B-02. Here out and box are distinct constructors with no equation, hence apart on their entire images (kk:t396).
+#   Under the count defaults box(a) is one element and out gives one result per y, including unnamed elements of D.
+#   Each y forces an edge to that result and closure admits only these edges (kk:t839, kk:t02).
+#   The whole image is final (kk:t06). With weaker counts out(y) may have several elements and a single successor can suffice.
+
+[inputs]
+DEF = { "$file" = "c9207-r13sound-constructor-image.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Exists`(`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"D\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"out\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"D\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

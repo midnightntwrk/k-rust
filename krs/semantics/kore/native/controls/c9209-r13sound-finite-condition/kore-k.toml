@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9209-r13sound-finite-condition.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3 beside R13B-03. With no value for f(a), d is blocked by default and final under undefined-rhs-does-not-block (kk:t13, kk:t03).
+#   Otherwise d steps into e's image and each such e steps into g's image (kk:t02).
+#   The last rule sends g(a) to a, apart from every source by kk:t396 and hence final (kk:t06).
+#   The default counts make these constructor applications singletons. With weaker counts a can have two elements and the last step need only choose one.
+#   Under rest the condition keeps exactly the models where f(a) exists (kk:t423 (5)). The other t13 readings can force or exclude that branch.
+
+[inputs]
+DEF = { "$file" = "c9209-r13sound-finite-condition.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"a\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"f\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"a\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

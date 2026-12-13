@@ -1,0 +1,10 @@
+[]
+module MAIN
+  sort S{} []
+  symbol a{}() : S{} [constructor{}(), functional{}()]
+  symbol s{}(S{}) : S{} [constructor{}(), functional{}()]
+  symbol c{}(S{}, S{}) : S{} [functional{}()]
+  axiom{R} \equals{S{},R}(c{}(X:S{}, Y:S{}), c{}(Y:S{}, X:S{})) []
+  axiom{R} \equals{S{},R}(c{}(X:S{}, Y:S{}), a{}()) []
+  axiom{} \rewrites{S{}}(c{}(a{}(), a{}()), c{}(a{}(), a{}())) []
+endmodule []

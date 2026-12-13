@@ -6,7 +6,7 @@
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 2158; inside 1194, outside 580, unjudged 384.
+# Programs: 2170; inside 1203, outside 580, unjudged 387.
 
 checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; schematic subsort attributes and injection sentences in scope (2026-12-12); and the start's freeVariables"
 
@@ -12225,6 +12225,67 @@ id = "native/controls/c92-alias-recursive"
 verdict = "outside"
 reasons = [
   { clause = "recursive-alias-applied", kind = "recursive-alias-applied", count = 1, first = "recursive-alias-applied at C92-ALIAS-RECURSIVE#7: loop" },
+]
+
+[[program]]
+id = "native/controls/c9200-r13sound-set-image"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9201-r13sound-set-singleton"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9202-r13sound-growing-ensures"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9203-r13sound-growing-total"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9204-r13sound-foreign-unit"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9205-r13sound-set-unit"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9206-r13sound-unnamed-image"
+verdict = "unjudged"
+reasons = [
+  { kind = "evaluated-fact-unstated", count = 2, first = "evaluated-fact-unstated (one-way) at M#4: out" },
+]
+
+[[program]]
+id = "native/controls/c9207-r13sound-constructor-image"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9208-r13sound-growing-condition"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9209-r13sound-finite-condition"
+verdict = "inside"
+
+[[program]]
+id = "native/controls/c9210-r13sound-growing-sibling"
+verdict = "unjudged"
+reasons = [
+  { kind = "fact-in-unread-axiom", count = 3, first = "fact-in-unread-axiom (apart) at MAIN#1: a, c, MAIN#4" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at MAIN#1: S{}, c" },
+  { kind = "unread-axiom", count = 2, first = "unread-axiom (unmarked-equation) at MAIN#4" },
+]
+
+[[program]]
+id = "native/controls/c9211-r13sound-constant-sibling"
+verdict = "unjudged"
+reasons = [
+  { kind = "fact-in-unread-axiom", count = 3, first = "fact-in-unread-axiom (apart) at MAIN#1: a, c, MAIN#5" },
+  { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at MAIN#1: S{}, c" },
+  { kind = "unread-axiom", count = 2, first = "unread-axiom (unmarked-equation) at MAIN#4" },
 ]
 
 [[program]]

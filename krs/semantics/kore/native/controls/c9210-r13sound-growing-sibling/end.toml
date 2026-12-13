@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+T3, R13B-04. Both equalities hold at all arguments (kk:t12, kk:t750).
+For example take S the naturals, a zero, s successor and c constantly zero, with just the edge from zero to itself.
+In every model the start, source and result denote the same set.
+Each member must step within it, and closure excludes every other target (kk:t02).
+There are no finals regardless of the counts (kk:t06).
+'''
+
+[[end]]
+finals = []

@@ -1,0 +1,15 @@
+module = "M"
+argument = '''
+T3 beside R13B-03. With no value for f(a), d is blocked by default and final under undefined-rhs-does-not-block (kk:t13, kk:t03).
+Otherwise d steps into e's image and each such e steps into g's image (kk:t02).
+The last rule sends g(a) to a, apart from every source by kk:t396 and hence final (kk:t06).
+The default counts make these constructor applications singletons. With weaker counts a can have two elements and the last step need only choose one.
+Under rest the condition keeps exactly the models where f(a) exists (kk:t423 (5)). The other t13 readings can force or exclude that branch.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { rule-blocks-with-undefined-result = "applied-blocks", function-application-without-equation = "rest", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value", injective-attribute-meaning = "injectivity-unless-equated" }
+finals = ['\and{S{}}(a{}(),\ceil{S{},S{}}(f{}(a{}())))']

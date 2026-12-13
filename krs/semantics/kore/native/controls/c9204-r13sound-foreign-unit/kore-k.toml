@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9204-r13sound-foreign-unit.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3, R13B-01. With no rewrite the finals are exactly f() under every reading (kk:t07, kk:t06).
+#   The sole equation fixes f() to its right side (kk:t11, kk:t12).
+#   Under hook-carries the library unit is the empty set, outside Bool, so bad() has no result (kk:t34, kk:t405, kk:t207 (7)).
+#   Pointwise application then supplies no tuple to either concat, to difference or to size (kk:t10, kk:t30).
+#   Thus f() is empty. No totality sentence contradicts this.
+#   Under rest the foreign declarations can instead give a Boolean and a set respectively, yielding size zero.
+
+[inputs]
+DEF = { "$file" = "c9204-r13sound-foreign-unit.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

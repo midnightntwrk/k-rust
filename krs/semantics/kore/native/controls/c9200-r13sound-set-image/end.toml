@@ -1,0 +1,17 @@
+module = "MAIN"
+argument = '''
+T3, R13A-01. Let C be the image under c of the unconstrained Int literal 7.0 (kk:t405 (11)).
+For every q in C the valuation @X = {q} restricts the result to {q}, forcing an edge to q from every element of go (kk:t745, kk:t411, kk:t02).
+Model-condition allows only edges into C. The written exclusion makes all of C final, regardless of its cardinality (kk:t06).
+Applied-blocks excludes go even for empty C. Under the other t03 reading go would then be final.
+Under outside-step closure denies all edges, so C must be empty and go is final.
+For instance take go distinct from the integer tags c(n) and let the literal denote both 0 and 1.
+Both edges are compulsory, so the two choices of a single edge needed by kk:t423 (7) are unavailable.
+'''
+
+[[end]]
+open = ["kk:t411-rewrite-free-set-variable", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+defaults = { rewrite-free-set-variable = "model-condition", rule-blocks-with-undefined-result = "applied-blocks" }
+finals = ['Lblc{}(\dv{SortN{}}("7.0"))']

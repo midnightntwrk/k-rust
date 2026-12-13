@@ -1,0 +1,13 @@
+[]
+module M
+  sort S{} []
+  symbol inj{U,V}(U) : V [sortInjection{}(),functional{}()]
+  symbol a{}() : S{} [constructor{}(),functional{}(),injective{}()]
+  symbol d{}() : S{} [constructor{}(),functional{}(),injective{}()]
+  symbol e{}(S{}) : S{} [constructor{}(),functional{}(),injective{}()]
+  symbol g{}(S{}) : S{} [constructor{}(),functional{}(),injective{}()]
+  symbol f{}(S{}) : S{} [function{}()]
+  axiom{} \rewrites{S{}}(d{}(),e{}(f{}(a{}()))) []
+  axiom{} \rewrites{S{}}(e{}(X:S{}),g{}(a{}())) []
+  axiom{D} \rewrites{S{}}(g{}(X:S{}),g{}(inj{D,S{}}(inj{S{},D}(X:S{})))) []
+endmodule []

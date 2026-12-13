@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9211-r13sound-constant-sibling.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Unjudged (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3 beside R13B-04. The constant equation fixes c at every argument pair to a, consistently with reversal (kk:t12, kk:t750).
+#   The start again coincides with both sides of the rewrite.
+#   Every start element must step within the same set and closure permits nothing else (kk:t02).
+#   There are no finals (kk:t06).
+
+[inputs]
+DEF = { "$file" = "c9211-r13sound-constant-sibling.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

@@ -444,8 +444,11 @@ unstated = ["c21-t409-equation", "c185-t409-rule-orders-differ"]
 # SINGLESA4: where every occurrence in the left side is the operand of a \not reached from its root
 # through \and alone and the right side holds none, the left side at the empty valuation, each
 # \not(@X) as \top (rule [t411-model-condition-negative]). RESID: where the set variable only passes
-# beside the right side, L => \and(Q, @X), and L holds none, the rule L => Q (rule
-# [t411-model-condition-rhs]). Other places answer KK-SETVAR-RHS or
+# beside the right side, L => \and(Q, @X), and L holds none, the rule L => Q when
+# Q is a singleton at each valuation (rule [t411-model-condition-rhs]).
+# At a single inhabited source apart from a closed result, every element of Q
+# is forced separately (rule [t411-model-condition-image], c9200).
+# Other places answer KK-SETVAR-RHS or
 # KK-SETVAR-LHS. Alternative: outside-step, t411-outside-step-taken
 # (killed by native/controls/c187-setvar-rule and c400-setvar-lhs-guard),
 # t411-outside-step-taken-positive (killed by c404-setvar-lhs-under-symbol and
@@ -457,7 +460,7 @@ unstated = ["c21-t409-equation", "c185-t409-rule-orders-differ"]
 entry = "kk:t411-rewrite-free-set-variable"
 parameter = "rewrite-free-set-variable"
 reading = "kk:t411-rewrite-free-set-variable#model-condition"
-labels = ["KORE-NATIVE.t411-model-condition", "KORE-NATIVE.t411-model-condition-positive", "KORE-NATIVE.t411-model-condition-negative", "KORE-NATIVE.t411-model-condition-rhs"]
+labels = ["KORE-NATIVE.t411-model-condition", "KORE-NATIVE.t411-model-condition-positive", "KORE-NATIVE.t411-model-condition-negative", "KORE-NATIVE.t411-model-condition-rhs", "KORE-NATIVE.t411-model-condition-image"]
 
 # KDALSET (kore.k section 15): an alias reached again in its own expansion stands for no pattern, so
 # an axiom of $MODULE's scope that applies one leaves the module no theory, and a start that applies
@@ -706,11 +709,13 @@ labels = ["KORE-NATIVE.t466-base2string-lowercase"]
 # no value (kore.k section 11, KKWORLD, worldOff). Control:
 # native/controls/c5905-krules2-t207-world-off-sort-none, {}; rest's reading there,
 # t207-world-off-sort-rest-taken, the residual c(g(5)).
+# The empty set is outside Bool, so a SET.unit declared at Bool has no
+# value even when nested in a collection on an equation's right side (c9204).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-world-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-unit", "KORE-NATIVE.t207-free-not-kitem-unwritable"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-hook-at-declared-sort-element-range", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-world-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-frames", "KORE-NATIVE.t207-free-below-kitem-unit", "KORE-NATIVE.t207-free-below-kitem-unwritable", "KORE-NATIVE.t207-free-not-kitem-unit", "KORE-NATIVE.t207-free-not-kitem-unwritable", "KORE-NATIVE.t207-set-unit-off-sort"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k

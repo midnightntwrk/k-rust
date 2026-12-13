@@ -1,0 +1,22 @@
+module = "MAIN"
+argument = '''
+T3 beside R13A-01. The literal 7 denotes one integer (kk:t405).
+The written existence facts give go and c(7) elements. Under the default counts c(7) is a singleton.
+For each of its elements q, @X = {q} forces the edge to q (kk:t745, kk:t411, kk:t02).
+Closure under model-condition gives no other edge and the written exclusion makes every such q final (kk:t06).
+Outside-step denies all edges despite the required instance.
+'''
+
+[[end]]
+open = ["kk:t411-rewrite-free-set-variable"]
+
+[default_end]
+defaults = { rewrite-free-set-variable = "model-condition" }
+finals = ['Lblc{}(\dv{SortN{}}("7"))']
+
+[[p3]]
+nomodel = ["kk:t02-step-successors", "kk:t411-rewrite-free-set-variable"]
+under = "reading"
+point = "kk:t411-rewrite-free-set-variable"
+reading = "outside-step"
+evidence = "argued"

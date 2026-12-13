@@ -1,0 +1,14 @@
+module = "M"
+argument = '''
+T3 beside R13B-02. Here out and box are distinct constructors with no equation, hence apart on their entire images (kk:t396).
+Under the count defaults box(a) is one element and out gives one result per y, including unnamed elements of D.
+Each y forces an edge to that result and closure admits only these edges (kk:t839, kk:t02).
+The whole image is final (kk:t06). With weaker counts out(y) may have several elements and a single successor can suffice.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+finals = ['\exists{S{}}(Y:D{},out{}(Y:D{}))']

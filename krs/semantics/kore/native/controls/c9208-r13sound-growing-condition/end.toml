@@ -1,0 +1,17 @@
+module = "M"
+argument = '''
+T3, R13B-03. If f(a) has no value, d is blocked under applied-blocks and final under the other reading (kk:t13, kk:t03).
+Otherwise d steps to e of that value and every such e steps to g(a) (kk:t02).
+There is only the instance D = S (Q71). Both off-relation applications are ordinary maps (kk:t413), total by the functional default (kk:t397).
+Every reached g steps again, so there is no final (kk:t06). Identity maps and f constantly a give a semantic loop.
+Without the functional sentence the maps can be empty. Under undefined-rhs-does-not-block that can leave g(a) final.
+In that reading, weakening the constructor counts can also give g(a) two elements, either one selected by the step from e.
+The t13 readings can force the branch through e or leave d final instead.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { rule-blocks-with-undefined-result = "applied-blocks", function-application-without-equation = "rest", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value", injective-attribute-meaning = "injectivity-unless-equated" }
+finals = []

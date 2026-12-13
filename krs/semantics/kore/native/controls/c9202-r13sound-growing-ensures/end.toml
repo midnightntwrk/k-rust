@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+T3, R13A-02. Every Boolean value instantiates X and the existential equality gives s a value there (kk:t750).
+Meeting the result with top keeps it, and the ensures holds by reflexivity (kk:t745, kk:t746, kk:t05).
+Every reached element must step by kk:t02, so none is final (kk:t06).
+For instance s can be identity with both Boolean self-steps even though the terms grow.
+'''
+
+[[end]]
+finals = []

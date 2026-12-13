@@ -567,7 +567,17 @@ ticket = "KK-SETVAR-RHS"
 family = "KK-SETVAR"
 construct = "rewrite axiom with a free set variable in its right side"
 function = "ticketSetVarRhs"
-prose = "A rewrite axiom at the start's sort whose right side has a free set variable (anySetVarRhs, setVarTicket; prepareAt, kore.k section 2, before t409's classes and the forms gate), kk:t411-rewrite-free-set-variable's own text (a(@X) => b(@X)). KCore's registry decides the point (parameter rewrite-free-set-variable, default model-condition): the axiom is a rule of the step, a step an instance of it at some valuation, set variables included. With the set variable in the right side the right side's set varies with the valuation: each valuation's instance is required, and the closure also admits instances at larger valuations (a(n) to b(m) at {n, m}), so the step is not fixed by the text; at a valuation where the right side's set is empty the axiom's left side is empty too, since kk:t02-step-successors [ruling.kore] (3) enters every rewrite axiom restricted by \\ceil of its right side, so that instance asks nothing (K177). Since RESID a right side \\and{S}(Q, @X), with no free set variable in Q or in the left side, is no longer this ticket's: kore.k section 2a reads the axiom as the rule L => Q (rule t411-model-condition-rhs: restricted by \\ceil of its right side, it steps each element of its restricted left side to every element of Q's set, which is the rule L => Q's step wherever Q has one element, as the step requires; native/controls/c403-setvar-rhs-only, the finals b). The successors are not computed at any other form (kore.k section 2a), but at one more: since SINGLESA4 t411's own form f(@X) => g(@X) where nothing else in the text bears (rule t411-rhs-undetermined, svPair: the one rewrite axiom, f and g distinct unary symbols of one unhooked sort with no attribute, every stated sentence a constant's one-value axiom, the start f(c)), where kk:t423-unstated-fact-conditional-end (7)'s pair is shown and the answer is undetermined. native/controls/c402-setvar-rhs-both-sides reached it before SINGLESA4. native/controls/c403-setvar-rhs-only reached it from K177 until RESID, its default end the finals b, owed (SINGLESA3's rule t91-set-variable-empty, retired at P3CUT2, answered a no model there from the unrestricted instance at @X = {}). No control reaches it now. Kept by KDALSET: ../SCHEMA.md 2.3's end kinds give no one end at this site. Where the default's models would give different ends (as at t411's own form, if some models have a cross step a(n) to b(m) and others not), the end would be the default-mode refused naming kk:t411; where every model would give one end (as it might at a carrier of one element) it would be that end; where a right side's set is empty at some valuation, that restricted instance asks nothing (t02 (3)), and at c403's form every model of the default gives the one end {b}. No entry rules these instances, and which holds turns on the form and on facts of the carrier that kore.k does not compute, so a refusal at every such axiom could be wrong where the ends agree. Before SETVARSLICE this construct, with KK-SETVAR-LHS's, was KK-SETVAR (ticketSetVar)."
+prose = '''
+A rewrite axiom at the start's sort has a free set variable in its result (anySetVarRhs, setVarTicket).
+Under kk:t411-rewrite-free-set-variable's model-condition every valuation matters, and closure permits an instance at any valuation.
+An instance whose right side is empty requires no step by kk:t02-step-successors (3).
+In L => \and{S}(Q, @X), where L and Q have no free set variables, the singleton instances force every edge into Q.
+Rule t411-model-condition-rhs erases the intersection only with a count proof (c403).
+Rule t411-model-condition-image can return the whole closed image at a sole inhabited source apart from that image (c9200).
+Other uses may leave the edges undetermined, as when f(@X) => g(@X) permits a cross step from f(n) to g(m) at {n,m}.
+Rule t411-rhs-undetermined requires the two models of kk:t423 (7) there (c402).
+Where neither an end nor such a pair is established, the ticket makes no claim about the edges.
+'''
 
 [[ticket]]
 ticket = "KK-SETVAR-LHS"
@@ -1424,9 +1434,9 @@ prose = "Lane COLLWRITE (REV5-03, REV5-04; kore.k section 12, roleSym, roleShape
 [[ticket]]
 ticket = "KK-SEARCH-BOUND"
 family = "KK-SEARCH"
-construct = "a union rank or a rewrite search after finite sort instantiation whose syntactic terms keep growing"
+construct = "a live rewrite frontier or equation stack beyond the search limit"
 function = "ticketSearchBound"
-prose = "A finite signature or carrier need not bound the terms on the equation stack or the number of distinct states queued. When unionLevel or nextStates reaches its search limit, the unfinished search supplies no conclusion."
+prose = "A finite signature or carrier need not bound the number of distinct terms. The same limit applies to ordinary and conditioned queues and to descent through function and constructor equations. A live frontier or active stack past the limit supplies no conclusion."
 
 [[ticket]]
 ticket = "KK-END-ILL-FORMED-FINAL"

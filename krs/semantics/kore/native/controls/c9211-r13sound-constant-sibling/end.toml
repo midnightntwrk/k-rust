@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+T3 beside R13B-04. The constant equation fixes c at every argument pair to a, consistently with reversal (kk:t12, kk:t750).
+The start again coincides with both sides of the rewrite.
+Every start element must step within the same set and closure permits nothing else (kk:t02).
+There are no finals (kk:t06).
+'''
+
+[[end]]
+finals = []

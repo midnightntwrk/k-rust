@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9202-r13sound-growing-ensures.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3, R13A-02. Every Boolean value instantiates X and the existential equality gives s a value there (kk:t750).
+#   Meeting the result with top keeps it, and the ensures holds by reflexivity (kk:t745, kk:t746, kk:t05).
+#   Every reached element must step by kk:t02, so none is final (kk:t06).
+#   For instance s can be identity with both Boolean self-steps even though the terms grow.
+
+[inputs]
+DEF = { "$file" = "c9202-r13sound-growing-ensures.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

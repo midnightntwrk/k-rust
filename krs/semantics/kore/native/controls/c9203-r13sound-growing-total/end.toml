@@ -1,0 +1,9 @@
+module = "MAIN"
+argument = '''
+T3 beside R13A-02. Without the ensures, X still ranges over the whole Boolean carrier (kk:t750).
+The written existential equality gives s a value at every element.
+Every state thus has a successor by kk:t02 and none is final by kk:t06.
+'''
+
+[[end]]
+finals = []

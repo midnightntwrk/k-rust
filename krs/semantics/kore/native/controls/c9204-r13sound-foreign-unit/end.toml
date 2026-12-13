@@ -1,0 +1,16 @@
+module = "MAIN"
+argument = '''
+T3, R13B-01. With no rewrite the finals are exactly f() under every reading (kk:t07, kk:t06).
+The sole equation fixes f() to its right side (kk:t11, kk:t12).
+Under hook-carries the library unit is the empty set, outside Bool, so bad() has no result (kk:t34, kk:t405, kk:t207 (7)).
+Pointwise application then supplies no tuple to either concat, to difference or to size (kk:t10, kk:t30).
+Thus f() is empty. No totality sentence contradicts this.
+Under rest the foreign declarations can instead give a Boolean and a set respectively, yielding size zero.
+'''
+
+[[end]]
+finals = ['f{}()']
+
+[default_end]
+defaults = { hook-at-declared-sort = "hook-carries" }
+finals = []

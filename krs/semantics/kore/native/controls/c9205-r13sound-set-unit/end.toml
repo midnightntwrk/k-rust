@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+T3 beside R13B-01. At the library signatures each unit gives the empty set (kk:t34).
+Two empty sets are disjoint so each concatenation exists and is empty (kk:t35).
+Removing the empty set leaves the empty set (kk:t503), whose size is zero.
+The unconditional equation fixes f() to zero (kk:t11) and there is no rewrite (kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("0")']

@@ -1,0 +1,11 @@
+[]
+module M
+  sort S{} []
+  sort D{} []
+  symbol a{}() : S{} [constructor{}(),functional{}()]
+  symbol box{}(S{}) : S{} [constructor{}(),functional{}(),injective{}()]
+  symbol out{}(D{}) : S{} [anywhere{}(),functional{}()]
+  axiom{R} \equals{S{},R}(out{}(Y:D{}),out{}(Y:D{})) [anywhere{}()]
+  axiom{R} \equals{S{},R}(out{}(Y:D{}),box{}(a{}())) []
+  axiom{} \rewrites{S{}}(box{}(X:S{}),out{}(Y:D{})) []
+endmodule []
