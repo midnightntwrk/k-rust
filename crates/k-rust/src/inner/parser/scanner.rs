@@ -262,16 +262,17 @@ pub(super) enum ScanWinner {
 
 pub(super) type ScanCacheEntry = Option<Option<ScanWinner>>;
 
-/// A token regex compiled for the scanner. Its line anchors are positions in the scanned text
-/// (see [`KRegex::start_line`] and `crate::lines`): `^` is checked before matching, and `$` is
-/// compiled into `pattern` as a trailing line terminator at a line end, so the longest match is
-/// taken among the body matches that end a line.
+/// A token regex compiled for the scanner. Its anchors are positions in the scanned text
+/// (see [`KRegex::start_line`], [`KRegex::start_of_input`], and `crate::lines`): `\A` and `^` are
+/// checked before matching, and `$` is compiled into `pattern` as a trailing line terminator at a
+/// line end, so the longest match is taken among the body matches that end a line.
 #[derive(Clone, Debug)]
 pub(super) struct CompiledKRegex {
     canonical: String,
     rust_body: String,
     pattern: LongestRegex,
     start_line: bool,
+    start_of_input: bool,
     end_line: bool,
 }
 
@@ -1247,6 +1248,7 @@ fn compile_k_regex(
     let canonical = parsed.to_canonical_string();
     let expanded = KRegex {
         start_line: parsed.start_line,
+        start_of_input: parsed.start_of_input,
         body: expand_regex_body(&parsed.body, lexical, &mut Vec::new())?,
         end_line: parsed.end_line,
     };
@@ -1262,6 +1264,7 @@ fn compile_k_regex(
         rust_body: flex.body,
         pattern,
         start_line: flex.start_line,
+        start_of_input: flex.start_of_input,
         end_line: flex.end_line,
     })
 }
@@ -1408,6 +1411,9 @@ fn regex_matches_literal(regex: &CompiledKRegex, literal: &str) -> bool {
 }
 
 fn match_k_regex(regex: &CompiledKRegex, input: &str, position: usize) -> Option<usize> {
+    if regex.start_of_input && position != 0 {
+        return None;
+    }
     if regex.start_line && !lines::starts_line(input, position) {
         return None;
     }
@@ -1550,13 +1556,14 @@ mod tests {
             lexeme_key(&compile_item(&ProductionItem::regex(regex), &BTreeMap::new()).unwrap())
                 .unwrap()
         };
-        let keys = ["a", "^a", "a$", "^a$"].map(key);
+        let keys = ["a", "^a", r"\Aa", "a$", "^a$", r"\Aa$"].map(key);
         for (index, left) in keys.iter().enumerate() {
             for right in &keys[index + 1..] {
                 assert_ne!(left, right);
             }
         }
         assert_eq!(key("^(a)$"), key("^a$"));
+        assert_eq!(key(r"\A(a)$"), key(r"\Aa$"));
     }
 
     #[test]

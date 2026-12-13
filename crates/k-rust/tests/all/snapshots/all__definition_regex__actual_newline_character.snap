@@ -4,6 +4,7 @@ description: "K regex:\n\na\nb"
 ---
 Regex {
     start_line: false,
+    start_of_input: false,
     body: Concat(
         [
             Char(

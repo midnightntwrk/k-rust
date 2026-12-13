@@ -24229,6 +24229,23 @@ fn kast_gen_parser_scanner_gives_regex_line_anchors_the_in_process_meaning() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn kast_gen_parser_scanner_gives_start_of_input_anchor_the_in_process_meaning() {
+    assert_parsers_give_each_program_one_term(
+        line_anchors::START_OF_INPUT_DEFINITION,
+        "START-OF-INPUT",
+        "START-OF-INPUT-SYNTAX",
+        &owned_programs(&line_anchors::START_OF_INPUT_PROGRAMS),
+    );
+    assert_parsers_give_each_program_one_term(
+        line_anchors::START_OF_INPUT_BOM_LAYOUT_DEFINITION,
+        "BOM-LAYOUT",
+        "BOM-LAYOUT-SYNTAX",
+        &owned_programs(&line_anchors::START_OF_INPUT_BOM_LAYOUT_PROGRAMS),
+    );
+}
+
 /// Flex's own `$` is trailing context, which Flex counts in its longest-match comparison; the
 /// exported scanner must compare token lengths, as the in-process scanner does.
 #[cfg(unix)]

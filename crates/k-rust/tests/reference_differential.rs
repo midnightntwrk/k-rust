@@ -6683,7 +6683,13 @@ fn normalize_definition_value(
                     });
                     object.insert(
                         "regex".into(),
-                        canonical_regex(&parsed.body, parsed.start_line, parsed.end_line).into(),
+                        canonical_regex(
+                            &parsed.body,
+                            parsed.start_line,
+                            parsed.start_of_input,
+                            parsed.end_line,
+                        )
+                        .into(),
                     );
                 }
                 Some("KSyntaxAssociativity") => {
@@ -6806,9 +6812,15 @@ fn json_sort_key(value: &serde_json::Value) -> String {
     }
 }
 
-fn canonical_regex(body: &RegexBody, start_line: bool, end_line: bool) -> String {
+fn canonical_regex(
+    body: &RegexBody,
+    start_line: bool,
+    start_of_input: bool,
+    end_line: bool,
+) -> String {
     format!(
-        "{}{}{}",
+        "{}{}{}{}",
+        if start_of_input { r"\A" } else { "" },
         if start_line { "^" } else { "" },
         canonical_regex_body(body),
         if end_line { "$" } else { "" },
@@ -6884,8 +6896,13 @@ fn definition_normalizer_compares_regex_languages() {
     let right = regex::parse(r"[A-Za-z\_]").unwrap();
 
     assert_eq!(
-        canonical_regex(&left.body, left.start_line, left.end_line),
-        canonical_regex(&right.body, right.start_line, right.end_line),
+        canonical_regex(&left.body, left.start_line, left.start_of_input, left.end_line),
+        canonical_regex(
+            &right.body,
+            right.start_line,
+            right.start_of_input,
+            right.end_line
+        ),
     );
 }
 

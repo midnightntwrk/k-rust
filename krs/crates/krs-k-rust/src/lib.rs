@@ -297,6 +297,14 @@ pub const ROUTE_CAPABILITIES: &[RouteCapability] = &[
         reason: "K 7.1.337's kompile does not support Unicode property escapes (`\\p{...}` / `\\P{...}`) in token, lexical, or layout regexes; run this on the k-rust, native LLVM, or browser route",
         evidence: "k-rust-regex supports curated Unicode 16.0.0 property escapes (XID_Start, XID_Continue, ID_Start, ID_Continue, White_Space, and Unicode general categories) across native, WebAssembly, and generated Flex scanners (docs/compatibility.md, Token-regex escapes); Java K 7.1.337 has no Unicode property escape syntax",
     },
+    // A k-rust token-regex extension: Java K's regex parser treats `\A` as a literal `A`,
+    // not as a byte-0 start-of-input anchor.
+    RouteCapability {
+        feature: "StartOfInputRegexAnchor",
+        unavailable_on: &[Route::JavaLlvmReference, Route::JavaHaskellReference],
+        reason: "K 7.1.337's kompile does not support the start-of-input anchor (`\\A`) in token or layout regexes; run this on the k-rust, native LLVM, or browser route",
+        evidence: "k-rust-regex supports the leading byte-0 start-of-input anchor `\\A` across native, WebAssembly, and generated Flex scanners (docs/compatibility.md, Token-regex escapes); Java K 7.1.337 has no `\\A` anchor syntax",
+    },
 ];
 
 /// Whether `route` can run `feature`; a feature without a row is available everywhere.

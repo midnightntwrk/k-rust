@@ -75,11 +75,15 @@ fn canonical_printer_keeps_each_anchor_as_written() {
     for (source, canonical) in [
         ("a", "a"),
         ("^a", "^a"),
+        (r"\Aa", r"\Aa"),
         ("a$", "a$"),
         ("^a$", "^a$"),
+        (r"\Aa$", r"\Aa$"),
         ("^a|b$", "^a|b$"),
+        (r"\Aa|b$", r"\Aa|b$"),
         // The anchors apply to the whole top-level alternation, so the group is redundant.
         ("^(a|b)$", "^a|b$"),
+        (r"\A(a|b)$", r"\Aa|b$"),
     ] {
         assert_eq!(
             regex::parse(source).unwrap().to_canonical_string(),
@@ -88,14 +92,14 @@ fn canonical_printer_keeps_each_anchor_as_written() {
         );
     }
     // Distinct anchors are distinct regexes, so they have distinct canonical forms.
-    let forms =
-        ["a", "^a", "a$", "^a$"].map(|source| regex::parse(source).unwrap().to_canonical_string());
+    let forms = ["a", "^a", r"\Aa", "a$", "^a$", r"\Aa$"]
+        .map(|source| regex::parse(source).unwrap().to_canonical_string());
     assert_eq!(
         forms
             .iter()
             .collect::<std::collections::BTreeSet<_>>()
             .len(),
-        4
+        6
     );
 }
 
@@ -479,21 +483,25 @@ fn flex_printer_class_with_a_repeated_character_denotes_that_character() {
 #[test]
 fn flex_printer_keeps_each_anchor_as_written() {
     // A Flex rule's leading `^` and trailing `$` apply to the whole rule, alternation included,
-    // which is the scope a K token regex's anchors have.
-    for (source, flex) in [
-        ("a", "a"),
-        ("^a", "^a"),
-        ("a$", "a$"),
-        ("^a$", "^a$"),
-        ("^a|b$", "^a|b$"),
-        ("^(a|b)", "^a|b"),
-        ("(a|b)$", "a|b$"),
+    // which is the scope a K token regex's line anchors have. Flex has no `\A` syntax (`\A` is
+    // read as literal `'A'`), so `to_flex_string()` omits `start_of_input` while `to_flex_name()`
+    // keeps `\A` to distinguish token names.
+    for (source, flex, flex_name) in [
+        ("a", "a", "a"),
+        ("^a", "^a", "^a"),
+        (r"\Aa", "a", r"\Aa"),
+        ("a$", "a$", "a$"),
+        ("^a$", "^a$", "^a$"),
+        (r"\Aa$", "a$", r"\Aa$"),
+        ("^a|b$", "^a|b$", "^a|b$"),
+        (r"\Aa|b$", "a|b$", r"\Aa|b$"),
+        ("^(a|b)", "^a|b", "^a|b"),
+        (r"\A(a|b)", "a|b", r"\Aa|b"),
+        ("(a|b)$", "a|b$", "a|b$"),
     ] {
-        assert_eq!(
-            regex::parse(source).unwrap().to_flex_string(),
-            flex,
-            "{source}"
-        );
+        let parsed = regex::parse(source).unwrap();
+        assert_eq!(parsed.to_flex_string(), flex, "{source}");
+        assert_eq!(parsed.to_flex_name(), flex_name, "{source}");
     }
 }
 
@@ -540,18 +548,21 @@ fn rust_printer_escapes_rust_metacharacters() {
 
 #[test]
 fn flex_pattern_carries_each_anchor_as_written() {
-    for (source, start_line, end_line) in [
-        ("a", false, false),
-        ("^a", true, false),
-        ("a$", false, true),
-        ("^a$", true, true),
-        ("^a|b", true, false),
-        ("a|b$", false, true),
+    for (source, start_line, start_of_input, end_line) in [
+        ("a", false, false, false),
+        ("^a", true, false, false),
+        (r"\Aa", false, true, false),
+        ("a$", false, false, true),
+        ("^a$", true, false, true),
+        (r"\Aa$", false, true, true),
+        ("^a|b", true, false, false),
+        (r"\Aa|b", false, true, false),
+        ("a|b$", false, false, true),
     ] {
         let pattern = regex::parse(source).unwrap().to_flex_pattern().unwrap();
         assert_eq!(
-            (pattern.start_line, pattern.end_line),
-            (start_line, end_line),
+            (pattern.start_line, pattern.start_of_input, pattern.end_line),
+            (start_line, start_of_input, end_line),
             "{source}"
         );
     }
@@ -569,25 +580,37 @@ fn rust_printer_rejects_unexpanded_lexical_references() {
 
 #[test]
 fn misplaced_anchors_and_empty_alternatives_are_rejected_and_anchors_are_parsed() {
-    for invalid in ["^", "$", "^$", "a^b", "a$b", "$a^", "|", "a|", "|a"] {
+    for invalid in [
+        "^", "$", "^$", r"\A", r"\A$", r"\A^a", r"^\Aa", "a^b", "a$b", r"a\Ab", r"[\A]", "$a^",
+        "|", "a|", "|a",
+    ] {
         assert!(regex::parse(invalid).is_err(), "{invalid}");
     }
     // An anchor is a property of the whole regex: inside a group or next to an inner `|` it is a
     // syntax error, not an anchor of that alternative.
     for invalid in [
-        "(^a)", "(a$)", "a|^b", "a$|b", "(a|^b)", "(a$|b)", "^(^a)", "(a$)$", "^a|^b", "a$|b$",
+        "(^a)", "(a$)", r"(\Aa)", "a|^b", r"a|\Ab", "a$|b", "(a|^b)", "(a$|b)", "^(^a)", "(a$)$",
+        "^a|^b", "a$|b$", r"\A\Aa",
     ] {
         assert!(regex::parse(invalid).is_err(), "{invalid}");
     }
 
     let start = regex::parse("^ab").unwrap();
     assert!(start.start_line);
+    assert!(!start.start_of_input);
     assert!(!start.end_line);
+    let soi = regex::parse(r"\Aab").unwrap();
+    assert!(!soi.start_line);
+    assert!(soi.start_of_input);
+    assert!(!soi.end_line);
     let end = regex::parse("ab$").unwrap();
     assert!(!end.start_line);
+    assert!(!end.start_of_input);
     assert!(end.end_line);
     let both = regex::parse("^a$").unwrap();
-    assert!(both.start_line && both.end_line);
+    assert!(both.start_line && !both.start_of_input && both.end_line);
+    let soi_end = regex::parse(r"\Aa$").unwrap();
+    assert!(!soi_end.start_line && soi_end.start_of_input && soi_end.end_line);
 
     assert_eq!(
         regex::parse("\\^ab").unwrap().to_canonical_string(),
@@ -638,15 +661,19 @@ fn token_regex_corpus_round_trips_through_the_canonical_printer() {
 
 #[test]
 fn regex_checks_names_anchors_and_parse_errors() {
-    let lexical = lexical("Anchor", "^a$", Attributes::default());
+    let lexical_line = lexical("Anchor", "^a$", Attributes::default());
+    let lexical_soi = lexical("SoiAnchor", r"\Aa", Attributes::default());
     let unknown = regex_production("{Missing}", Attributes::default());
     let invalid = regex_production("[]", located("invalid.k", 7));
-    let local = [&lexical, &unknown, &invalid];
+    let local = [&lexical_line, &lexical_soi, &unknown, &invalid];
     let diagnostics = check_regexes(&local, &local);
 
-    assert_eq!(diagnostics.len(), 3);
+    assert_eq!(diagnostics.len(), 4);
     assert!(diagnostics.iter().any(|diagnostic| {
         diagnostic.message == "Named lexical syntax cannot contain line anchors."
+    }));
+    assert!(diagnostics.iter().any(|diagnostic| {
+        diagnostic.message == "Named lexical syntax cannot contain start-of-input anchor '\\A'."
     }));
     assert!(diagnostics.iter().any(|diagnostic| {
         diagnostic
@@ -728,14 +755,18 @@ fn regex_source() -> impl Strategy<Value = String> {
         });
     let concat = prop::collection::vec(repeated, 1..5).prop_map(|members| members.join(""));
     (
-        any::<bool>(),
+        0_u8..3,
         prop::collection::vec(concat, 1..4),
         any::<bool>(),
     )
         .prop_map(|(start, members, end)| {
             format!(
                 "{}{}{}",
-                if start { "^" } else { "" },
+                match start {
+                    0 => "",
+                    1 => "^",
+                    _ => r"\A",
+                },
                 members.join("|"),
                 if end { "$" } else { "" }
             )

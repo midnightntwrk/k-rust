@@ -52,10 +52,10 @@ impl IdLexicon {
 }
 
 /// Compiles a standalone K token regex using `k-rust-regex`'s pinned Unicode 16.0.0 lowering.
-/// Returns `None` for anchored (`^`/`$`) or unexpanded `{Name}` lexical regexes.
+/// Returns `None` for anchored (`^`/`\A`/`$`) or unexpanded `{Name}` lexical regexes.
 pub(crate) fn compile_k_token_regex(source: &str) -> Option<regex::Regex> {
     let parsed = k_rust_regex::parse(source).ok()?;
-    if parsed.start_line || parsed.end_line {
+    if parsed.start_line || parsed.start_of_input || parsed.end_line {
         return None;
     }
     let lowered = parsed.body.to_rust_string().ok()?;
@@ -114,5 +114,13 @@ mod tests {
         let lexicon = IdLexicon::new([vec![&unknown]]);
         assert!(lexicon.may_lex("y"));
         assert!(!lexicon.lexes("y"));
+        let start_of_input = GrammarProductionItemKind::<()>::RegexTerminal {
+            precede_regex: None,
+            regex: r"\A\$[a-z]+".to_owned(),
+            follow_regex: None,
+        };
+        assert!(super::compile_k_token_regex(r"\A\$[a-z]+").is_none());
+        let lexicon = IdLexicon::new([vec![&start_of_input]]);
+        assert!(!lexicon.lexes("$n"));
     }
 }

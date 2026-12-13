@@ -4,6 +4,7 @@ description: "K regex:\n\n[^\\n\\-🙂]"
 ---
 Regex {
     start_line: false,
+    start_of_input: false,
     body: CharClass {
         negated: true,
         members: [

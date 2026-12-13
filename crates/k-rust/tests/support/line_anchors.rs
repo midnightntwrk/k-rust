@@ -127,3 +127,73 @@ pub fn programs_with_a_token_at_a_buffer_boundary() -> Vec<String> {
         .map(|padding| format!("{}a\n", " ".repeat(padding)))
         .collect()
 }
+
+/// `\A` requires a token to start strictly at byte offset 0 of the input, never after skipped
+/// layout or a line terminator (unlike `^`).
+pub const START_OF_INPUT_DEFINITION: &str = r#"
+module START-OF-INPUT-SYNTAX
+  syntax Shebang ::= r"\\A#![^\\n]*\\n" [token]
+  syntax LineStart ::= r"^@[^\\n]*\\n" [token]
+  syntax Bom ::= r"\\A\uFEFF" [token]
+  syntax Body ::= r"[a-z]+" [token]
+  syntax Pgm ::= Shebang Body [symbol(withShebang)]
+               | LineStart Body [symbol(withLineStart)]
+               | Bom Body [symbol(withBom)]
+               | Body
+endmodule
+
+module START-OF-INPUT
+  imports START-OF-INPUT-SYNTAX
+  configuration <k> $PGM:Pgm </k>
+endmodule
+"#;
+
+/// `(program, accepted)` for the start sort `Pgm` of [`START_OF_INPUT_DEFINITION`].
+pub const START_OF_INPUT_PROGRAMS: [(&str, bool); 15] = [
+    // `\A#![^\n]*\n`: matches at byte 0, never after spaces, newlines, or comments.
+    ("#!foo\nbody", true),
+    ("  #!foo\nbody", false),
+    ("\n#!foo\nbody", false),
+    ("// c\n#!foo\nbody", false),
+    ("body#!foo\n", false),
+    // Contrast with `^@[^\n]*\n`: matches at byte 0 and after newlines/comments, not mid-line.
+    ("@ok\nbody", true),
+    ("\n@ok\nbody", true),
+    ("// c\n@ok\nbody", true),
+    (" @ok\nbody", false),
+    // `\A\uFEFF`: UTF-8 BOM token matches only at byte 0.
+    ("\u{FEFF}body", true),
+    ("\n\u{FEFF}body", false),
+    (" \u{FEFF}body", false),
+    ("\u{FEFF}\u{FEFF}body", false),
+    // Plain body still parses with or without leading layout.
+    ("body", true),
+    ("\nbody", true),
+];
+
+/// `\A` in `#Layout`: a UTF-8 BOM layout rule (`r"\\A\uFEFF"`) skips a BOM only at byte offset 0,
+/// while rejecting a BOM after whitespace, a newline, or another token.
+pub const START_OF_INPUT_BOM_LAYOUT_DEFINITION: &str = r#"
+module BOM-LAYOUT-SYNTAX
+  syntax #Layout ::= r"[\\ \\n\\r\\t]" [token]
+                   | r"\\A\uFEFF" [token]
+  syntax Word ::= r"[a-z]+" [token]
+  syntax Pgm ::= Word | Word Word [symbol(pair)]
+endmodule
+
+module BOM-LAYOUT
+  imports BOM-LAYOUT-SYNTAX
+  configuration <k> $PGM:Pgm </k>
+endmodule
+"#;
+
+/// `(program, accepted)` for the start sort `Pgm` of [`START_OF_INPUT_BOM_LAYOUT_DEFINITION`].
+pub const START_OF_INPUT_BOM_LAYOUT_PROGRAMS: [(&str, bool); 7] = [
+    ("\u{FEFF}hello", true),
+    ("\u{FEFF} hello world", true),
+    ("hello world", true),
+    ("\n\u{FEFF}hello", false),
+    (" \u{FEFF}hello", false),
+    ("hello \u{FEFF}world", false),
+    ("\u{FEFF}\u{FEFF}hello", false),
+];

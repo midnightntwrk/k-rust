@@ -600,6 +600,95 @@ fn regex_line_anchors_make_distinct_lexemes() {
 }
 
 #[test]
+fn start_of_input_anchor_matches_only_byte_zero() {
+    let definition = lowered(line_anchors::START_OF_INPUT_DEFINITION, "START-OF-INPUT");
+    let grammar = k_rust::kompile::ProgramGrammar::new(&definition)
+        .expect("start-of-input program grammar should build");
+    let parser = ProgramParser::from_resolved(grammar.resolved(), "START-OF-INPUT-SYNTAX")
+        .expect("start-of-input program parser should build");
+
+    for (program, accepted) in line_anchors::START_OF_INPUT_PROGRAMS {
+        let result = parser.parse(&Sort::new("Pgm"), program);
+        assert_eq!(result.is_ok(), accepted, "{program:?}: {result:?}");
+    }
+
+    // Unparsing a parsed `\A` token at byte 0 round-trips cleanly.
+    let parsed_shebang = parser
+        .parse(&Sort::new("Pgm"), "#!foo\nbody")
+        .expect("shebang at byte 0 should parse");
+    let presented_shebang = parser.present(parsed_shebang);
+    let unparsed_shebang = k_rust::unparse::program_text(
+        grammar.resolved(),
+        &parser,
+        presented_shebang.term(),
+        &Sort::new("Pgm"),
+    )
+    .expect("unparsing a start-of-input shebang token at byte 0 should round-trip");
+    assert_eq!(unparsed_shebang, "#!foo\n body");
+
+    let parsed_bom = parser
+        .parse(&Sort::new("Pgm"), "\u{FEFF}body")
+        .expect("BOM token at byte 0 should parse");
+    let presented_bom = parser.present(parsed_bom);
+    let unparsed_bom = k_rust::unparse::program_text(
+        grammar.resolved(),
+        &parser,
+        presented_bom.term(),
+        &Sort::new("Pgm"),
+    )
+    .expect("unparsing a start-of-input BOM token at byte 0 should round-trip");
+    assert_eq!(unparsed_bom, "\u{FEFF} body");
+}
+
+#[test]
+fn start_of_input_anchor_works_in_layout_for_utf8_bom() {
+    let definition = lowered(
+        line_anchors::START_OF_INPUT_BOM_LAYOUT_DEFINITION,
+        "BOM-LAYOUT",
+    );
+    let parser = ProgramParser::new(&definition, "BOM-LAYOUT-SYNTAX")
+        .expect("BOM layout program grammar should build");
+
+    for (program, accepted) in line_anchors::START_OF_INPUT_BOM_LAYOUT_PROGRAMS {
+        let result = parser.parse(&Sort::new("Pgm"), program);
+        assert_eq!(result.is_ok(), accepted, "{program:?}: {result:?}");
+    }
+}
+
+#[test]
+fn start_of_input_anchor_is_distinct_lexeme_from_start_of_line_and_unanchored() {
+    let definition = lowered(
+        indoc! {r#"
+            module MAIN
+              syntax InputStart ::= r"\\Aa" [token]
+              syntax LineStart ::= r"^a" [token]
+              syntax Plain ::= r"a" [token]
+              syntax Pgm ::= InputStart | LineStart | Plain
+            endmodule
+        "#},
+        "MAIN",
+    );
+    let parser = ProgramParser::new(&definition, "MAIN").expect("program grammar should build");
+
+    // Equal-length lexemes at equal precedence are ordered by canonical key (`\Aa` < `^a` < `a`),
+    // so each position elects a different lexeme only when all three have distinct lexeme identities.
+    for (sort, program, accepted) in [
+        ("InputStart", "a", true),
+        ("LineStart", "a", false),
+        ("Plain", "a", false),
+        ("InputStart", "\na", false),
+        ("LineStart", "\na", true),
+        ("Plain", "\na", false),
+        ("InputStart", " a", false),
+        ("LineStart", " a", false),
+        ("Plain", " a", true),
+    ] {
+        let result = parser.parse(&Sort::new(sort), program);
+        assert_eq!(result.is_ok(), accepted, "{sort} {program:?}: {result:?}");
+    }
+}
+
+#[test]
 fn an_end_anchored_layout_that_matches_the_empty_string_is_rejected() {
     let definition = lowered(
         indoc! {r#"

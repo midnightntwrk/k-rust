@@ -75,19 +75,20 @@ struct Halt {
     before_layout: bool,
 }
 
-/// One Flex rule's regex: its Flex body and its line anchors.
+/// One Flex rule's regex: its Flex body and its anchors (`^`, `\A`, `$`).
 ///
-/// The anchors are checked by the rule's action, not printed as Flex's `^` and `$`: those see
-/// only `\n` as a line end, where a K anchor sees every line terminator a location counts
-/// (`crate::lines`). Flex's `$` is also trailing context, whose length Flex adds to the match it
-/// compares, while a `$`-anchored token (or layout) competes in the longest-match rule with the
-/// length of its token, which does not include the line terminator `$` requires (K user manual,
-/// "`prec` attribute": longer tokens win, and precedence orders tokens of equal length). So the
-/// rule is printed as its body, and its action rejects the match where an anchor does not hold
-/// (see [`Scanner::render`]).
+/// The anchors are checked by the rule's action, not printed as Flex's `^` and `$` (and Flex has
+/// no `\A` syntax at all): Flex's `^`/`$` see only `\n` as a line end, where a K line anchor sees
+/// every line terminator a location counts (`crate::lines`), and `\A` holds only at byte offset 0.
+/// Flex's `$` is also trailing context, whose length Flex adds to the match it compares, while a
+/// `$`-anchored token (or layout) competes in the longest-match rule with the length of its token,
+/// which does not include the line terminator `$` requires (K user manual, "`prec` attribute":
+/// longer tokens win, and precedence orders tokens of equal length). So the rule is printed as its
+/// body, and its action rejects the match where an anchor does not hold (see [`Scanner::render`]).
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) struct FlexRule {
     start_line: bool,
+    start_of_input: bool,
     body: String,
     end_line: bool,
 }
@@ -128,7 +129,12 @@ impl Scanner {
                     let parsed = parse_regex(regex).map_err(|error| {
                         Error::render(format!("invalid lexical {name}: {error}"))
                     })?;
-                    let rendered = parsed.to_flex_string();
+                    if parsed.start_line || parsed.start_of_input || parsed.end_line {
+                        return Err(Error::render(format!(
+                            "invalid lexical {name}: named lexical syntax cannot contain anchors"
+                        )));
+                    }
+                    let rendered = parsed.body.to_flex_string();
                     lexical_regexes.entry(name.clone()).or_insert(parsed);
                     if let Some(existing) = lexical.get(name) {
                         if existing != &rendered {
@@ -349,11 +355,15 @@ impl Scanner {
             .iter()
             .map(|token| token.key.rule())
             .collect::<Result<Vec<_>, _>>()?;
-        let uses_reject = self
+        let uses_start_of_input = self
             .layout
             .iter()
             .chain(&rules)
-            .any(|rule| rule.start_line || rule.end_line);
+            .any(|rule| rule.start_of_input);
+        let uses_start_line = self.layout.iter().chain(&rules).any(|rule| rule.start_line);
+        let uses_end_line = self.layout.iter().chain(&rules).any(|rule| rule.end_line);
+        let uses_line_anchors = uses_start_line || uses_end_line;
+        let uses_reject = uses_start_of_input || uses_line_anchors;
         let mut output = String::from(
             "%{\n\
 #include \"node.h\"\n\
@@ -369,12 +379,26 @@ void yyerror(YYLTYPE *, void *, const char *);\n",
             output.push_str(
                 "#include <limits.h>\n\
 static void krust_scan_whole_input(yyscan_t yyscanner);\n\
-#define YY_USER_INIT krust_scan_whole_input(yyscanner);\n\
-static int krust_at_line_start(yyscan_t yyscanner);\n\
-static int krust_at_line_end(yyscan_t yyscanner);\n\
-#define KRUST_AT_LINE_START krust_at_line_start(yyscanner)\n\
-#define KRUST_AT_LINE_END krust_at_line_end(yyscanner)\n",
+#define YY_USER_INIT krust_scan_whole_input(yyscanner);\n",
             );
+            if uses_start_of_input {
+                output.push_str(
+                    "static int krust_at_input_start(yyscan_t yyscanner);\n\
+#define KRUST_AT_INPUT_START krust_at_input_start(yyscanner)\n",
+                );
+            }
+            if uses_start_line {
+                output.push_str(
+                    "static int krust_at_line_start(yyscan_t yyscanner);\n\
+#define KRUST_AT_LINE_START krust_at_line_start(yyscanner)\n",
+                );
+            }
+            if uses_end_line {
+                output.push_str(
+                    "static int krust_at_line_end(yyscan_t yyscanner);\n\
+#define KRUST_AT_LINE_END krust_at_line_end(yyscanner)\n",
+                );
+            }
         }
         output.push_str(
             "%}\n\n\
@@ -438,7 +462,18 @@ static int krust_at_line_end(yyscan_t yyscanner);\n\
         output.push_str(UNEXPECTED);
         if uses_reject {
             output.push_str(SCAN_WHOLE_INPUT);
-            output.push_str(LINE_ANCHORS);
+            if uses_start_of_input {
+                output.push_str(INPUT_START_ANCHOR);
+            }
+            if uses_line_anchors {
+                output.push_str(LINE_ANCHORS);
+                if uses_start_line {
+                    output.push_str(LINE_START_ANCHOR);
+                }
+                if uses_end_line {
+                    output.push_str(LINE_END_ANCHOR);
+                }
+            }
         }
         Ok(output)
     }
@@ -551,6 +586,15 @@ const UNEXPECTED: &str = "static void krust_unexpected(yyscan_t yyscanner, YYLTY
   exit(1);\n\
 }\n";
 
+/// The user-code function behind `KRUST_AT_INPUT_START` (see [`Scanner::render`]), which holds
+/// strictly at byte offset 0 of the scanned input (`yytext == yy_ch_buf` in the single whole-input
+/// buffer built by [`SCAN_WHOLE_INPUT`]).
+const INPUT_START_ANCHOR: &str = "\n\
+static int krust_at_input_start(yyscan_t yyscanner) {\n\
+  struct yyguts_t *yyg = (struct yyguts_t *)yyscanner;\n\
+  return (const unsigned char *)yytext == (const unsigned char *)YY_CURRENT_BUFFER_LVALUE->yy_ch_buf;\n\
+}\n";
+
 /// The user-code functions behind `KRUST_AT_LINE_START` and `KRUST_AT_LINE_END` (see
 /// [`Scanner::render`]), which hold where `crate::lines::starts_line` and `ends_line` hold at the
 /// start and the end of the match. Only a scanner that reads its whole input into one buffer uses
@@ -591,9 +635,13 @@ static int krust_at_line_boundary(yyscan_t yyscanner, int end) {\n\
                : krust_starts_line(start, position);\n\
   yytext[yyleng] = '\\0';\n\
   return result;\n\
-}\n\
-static int krust_at_line_start(yyscan_t yyscanner) { return krust_at_line_boundary(yyscanner, 0); }\n\
-static int krust_at_line_end(yyscan_t yyscanner) { return krust_at_line_boundary(yyscanner, 1); }\n";
+}\n";
+
+const LINE_START_ANCHOR: &str =
+    "static int krust_at_line_start(yyscan_t yyscanner) { return krust_at_line_boundary(yyscanner, 0); }\n";
+
+const LINE_END_ANCHOR: &str =
+    "static int krust_at_line_end(yyscan_t yyscanner) { return krust_at_line_boundary(yyscanner, 1); }\n";
 
 /// The user-code section of a scanner that uses `REJECT` (see [`Scanner::render`]): read all of
 /// `yyin` into one buffer that ends with Flex's two end-of-buffer characters, scan that buffer,
@@ -650,6 +698,9 @@ impl FlexRule {
     fn render(&self, output: &mut String, action: &str) {
         let body = &self.body;
         writeln!(output, "{body} {{").expect("writing to a string cannot fail");
+        if self.start_of_input {
+            output.push_str("  if (!KRUST_AT_INPUT_START) REJECT;\n");
+        }
         if self.start_line {
             output.push_str("  if (!KRUST_AT_LINE_START) REJECT;\n");
         }
@@ -676,9 +727,9 @@ impl FlexRule {
 /// no such token is read as before.
 ///
 /// The generated scanner decides which literals halt from the regexes alone, where the
-/// in-process scanner decides at each token: a `$`- or `^`-anchored competitor can match the
-/// literal at a line end or start only, and the generated scanner halts at every occurrence of
-/// the literal then. `literals` maps each literal a token production writes `prec` for to its
+/// in-process scanner decides at each token: a `$`-, `^`-, or `\A`-anchored competitor can match
+/// the literal at a line end, line start, or input start only, and the generated scanner halts at
+/// every occurrence of the literal then. `literals` maps each literal a token production writes `prec` for to its
 /// precedence, `regexes` each regex token to its source, whether a production of it writes
 /// `prec` and whether one of its productions is of a sort the view holds, `layout` the layout
 /// regexes' sources, `lexical` the named lexical declarations the regexes refer to, and `view`
@@ -808,6 +859,7 @@ impl TokenKey {
         match self {
             Self::Literal(value) => Ok(FlexRule {
                 start_line: false,
+                start_of_input: false,
                 body: quote_c_string(value),
                 end_line: false,
             }),
@@ -831,6 +883,7 @@ fn render_rule(source: &str) -> Result<FlexRule, Error> {
     let regex = parse_flex_regex(source)?;
     Ok(FlexRule {
         start_line: regex.start_line,
+        start_of_input: regex.start_of_input,
         body: regex.body.to_flex_string(),
         end_line: regex.end_line,
     })
@@ -905,8 +958,10 @@ mod tests {
         for (regex, anchored) in [
             ("[a-z]+", false),
             ("^[a-z]+", true),
+            (r"\A[a-z]+", true),
             ("[a-z]+$", true),
             ("^[a-z]+$", true),
+            (r"\A[a-z]+$", true),
         ] {
             let rendered = Scanner::new(&[token_production(regex)])
                 .unwrap()
@@ -924,6 +979,33 @@ mod tests {
                 "{regex}"
             );
         }
+    }
+
+    #[test]
+    fn start_of_input_anchor_is_distinct_from_start_of_line_and_unanchored() {
+        let sentences = [
+            token_production("a"),
+            token_production("^a"),
+            token_production(r"\Aa"),
+        ];
+        let scanner = Scanner::new(&sentences).unwrap();
+        let tokens = scanner.tokens_by_kind();
+        assert_eq!(tokens.len(), 3);
+        let patterns: std::collections::BTreeSet<_> = tokens
+            .iter()
+            .map(|token| token.key.pattern().unwrap())
+            .collect();
+        assert_eq!(
+            patterns,
+            std::collections::BTreeSet::from([
+                "a".to_owned(),
+                "^a".to_owned(),
+                r"\Aa".to_owned()
+            ])
+        );
+        let rendered = scanner.render().unwrap();
+        assert!(rendered.contains("if (!KRUST_AT_INPUT_START) REJECT;"));
+        assert!(rendered.contains("if (!KRUST_AT_LINE_START) REJECT;"));
     }
 
     /// The export gives a literal the in-process scanner's precedence: its token production's

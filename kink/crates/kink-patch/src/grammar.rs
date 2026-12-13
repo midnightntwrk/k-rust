@@ -853,8 +853,8 @@ fn with_regex(sentence: &Sentence, regex: &Regex) -> Sentence {
 }
 
 /// The variants of a regex form: (path, edited regex). A loosening or narrowing path is the
-/// node's preorder index and the choice at it; a dropped anchor's is `[0]` for `^`, `[1]` for
-/// `$`.
+/// node's preorder index and the choice at it; a dropped anchor's is `[0]` for `^` or `\A`, `[1]`
+/// for `$`.
 fn regex_variants(form: GrammarForm, regex: &Regex) -> Vec<(Vec<u32>, Regex)> {
     if form == GrammarForm::DropAnchor {
         let mut variants = Vec::new();
@@ -863,6 +863,14 @@ fn regex_variants(form: GrammarForm, regex: &Regex) -> Vec<(Vec<u32>, Regex)> {
                 vec![0],
                 Regex {
                     start_line: false,
+                    ..regex.clone()
+                },
+            ));
+        } else if regex.start_of_input {
+            variants.push((
+                vec![0],
+                Regex {
+                    start_of_input: false,
                     ..regex.clone()
                 },
             ));
@@ -1067,5 +1075,23 @@ fn nullable(body: &RegexBody) -> bool {
             *count == 0 || nullable(body)
         }
         RegexBody::Range { body, at_least, .. } => *at_least == 0 || nullable(body),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use k_rust::definition::parse_regex;
+
+    use super::{GrammarForm, regex_variants};
+
+    #[test]
+    fn drop_anchor_strips_start_of_input_at_path_zero() {
+        let anchored = parse_regex(r"\A#![^\n]*$").unwrap();
+        let variants = regex_variants(GrammarForm::DropAnchor, &anchored);
+        assert_eq!(variants.len(), 2);
+        assert_eq!(variants[0].0, vec![0]);
+        assert_eq!(variants[0].1.to_canonical_string(), r"#![^\n]*$");
+        assert_eq!(variants[1].0, vec![1]);
+        assert_eq!(variants[1].1.to_canonical_string(), r"\A#![^\n]*");
     }
 }
