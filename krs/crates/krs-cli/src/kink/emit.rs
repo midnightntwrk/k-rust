@@ -1,10 +1,10 @@
 //! `kink/definition.k`: the K kink judges, kept equal to the package's emission.
 //!
 //! The file is compared with the fresh in-process emission byte for byte. Every command but
-//! `emit --check` and a `--locked` one writes it when it differs; those two write nothing and
-//! report it `stale`. The comparison is the whole freshness rule: the emission is a function of
-//! the package's sources and this krs, and kink-flow's admission, digests and caches are then
-//! exactly those of a K corpus over that file.
+//! `emit --check` and a `--locked` one writes it when it is missing or differs (`emit` leaves
+//! `kink.lock` untouched); those two write nothing and report it `stale`. The comparison is the
+//! whole freshness rule: the emission is a function of the package's sources and this krs, and
+//! kink-flow's admission, digests and caches are then exactly those of a K corpus over that file.
 
 use std::fs;
 use std::io;
@@ -31,6 +31,37 @@ impl DefinitionStatus {
             Self::Unchanged => "unchanged",
             Self::Written => "written",
             Self::Stale => "stale",
+        }
+    }
+}
+
+/// Why a missing or outdated `kink/definition.k` was reported stale.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum StaleKind {
+    /// `kink/definition.k` does not exist yet (for example on a clean checkout).
+    Missing,
+    /// `kink/definition.k` exists, and its bytes differ from the current emission.
+    Differs,
+}
+
+/// The result of checking or refreshing `kink/definition.k`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum FreshenOutcome {
+    /// It held the emission.
+    Unchanged,
+    /// It was missing or differed, and the command wrote the emission.
+    Written,
+    /// It was missing or differed, and the command wrote nothing (`--locked`, `emit --check`).
+    Stale(StaleKind),
+}
+
+impl FreshenOutcome {
+    /// The public [`DefinitionStatus`] written into documents.
+    pub(super) const fn status(self) -> DefinitionStatus {
+        match self {
+            Self::Unchanged => DefinitionStatus::Unchanged,
+            Self::Written => DefinitionStatus::Written,
+            Self::Stale(_) => DefinitionStatus::Stale,
         }
     }
 }
@@ -72,15 +103,15 @@ pub(super) fn freshen(
     path: &Path,
     emitted: &str,
     write: bool,
-) -> Result<DefinitionStatus, FreshenError> {
-    match fs::read(path) {
-        Ok(bytes) if bytes == emitted.as_bytes() => return Ok(DefinitionStatus::Unchanged),
-        Ok(_) => {}
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+) -> Result<FreshenOutcome, FreshenError> {
+    let stale_kind = match fs::read(path) {
+        Ok(bytes) if bytes == emitted.as_bytes() => return Ok(FreshenOutcome::Unchanged),
+        Ok(_) => StaleKind::Differs,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => StaleKind::Missing,
         Err(error) => return Err(FreshenError::Read(error)),
-    }
+    };
     if !write {
-        return Ok(DefinitionStatus::Stale);
+        return Ok(FreshenOutcome::Stale(stale_kind));
     }
     let written = (|| {
         if let Some(directory) = path.parent() {
@@ -92,7 +123,7 @@ pub(super) fn freshen(
         fs::rename(&partial, path)
     })();
     written.map_err(FreshenError::Write)?;
-    Ok(DefinitionStatus::Written)
+    Ok(FreshenOutcome::Written)
 }
 
 /// `path` as documents show it: relative to the root package's directory `root` when it lies
@@ -140,7 +171,7 @@ pub(super) fn emit_document(
 
 #[cfg(test)]
 mod tests {
-    use super::{DefinitionStatus, FreshenError, freshen, shown_path};
+    use super::{DefinitionStatus, FreshenError, FreshenOutcome, StaleKind, freshen, shown_path};
     use std::path::Path;
 
     #[test]
@@ -165,28 +196,26 @@ mod tests {
     fn a_stale_file_is_written_unless_locked() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("kink/definition.k");
-        assert_eq!(
-            freshen(&path, "a\n", false).unwrap(),
-            DefinitionStatus::Stale
-        );
+        let missing = freshen(&path, "a\n", false).unwrap();
+        assert_eq!(missing, FreshenOutcome::Stale(StaleKind::Missing));
+        assert_eq!(missing.status(), DefinitionStatus::Stale);
         assert!(!path.exists());
         assert_eq!(
             freshen(&path, "a\n", true).unwrap(),
-            DefinitionStatus::Written
+            FreshenOutcome::Written
         );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "a\n");
         assert_eq!(
             freshen(&path, "a\n", false).unwrap(),
-            DefinitionStatus::Unchanged
+            FreshenOutcome::Unchanged
         );
-        assert_eq!(
-            freshen(&path, "b\n", false).unwrap(),
-            DefinitionStatus::Stale
-        );
+        let differs = freshen(&path, "b\n", false).unwrap();
+        assert_eq!(differs, FreshenOutcome::Stale(StaleKind::Differs));
+        assert_eq!(differs.status(), DefinitionStatus::Stale);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "a\n");
         assert_eq!(
             freshen(&path, "b\n", true).unwrap(),
-            DefinitionStatus::Written
+            FreshenOutcome::Written
         );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "b\n");
         assert!(!path.with_extension("k.partial").exists());

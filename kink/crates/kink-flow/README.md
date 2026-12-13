@@ -108,7 +108,7 @@ assume_joined = []             # optional, as above
 With `krs`, `[spec]` takes no other key but `assume_joined`: `entry`, `main_module`, `syntax_module`, `include_dirs` and `md_selector` are each the error `spec.<key>: not allowed with spec.krs: the krs front end supplies it`, `hook_modules` the error that the krs front end builds the package's hook modules from its hooks crate and supplies them, and `krs` takes exactly the keys `package` and `definition`, both required.
 The krs front end builds a package's hook modules as `krs run` and `krs prove` build them and sets them on the manifest it binds (`FlowManifest::with_hook_modules`, each `HookModule::built`: the absolute path of the file the build wrote and the SHA-256 of the bytes it built), so a KRS flow is judged with the modules, and keyed by the identities, that `krs prove` reports; a list written in the manifest could name other bytes.
 A KRS flow names the definition it is for, `PACKAGE:FACET`.
-Every file of a flow is a function of one definition: `definition.k` is its emitted K, a mutation is a patch of that K, and each section of the corpus record holds its verdicts.
+Every file of a flow is a function of one definition: `definition.k` is its emitted K (which KRS-managed corpora should keep out of version control and regenerate with `krs kink emit --corpus DIR` before `--locked` checks, while hand-authored K files stay tracked), a mutation is a patch of that K, and each section of the corpus record holds its verdicts.
 So the flow says which definition that is; a record that does not name its subject can be overwritten by another's.
 A declaration without `package` is the error `spec.krs.package: missing`, which says what to add.
 The corpus record's header states the same name ("The corpus record").
@@ -164,7 +164,7 @@ corpus/                       the corpus root
   cases/t2.nat
 spec/kink/                    the flow of one definition
   FLOW.toml                   [spec] names the definition; [corpus] root = "../../corpus"
-  definition.k                under `krs kink`, the K that definition emits
+  definition.k                under `krs kink`, the K that definition emits (generated; need not be committed)
   mutations/plus.toml         patches of that K
   PATTERNS.toml               patterns over that definition's runs
   TEMPLATES.toml              case templates for `fuzz`
@@ -172,7 +172,7 @@ spec/kink/                    the flow of one definition
   .kink-flow/                 its cache
 refined/kink/                 the flow of another definition
   FLOW.toml                   the same root
-  definition.k
+  definition.k                under `krs kink`, generated; need not be committed
   mutations/zero.toml
   kink.lock
   .kink-flow/
@@ -196,7 +196,7 @@ The containment rule has the root as its boundary: a path may not climb above th
 The flow's own directory is outside the root unless the root contains it, so a case cannot name a file of one definition.
 The rule keeps what it kept for a manifest's directory: an id is relative to a tree that is checked in, and a flow reads two named trees and nothing else of the host.
 
-What stays relative to the manifest's directory, whatever `[corpus]` says: `[spec] entry` and `include_dirs` (under `krs kink`, `definition.k`), `[[patterns]] files`, an `[[implementation]]`'s `command` and `identity.file` (not `identity.env`, whose variables name absolute paths), and the files a command line or a front end's layout names beside the flow (the mutation lists, `PATTERNS.toml`, `TEMPLATES.toml` and a template's own `file`, the corpus record `kink.lock` and the cache `.kink-flow/`).
+What stays relative to the manifest's directory, whatever `[corpus]` says: `[spec] entry` and `include_dirs` (hand-authored K files stay tracked; under `krs kink`, generated `definition.k` need not be committed), `[[patterns]] files`, an `[[implementation]]`'s `command` and `identity.file` (not `identity.env`, whose variables name absolute paths), and the files a command line or a front end's layout names beside the flow (the mutation lists, `PATTERNS.toml`, `TEMPLATES.toml` and a template's own `file`, the corpus record `kink.lock` and the cache `.kink-flow/`).
 Every file a command writes is among these, so no command writes under a root that does not contain the manifest's directory.
 
 `root` is a relative path of names, `.` and `..`; an absolute path is refused, and so is a path that names no directory (`corpus.root`).
