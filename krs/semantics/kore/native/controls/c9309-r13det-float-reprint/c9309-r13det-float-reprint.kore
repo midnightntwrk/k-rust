@@ -1,0 +1,12 @@
+[]
+module MAIN
+  sort SortS{} []
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort B{} [hook{}("BOOL.Bool")]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol f{}(B{}) : SortF{} [function{}()]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortF{},R}(f{}(X:B{}), \dv{SortF{}}("1.0p1x8"))) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortF{},R}(f{}(\dv{B{}}("true")), \dv{SortF{}}("10.0e-1P1X8"))) []
+  axiom{} \rewrites{SortS{}}(Lblk{}(\dv{SortF{}}("1.0p1x8")), Lblb{}()) []
+endmodule []

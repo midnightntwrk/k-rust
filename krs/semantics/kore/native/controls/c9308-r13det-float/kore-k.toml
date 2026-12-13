@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9308-r13det-float.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R13B-06. All literals give the rational 1 in the same precision-one format and hence the same datum (kk:t90, kk:t141).
+#   At true every equation applies at rank 50 and fixes the same singleton (kk:t11, kk:t12).
+#   The start steps to b. Under the defaults this is a single element outside every k image, hence final (kk:t396, kk:t02, kk:t06).
+#   Constant f and disjoint constructor images realize this model.
+#   Each of the three count bounds alone fixes b at one element. With all absent take two elements for b and singleton k images disjoint from them.
+#   Choosing just one or just the other as successor leaves every symbol fixed and changes the finals (kk:t423 (7)).
+#   Thus each bound bears with the others absent.
+
+[inputs]
+DEF = { "$file" = "c9308-r13det-float.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

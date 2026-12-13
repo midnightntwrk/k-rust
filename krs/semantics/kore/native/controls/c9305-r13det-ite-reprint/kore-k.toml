@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9305-r13det-ite-reprint.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R13A-08. The MInt equation chooses seven at width eight on both sides (kk:t427).
+#   The unchosen variable is inhabited at every valuation (kk:t750), so strictness preserves the identity (kk:t30, kk:t336).
+#   At the Int instance both operands are inhabited and true selects 1 (kk:t454, kk:t32).
+#   No rule steps it (kk:t06).
+
+[inputs]
+DEF = { "$file" = "c9305-r13det-ite-reprint.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\"))))" } }]

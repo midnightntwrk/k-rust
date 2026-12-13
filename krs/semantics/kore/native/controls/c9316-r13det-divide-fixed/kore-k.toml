@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9316-r13det-divide-fixed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   D0, beside R13A-06. Every valuation now asks for 1/0, undefined by kk:t31 and kk:t405.
+#   The empty argument makes the entire result empty by pointwise application (kk:t124).
+#   There can be no producing application. Every element of go(2) is blocked under applied-blocks and final under undefined-rhs-does-not-block (kk:t03, kk:t06).
+#   The empty list and the held start respectively hold whatever the count of go (kk:t400).
+
+[inputs]
+DEF = { "$file" = "c9316-r13det-divide-fixed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

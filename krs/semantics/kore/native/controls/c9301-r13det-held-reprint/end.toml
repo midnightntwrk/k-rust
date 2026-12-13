@@ -1,0 +1,16 @@
+module = "HELD"
+argument = '''
+K-DET, R13A-03. The source and start use the same in-range 7 at width eight (kk:t427).
+Instantiating Y at each possible target forbids every edge (kk:t421).
+The Int literal "7.0" has no literal sentence (kk:t405). If inhabited it would make c of it inhabited even at the lower count bound (kk:t400).
+The rule would require an edge from each element of go(7), impossible (kk:t02).
+Disjoint tagged images, an empty literal and no edges give a model.
+The rule blocks without a successor under applied-blocks. Under the other reading of kk:t03 the start itself is final (kk:t06).
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks"]
+
+[default_end]
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }
+finals = []

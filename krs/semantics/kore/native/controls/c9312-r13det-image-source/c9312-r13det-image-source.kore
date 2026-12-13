@@ -1,0 +1,10 @@
+[]
+module MAIN
+  sort SortT{} []
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{} \rewrites{SortT{}}(
+    inj{SortM{SortEight{}}, SortT{}}(\dv{SortM{SortEight{}}}("00P8")),
+    inj{SortM{SortEight{}}, SortT{}}(\dv{SortM{SortEight{}}}("007P8"))) []
+endmodule []

@@ -1,0 +1,12 @@
+[]
+module MAIN
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}(SortN{}) : SortS{} []
+  hooked-symbol Lbltdiv{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.tdiv")]
+  axiom{} \implies{SortS{}}(
+    \and{SortS{}}(Lblgo{}(X:SortN{}), Lblgo{}(Y:SortN{})),
+    Lblgo{}(\and{SortN{}}(X:SortN{}, Y:SortN{}))) [constructor{}()]
+  axiom{} \rewrites{SortS{}}(Lblgo{}(X:SortN{}),
+    Lblgo{}(Lbltdiv{}(\dv{SortN{}}("1"), X:SortN{}))) []
+endmodule []

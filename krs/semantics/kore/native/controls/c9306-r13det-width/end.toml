@@ -1,0 +1,13 @@
+module = "MAIN"
+argument = '''
+K-DET, R13B-05. Naming and printing attributes state no model facts (D0).
+W has no width. The hook supplies no operation here (kk:t823, kk:t405), and no count convention applies to this unmarked hooked-symbol (kk:t400).
+Take a singleton W, the widthless carrier {u,v}, ordinary integers and the conversion of 5 equal to {u,v}.
+Interpret other instances identically, with standard operations where required.
+Take S to consist of distinct go, c(u) and c(v), satisfying even the strongest constructor facts.
+One model steps only from go to c(u), another only from go to c(v) (kk:t02).
+These targets are final (kk:t06), while every nonmodal list denotes the same set in both models under either blocking reading (kk:t423 (7)).
+'''
+
+[[end]]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
