@@ -4234,6 +4234,10 @@ misunderstanding = "kk:t525-float-bounds-no-positive-datum's reading rest is tak
   file = "kore.k"
   find = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValueDecided'''
   replace = '''rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => N ==Int 1'''
+  replace = '''rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => false andBool N ==Int 1'''
 
 [[mutation]]
 id = "t525-p1x1-max-zero-unnamed-ticket-taken"
@@ -4727,6 +4731,10 @@ misunderstanding = "kk:t290-float-literal-neg-zero's reading rest is taken: a Fl
   file = "kore.k"
   find = '''rule [t290-written-sign]: fZeroLit(Neg, N, M) => fVal(#if Neg #then --Float Int2Float(0, N, M) #else Int2Float(0, N, M) #fi)'''
   replace = '''rule [t290-written-sign]: fZeroLit(_, _, _) => fSome(ticketFloatUnnamed())'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t290-thin-written-sign]: fThinZero(Neg, M) => fThin(Neg, M, 0)'''
+  replace = '''rule [t290-thin-written-sign]: fThinZero(_, _) => fSome(ticketFloatUnnamed())'''
 
 [[mutation]]
 id = "float-match-zero-sign-unread"
@@ -5705,8 +5713,8 @@ id = "c1-set-difference-operands-swapped"
 misunderstanding = "S1 -Set S2 is the items of S2 not in S1, against kk:t503-set-difference-intersection (2): \"the set of elements in the first set that are not present in the second set\" (domains.md:764-766). The edit is at rule [t503-set-difference] (kore.k section 12 (c)): the operands of the selection exchanged. native/controls/c292-kkcollq-set-difference-intersection-inclusion-list2set kills it: sdiff({1, 2}, {2, 3}) is {1}; taken, {3}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S1, S2), .List)'''
-  replace = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S2, S1), .List)'''
+  find = '''rule setDiff(Fa, S1, S2) => qSelect(Fa, qItemIn, false, S1, S2)'''
+  replace = '''rule setDiff(Fa, S1, S2) => qSelect(Fa, qItemIn, false, S2, S1)'''
 
 [[mutation]]
 id = "c1-set-intersection-as-difference"
@@ -10824,6 +10832,10 @@ misunderstanding = '''KRULES (kore.k section 11, rule [t141-thin-format-pair-und
     requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() [priority(39)]'''
   replace = '''  rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
     requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() andBool false [priority(39)]'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => N ==Int 1'''
+  replace = '''rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => false andBool N ==Int 1'''
 
 [[mutation]]
 id = "t399-inj-link-written-pair-taken"

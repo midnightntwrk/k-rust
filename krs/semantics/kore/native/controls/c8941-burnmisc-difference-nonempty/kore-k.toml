@@ -1,0 +1,20 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8941-burnmisc-difference-nonempty.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c6265 with only k(1) in the subtrahend.
+#   The written one-value and injectivity sentences for k and the two distinct Int data make k(1) and k(2) distinct singleton items.
+#   Their disjoint concatenation is defined by kk:t35-set-concat-overlap.
+#   By kk:t503-set-difference-intersection (2) precisely k(2) remains, so kk:t34-collection-values (3) gives size one.
+#   No rewrite applies and r has a written one-value sentence, hence r(1) is the sole final by kk:t06-final-configuration.
+#   Reversing the difference or using the absence of SET.unit to infer that every difference is empty gives zero instead.
+
+[inputs]
+DEF = { "$file" = "c8941-burnmisc-difference-nonempty.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6265-K224-SIZE-OF-SET-DIFFERENCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

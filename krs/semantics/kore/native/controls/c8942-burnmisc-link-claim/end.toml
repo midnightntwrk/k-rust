@@ -1,0 +1,17 @@
+module = "C6500-C11LAND-T13-UNWALKED-LINK-TWO-KEYS"
+argument = '''
+c6500 with simplification on the second link.
+Under kk:t217-simp-ens (4) the claim supplies no equation. Only h(a) is linked to the covered f(a).
+By kk:t13-fn-no-equation under rest, g(a) can be empty or a singleton, independently of h(a).
+Both choices satisfy the theory with the free constructor algebra and f and h constant at a.
+Where g(a) has an element, the two rules give d, final by written apartness.
+Where it has none, go has no successor and under applied-blocks is not final either.
+Thus kk:t423-unstated-fact-conditional-end gives d under the definedness of g(a).
+Closure-none and any-member separate the t13 readings. With closure-none, undefined-rhs-does-not-block instead leaves go final, separating the t03 readings.
+'''
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortS{}, SortS{}}(Lblg{}(Lbla{}())))']
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

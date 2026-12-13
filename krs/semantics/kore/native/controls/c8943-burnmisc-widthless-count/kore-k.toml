@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8943-burnmisc-widthless-count.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c6313 with function and a written functional axiom at every instance of the conversion.
+#   SortW still supplies no width, so kk:t823-mint-no-width (4) gives no hook sentence.
+#   The axiom instantiates at SortW by kk:t454-sort-parametric-hook-signature (3).
+#   It gives the conversion of 5 exactly one value even here, as in t823 (5).
+#   The constructor c has one value at that element and is apart from go by the written sentences.
+#   Hence the single step must take go to that element of c's image, which is final by kk:t06-final-configuration.
+#   The application itself names the value in each model. The choice between two successors used at c6313 is impossible.
+
+[inputs]
+DEF = { "$file" = "c8943-burnmisc-widthless-count.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "N1C-T405-NO-WIDTH-NON-FUNCTION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblInt2MInt\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortW\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

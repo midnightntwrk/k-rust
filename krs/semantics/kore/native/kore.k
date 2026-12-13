@@ -10062,8 +10062,67 @@ module KORE-NATIVE
   rule totalPath(Cx, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)), X:KoreElemVar)
     => oneValueAt(cxFa(Cx), F, Ss) ==K noWhy andThenBool totalPath(Cx, P, X)
   rule totalPath(_, _, _) => false [owise]
-  rule <k> prepared(stopWith(A:Answer), _, _) => .K </k>
-       <answer> _ => A </answer>
+  rule <k> prepared(stopWith(A:Answer), Cx, P:KorePattern) => .K </k>
+       <answer> _ => paramEnd(A, Cx, So, St, Hs, P) </answer>
+       <sorts> So </sorts>
+       <stated> St </stated>
+       <rules> Hs </rules>
+  // t423 (7), as at setVarEnd. A widthless MINT.integer instance
+  // carries no hook sentence (t823 (4)). With only its hook and no
+  // sentence applying it, its image at an Int may contain two elements.
+  // Check the whole context for the two-model witness. The other
+  // symbols are free tree constructors at the plain state sort, and
+  // every theory axiom is true of those trees (K224's complete covers
+  // and tree facts). No other symbol can bound the widthless carrier.
+  // Give it two elements u,v, and take the state carrier to be the
+  // finite trees over them. The single ground rule permits choosing
+  // just C(u) or just C(v) from the source, by t02 (3). These distinct
+  // trees are final since the source is a constant. Every symbol has
+  // the same interpretation in both models, so no finals list works.
+  syntax Answer ::= paramEnd(Answer, Ctx, Map, List, List, KorePattern) [function, total, symbol(paramEnd)]
+  rule paramEnd(unsupported(T), Cx, So, St, ListItem(heldRule(.KoreSortVars, S:KoreSort,
+          `kore'App`(B:KoreSymbolId, .KoreSorts, .KorePatterns),
+          `kore'App`(C:KoreSymbolId, .KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)), As)),
+          `kore'App`(B, .KoreSorts, .KorePatterns))
+    => undetermined(heldEntry())
+    requires T ==String ticketParam() andBool B =/=K C andBool nameAttrsOnly(As) andBool appSortFree(cxAt(Cx), So, S)
+      andBool noWidthApp(cxSy(Cx), cxAt(Cx), P)
+      andBool widthPair(cxSy(Cx), cxAt(Cx), S, P, keptMemoOf(Cx), St)
+  rule paramEnd(A:Answer, _, _, _, _, _) => A [owise]
+  syntax Bool ::= widthPair(Map, Map, KoreSort, KorePattern, KeptMemo, List) [function, total, symbol(widthPair)]
+                | widthHead(KItem) [function, total, symbol(widthHead)]
+                | widthTrees(Map, Map, KoreSort, KoreSort, KoreSymbolId, Set, List) [function, total, symbol(widthTrees)]
+                | widthFacts(List, List, KoreSymbolId) [function, total, symbol(widthFacts)]
+                | widthAttrs(List, Bool) [function, total, symbol(widthAttrs)]
+  rule widthPair(Sy, At, S:KoreSort, `kore'App`(H:KoreSymbolId, `kore'Sorts`(W:KoreSort, .KoreSorts),
+         `kore'Patterns`(\dv { I:KoreSort } ( L:KoreString ), .KorePatterns)), keptMemo(Fs:Set, Ws:List, _), St)
+    => hookOf(At, H) ==String "MINT.integer" andBool widthHead(Sy:Map [ H ] orDefault H)
+      andBool widthAttrs(attrsAt(At, H), true) andBool litWhy(litOf(At, I, L)) ==K noWhy
+      andBool widthTrees(Sy, At, S, instResult(Sy:Map [ H ] orDefault H, `kore'Sorts`(W, .KoreSorts)), H, Fs, symIds(At))
+      andBool widthFacts(St, Ws, H)
+  rule widthPair(_, _, _, _, _, _) => false [owise]
+  // t400 excludes a hooked-symbol. An ordinary symbol with the same
+  // attribute can have a count of its own.
+  rule widthHead(sym(_, _, _, true)) => true
+  rule widthHead(_) => false [owise]
+  rule widthTrees(_, _, _, _, _, _, .List) => true
+  rule widthTrees(Sy, At, S:KoreSort, M:KoreSort, H:KoreSymbolId, Fs, ListItem(F:KoreSymbolId) L)
+    => (F ==K H orBool (F in Fs andBool symHas(At, F, #token("constructor", "KoreId"))
+          andBool (svDeclIs(Sy, F, sym(.KoreSortVars, .KoreSorts, S, false))
+           orBool svDeclIs(Sy, F, sym(.KoreSortVars, `kore'Sorts`(M, .KoreSorts), S, false)))
+          andBool widthAttrs(attrsAt(At, F), false))) andBool widthTrees(Sy, At, S, M, H, Fs, L)
+  rule widthTrees(_, _, _, _, _, _, _) => false [owise]
+  rule widthFacts(.List, _, _) => true
+  rule widthFacts(ListItem(stated(_, P:KorePattern, As)) L, Ws, H:KoreSymbolId)
+    => keptForm(Ws, P, H) andBool notBool H in symsList(P) andBool widthAttrs(As, false) andBool widthFacts(L, Ws, H)
+  rule widthFacts(_, _, _) => false [owise]
+  rule widthAttrs(.List, _) => true
+  rule widthAttrs(ListItem(A:KoreApp) L, Hook)
+    => (nameAttrsOnly(ListItem(A)) orBool (Hook andBool attrNamed(A, #token("hook", "KoreId")))
+        orBool (notBool Hook andBool (attrNamed(A, #token("constructor", "KoreId"))
+          orBool attrNamed(A, #token("functional", "KoreId")) orBool attrNamed(A, #token("injective", "KoreId")))))
+       andBool widthAttrs(L, Hook)
+  rule widthAttrs(_, _) => false [owise]
   // A free set variable section 2a leaves in place: its ticket, or t423 (7)'s undetermined where
   // setVarEnd shows the pair (section 2a, rule [t411-rhs-undetermined]); the start is read here.
   rule <k> prepared(setVarStop(Rs), _, P:KorePattern) => .K </k>
@@ -19525,6 +19584,35 @@ module KORE-NATIVE
   // are read: a covered symbol's written \equals that is no equation axiom is not (a limit).
   syntax EvRes ::= linkRest(Ctx, KoreSymbolId, EvRes)  [function, total, symbol(linkRest)]
                  | linkRestBy(Bool, EvRes)             [function, total, symbol(linkRestBy)]
+  // t13, covered members of C. At a singleton constant A the valuation
+  // X := its element satisfies X in A. A sole equation with exactly
+  // that premise, F(X) = G(X), equates the two value sets in every
+  // model. Starting at a covered F therefore proves one value all
+  // the way to the requested application. The symbol closure alone
+  // never proves this. Read only normalized theory equations, with
+  // no priority competitor, extra conjunct, ensures or change of
+  // argument. All heads are monomorphic. Stop on revisiting a head,
+  // since every edge preserves this same argument.
+  rule linkRest(Cx, F:KoreSymbolId, evNeeds(pResid(`kore'App`(F, .KoreSorts,
+          `kore'Patterns`(`kore'App`(A:KoreSymbolId, .KoreSorts, .KorePatterns), .KorePatterns))), ListItem(resUnknown)))
+    => residual(F, `kore'Patterns`(`kore'App`(A, .KoreSorts, .KorePatterns), .KorePatterns), resUnnamed)
+    requires linkReach(Cx, F) andBool ctorSym(cxSy(Cx), cxAt(Cx), A) andBool oneValueWhy(cxFa(Cx), A) ==K noWhy
+      andBool linkRootsAt(Cx, F, A, symIds(cxAt(Cx))) [priority(40)]
+  syntax Bool ::= linkRootsAt(Ctx, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(linkRootsAt)]
+                | linkPathAt(Ctx, KoreSymbolId, KoreSymbolId, List, Set) [function, total, symbol(linkPathAt)]
+  rule linkRootsAt(_, _, _, .List) => false
+  rule linkRootsAt(Cx, F:KoreSymbolId, A:KoreSymbolId, ListItem(H:KoreSymbolId) L)
+    => (fnSym(cxSy(Cx), cxAt(Cx), H) andBool oneValueWhy(cxFa(Cx), H) ==K noWhy
+        andBool linkPathAt(Cx, F, A, cxEqs(Cx, H), SetItem(symString(H))))
+       orBool linkRootsAt(Cx, F, A, L)
+  rule linkRootsAt(_, _, _, _) => false [owise]
+  rule linkPathAt(Cx, F:KoreSymbolId, A:KoreSymbolId,
+         ListItem(eqn(_, _, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), .KorePatterns),
+           \in { S , _:KoreSort } ( `kore'ElemVar`(X, S) , `kore'App`(A, .KoreSorts, .KorePatterns) ),
+           `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X, S), .KorePatterns)), _)), Seen)
+    => F ==K G orBool linkPathAt(Cx, F, A, cxEqs(Cx, G), Seen SetItem(symString(G)))
+    requires fnSym(cxSy(Cx), cxAt(Cx), G) andBool notBool symString(G) in Seen
+  rule linkPathAt(_, _, _, _, _) => false [owise]
   rule linkRest(Cx, F:KoreSymbolId, evNeeds(pResid(P:KorePattern), ListItem(resUnknown)))
     => linkRestBy(linkReach(Cx, F), evNeeds(pResid(P), ListItem(resUnknown)))
   rule linkRest(_, _, E) => E [owise]
@@ -26154,6 +26242,7 @@ module KORE-NATIVE
   // gives one string no sentence names. A decimal's class under t795's other readings would need the
   // datum (RULINGS-NEEDED, POSTJSON).
   rule [t795-json2string-thin-format-literal]: jsonLit(At, A:KoreSort, dvLitFloat(fSome(T))) => jNon requires domainSort(At, A, "FLOAT.Float") andBool T ==String ticketFloatFormat()
+  rule jsonLit(At, A:KoreSort, dvLitFloat(fThin(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
   rule jsonLit(_, _, _) => jOut [owise]   // fMaybe, a past-range literal under t90's rest (fSome of ticketFloatRange), or no literal of the sort's domain
   // The argument read, and the value.
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
@@ -30580,6 +30669,45 @@ module KORE-NATIVE
                  | queryBy(String, Ctx, KoreSymbolId, DecsV)                             [function, total, symbol(queryBy)]
                  | queryVal(String, Ctx, Facts, KoreSort, List)                          [function, total, symbol(queryVal)]
   rule queryAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  // t503 (2) and t34 (3). Size consumes the selected items directly.
+  // Both hooks must be plain at their library signatures. decsJoin
+  // requires two sets, including the disjointness checks on concat.
+  // Require one value for EVERY item in both lists before discarding
+  // either list. With an empty argument the size need not exist, and
+  // a multi-valued item could give a different size at each choice.
+  // Use no residual assumptions. On any missing proof keep the
+  // ordinary evaluation, including its conditions and writer tickets.
+  rule queryAt("SET.size", true, Cx, Sg, Stk, Th, F:KoreSymbolId,
+               `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), .KorePatterns))
+    => diffSize(Cx, Sg, Stk, Th, F, G, Ps, decsJoin(decsOf(csigArgs(cSigOf("SET.difference")), Cx, Sg, Stk, Th, Ps)))
+    requires hookOf(cxAt(Cx), G) ==String "SET.difference" andBool plainHook(Cx, G)
+     andBool c1Sig(cxSy(Cx), cxAt(Cx), cxSy(Cx)[G] orDefault G, cSigOf("SET.difference"))
+     andBool c1Sig(cxSy(Cx), cxAt(Cx), cxSy(Cx)[F] orDefault F, cSigOf("SET.size")) [priority(40)]
+  syntax EvRes ::= diffSize(Ctx, Map, List, Map, KoreSymbolId, KoreSymbolId, KorePatterns, DecsV) [function, total, symbol(diffSize)]
+                 | selectedSize(Ctx, KoreSymbolId, Sel) [function, total, symbol(selectedSize)]
+  rule diffSize(Cx, _, _, _, F:KoreSymbolId, _, _, dsItems(ListItem(A:List) ListItem(B:List)))
+    => selectedSize(Cx, F, setDiff(cxFa(Cx), A, B))
+    requires singleSetItems(cxFa(Cx), A B)
+  // Ground singleton terms only. A symbol's count bounds its
+  // application to elements, so prove the premise recursively.
+  syntax Bool ::= singleSetItems(Facts, List) [function, total, symbol(singleSetItems)]
+                | singleSetTerm(Facts, KorePattern) [function, total, symbol(singleSetTerm)]
+                | singleSetArgs(Facts, KorePatterns) [function, total, symbol(singleSetArgs)]
+  rule singleSetItems(_, .List) => true
+  rule singleSetItems(Fa, ListItem(P:KorePattern) L) => singleSetTerm(Fa, P) andBool singleSetItems(Fa, L)
+  rule singleSetItems(_, _) => false [owise]
+  rule singleSetTerm(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString )) => litWhy(litOf(At, S, L)) ==K noWhy
+  rule singleSetTerm(Fa, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => oneValueWhy(Fa, F) ==K noWhy andBool singleSetArgs(Fa, Ps)
+  rule singleSetTerm(_, _) => false [owise]
+  rule singleSetArgs(_, .KorePatterns) => true
+  rule singleSetArgs(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => singleSetTerm(Fa, P) andBool singleSetArgs(Fa, Ps)
+  rule diffSize(Cx, Sg, Stk, Th, F:KoreSymbolId, G:KoreSymbolId, Ps:KorePatterns, _)
+    => queryDecs("SET.size", Cx, Sg, F, ListItem(dec(collSet, Cx, Sg, Stk, Th, `kore'App`(G, .KoreSorts, Ps)))) [owise]
+  rule selectedSize(Cx, F:KoreSymbolId, selOk(L))
+    => queryVal("SET.size", Cx, cxFa(Cx), resultAt(cxSy(Cx), F), ListItem(L))
+  rule selectedSize(_, _, selStop(why(A:Answer))) => evStop(A)
+  rule selectedSize(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   rule queryAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryDecs(H, Cx, Sg, F, decsOf(csigArgs(cSigOf(H)), Cx, Sg, Stk, Th, Ps))
   rule queryDecs(H, Cx, Sg, F:KoreSymbolId, Ds)
     => collChecked(cxFa(Cx), Sg, queryItems(decsJoin(Ds)), decsResids(cxAt(Cx), Sg, Ds), queryBy(H, Cx, F, decsJoin(Ds)))
@@ -30598,7 +30726,9 @@ module KORE-NATIVE
   rule [t502-map-update-all]: queryVal("MAP.updateAll", Cx, Fa, R:KoreSort, ListItem(M1:List) ListItem(M2:List))
     => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M1, keysOf(collMap, M2)), M2)
   rule [t503-set-difference]: queryVal("SET.difference", Cx, Fa, R:KoreSort, ListItem(S1:List) ListItem(S2:List))
-    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S1, S2), .List)
+    => selOut(Cx, collSet, R, setDiff(Fa, S1, S2), .List)
+  syntax Sel ::= setDiff(Facts, List, List) [function, total, symbol(setDiff)]
+  rule setDiff(Fa, S1, S2) => qSelect(Fa, qItemIn, false, S1, S2)
   rule [t503-set-intersection]: queryVal("SET.intersection", Cx, Fa, R:KoreSort, ListItem(S1:List) ListItem(S2:List))
     => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, true, S1, S2), .List)
   // FEED2: S1 |Set S2, the set of the items of either, each once, a value at every two sets, sets with an
@@ -33412,6 +33542,7 @@ module KORE-NATIVE
                 | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
                 | fSome(String)  [symbol(fSome)]
+                | fThin(Bool, Int, Int) [symbol(fThin)] // finite p1xM, sign, M, exponent code (0 for zero)
                 | fMaybe(String) [symbol(fMaybe)]
                 | fOvf(Bool, Int, Int, Int, Int)  [symbol(fOvf)]   // a literal at or above its format's overflow threshold: negative, its format (t90's overflow-to-infinity), its rational's digits D and exponent of ten X (the writer's, fOvfText)
   syntax HVal ::= hFl(FDat)          [symbol(hFl)]         // an argument, as read
@@ -33435,6 +33566,7 @@ module KORE-NATIVE
   rule fArg(fNaN(N, M)) => fNaN(N, M)
   rule fArg(fInf(Neg, N, M)) => fInf(Neg, N, M)
   rule fArg(fSome(T)) => fSome(T)
+  rule fArg(fThin(_, _, _)) => fSome(ticketFloatFormat())
   rule fArg(fMaybe(T)) => fMaybe(T)
   rule fArg(fOvf(Neg, N, M, _, _)) => fInf(Neg, N, M)
   // A Float literal is one element where its value is stated (fVal); a literal kore.k does not
@@ -33488,6 +33620,7 @@ module KORE-NATIVE
   // What needs the datum (a hook, a match of two such literals) keeps the format's ticket. Alternative:
   // the probe t90-uncomputed-literal-ticketed (c5666, past the flow's work budget; FLOW.toml waives it).
   rule [t141-thin-format-literal-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatFormat()
+  rule litWhy(dvLitFloat(fThin(_, _, _))) => noWhy
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
   // A match with a token Infinity or a past-range literal under the reading rest (fSome of
   // ticketFloatRange) on either side: undecided, that literal's ticket against the other operand's (as
@@ -33580,12 +33713,13 @@ module KORE-NATIVE
   // whether they are one is open too.
   rule dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))
     requires A ==String ticketFloatRange() andBool B ==String ticketFloatRange() [priority(39)]
-  // Two literals of formats with a field of 1 (fSome of ticketFloatFormat), of different texts
-  // (DEEPREVIEW K147): each names one datum of its format (kk:t141-float-thin-formats, settled: a
-  // literal at such a format has a value, NaN and Infinity have literals there), and the reader keeps
-  // none of value, sign, format or NaN-ness, so whether the two are one element (1.0p1x8 against
-  // 1.00p1x8) or apart (1.0p1x2 against NaNp1x2, 1.0p1x8 against 0.0p1x8 or 1.0p1x9) is not computed:
-  // the format's ticket, as rule [t141-thin-format-literal-one-value]'s comment states, never matched.
+  // t141 and t525 (3). The finite p1xM data below have no trailing bits.
+  // The sign, format and exponent code therefore determine the datum in every model.
+  // fSome may hide the very same datum, so keep the ticket in either order.
+  rule dvMatchBy(false, dvLitFloat(fThin(S, M, E)), dvLitFloat(fThin(T, N, F)))
+    => #if (S ==Bool T) andBool M ==Int N andBool E ==Int F #then matched(.Map) #else apart #fi [priority(39)]
+  rule dvMatchBy(false, dvLitFloat(fThin(_, _, _)), dvLitFloat(fSome(T))) => undecided(unsupported(T)) [priority(39)]
+  rule dvMatchBy(false, dvLitFloat(fSome(T)), dvLitFloat(fThin(_, _, _))) => undecided(unsupported(T)) [priority(39)]
   rule [t141-thin-format-pair-undecided]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatFormat()))
     requires A ==String ticketFloatFormat() andBool B ==String ticketFloatFormat() [priority(39)]
   syntax Bool ::= isFRange(FDat) [function, total, symbol(isFRange)]
@@ -33680,6 +33814,7 @@ module KORE-NATIVE
   rule fTk(fNaN(_, _)) => ticketFloatNaN()
   rule fTk(fInf(_, _, _)) => ticketFloatInfinity()
   rule fTk(fSome(T)) => T
+  rule fTk(fThin(_, _, _)) => ticketFloatFormat()
   rule fTk(fMaybe(T)) => T
   rule fTk(fOvf(_, _, _, _, _)) => ""
   // A NaN literal as one operand of two, the other a datum kore.k holds as one element: a number, a NaN
@@ -33944,7 +34079,36 @@ module KORE-NATIVE
   syntax FDat ::= fDecAt(String, Bool, Int, Int, Int, Int) [function, total, symbol(fDecAt)]   // the format's ticket, negative, D, X, N, M
                 | fNum(FCls, Bool, Int, Int, Int, Int)     [function, total, symbol(fNum)]
   rule fDec(Neg, D, X, N, M) => dvLitFloat(fDecAt(fFmtTk(N, M), Neg, D, X, N, M))
-  rule fDecAt(T, _, _, _, _, _) => fTkDat(T) requires notBool T ==String ""
+  rule fDecAt(T, Neg, D, X, N, M) => fThinDec(Neg, D, X, M)
+    requires T =/=String "" andBool thinBox(D, X, N, M)
+  rule fDecAt(T, _, D, X, N, M) => fTkDat(T) requires T =/=String "" andBool notBool thinBox(D, X, N, M)
+  // t525 (3), ieee-encoding. With one precision bit and M >= 2, the
+  // positive finite values are exactly 2^e at codes e + emax from
+  // 1 through 2*emax. Keep the host Float out of this comparison.
+  // Bound each integer operand well within hostIntBits even after
+  // scaling by 2^emax and multiplying by the denominator (M <= 17).
+  syntax Bool ::= thinBox(Int, Int, Int, Int) [function, total, symbol(thinBox)]
+  rule [t525-thin-decimal-ieee-encoding]: thinBox(D, X, N, M) => N ==Int 1 andBool M >=Int 2 andBool M <=Int 17
+    andBool absInt(X) <=Int 65536 andBool lengthString(Int2String(D)) <=Int 65536
+  syntax FDat ::= fThinDec(Bool, Int, Int, Int) [function, total, symbol(fThinDec)]
+                | fThinQ(Bool, Int, Int, Int) [function, total, symbol(fThinQ)]
+                | fThinAt(FCls, Bool, Int, Int, Int) [function, total, symbol(fThinAt)]
+                | fThinZero(Bool, Int) [function, total, symbol(fThinZero)]
+  rule fThinDec(Neg, D, _, M) => fThinZero(Neg, M) requires D ==Int 0
+  rule fThinDec(Neg, D, X, M) => fThinQ(Neg, D *Int (10 ^Int X), 1, M) requires D >Int 0 andBool X >=Int 0
+  rule fThinDec(Neg, D, X, M) => fThinQ(Neg, D, 10 ^Int (0 -Int X), M) requires D >Int 0 andBool X <Int 0
+  rule fThinQ(Neg, A, B, M) => fThinAt(fClassQ(A, B, 1, M), Neg, A, B, M)
+  // t290's written sign distinguishes the two zeros, including underflow.
+  rule [t290-thin-written-sign]: fThinZero(Neg, M) => fThin(Neg, M, 0)
+  rule fThinAt(fcZero, Neg, _, _, M) => fThinZero(Neg, M)
+  // t90 (2). Above half the least datum and below overflow, with
+  // ties excluded, q rounds uniquely to S * 2^U. S is 1 or 2,
+  // so the exponent is U + S - 1 even across a power of two.
+  syntax FDat ::= fThinU(Bool, Int, Int, Int, Int) [function, total, symbol(fThinU)]
+  rule fThinAt(C, Neg, A, B, M) => fThinU(Neg, A, B, M, maxInt(fLog2Q(A, B), fMinE(1, M)))
+    requires C ==K fcExact orBool C ==K fcInexact
+  rule fThinU(Neg, A, B, M, U) => fThin(Neg, M, fEmax(M) +Int U +Int fRound(A, B, U) -Int 1)
+  rule fThinAt(_, _, _, _, _) => fSome(ticketFloatFormat()) [owise]
   rule fDecAt(T, Neg, D, _, N, M) => fZeroLit(Neg, N, M) requires T ==String "" andBool D ==Int 0
   rule fDecAt(T, Neg, D, X, N, M) => fNum(fClass(D, X, N, M), Neg, D, X, N, M) requires T ==String "" andBool D >Int 0
   rule fNum(fcExact, Neg, D, X, N, M) => fVal(fBuild(Neg, D, X, N, M))
@@ -35603,6 +35767,7 @@ module KORE-NATIVE
   // (t470-string2float-nan-some-nan-taken).
   rule [t470-string2float-nan-literal]: fS2fDat(fNaN(N, M)) => hNaNLit(N, M)
   rule fS2fDat(fSome(T)) => hTicket(T)
+  rule fS2fDat(fThin(_, _, _)) => hTicket(ticketFloatFormat())
   rule fS2fDat(fMaybe(T)) => hTicket(T)
 
   // FLOATHOST (2026-11-29): floorFloat, ceilFloat, truncFloat, maxFloat, minFloat and rootFloat, which

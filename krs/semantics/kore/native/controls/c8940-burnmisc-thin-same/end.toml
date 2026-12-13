@@ -1,0 +1,11 @@
+module = "C-T141-THIN-PAIR-APART"
+argument = '''
+c6315 with a second spelling of one at the start.
+By kk:t90-float-literal-forms (1)-(2), 10 times ten to the minus one and 1 give the same rational.
+Both suffixes give the same format under kk:t141-float-thin-formats and kk:t726-float-precision-exponent-bits.
+Rounding the same input to the same format yields one datum even without choosing the finite data of the format.
+Thus the left side holds the start and the only step gives b.
+The written one-value and apartness sentences make b one element outside every k image, hence final by kk:t06-final-configuration.
+'''
+[[end]]
+finals = ['Lblb{}()']

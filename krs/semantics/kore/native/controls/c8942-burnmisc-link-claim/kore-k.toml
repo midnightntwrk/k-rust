@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c8942-burnmisc-link-claim.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   c6500 with simplification on the second link.
+#   Under kk:t217-simp-ens (4) the claim supplies no equation. Only h(a) is linked to the covered f(a).
+#   By kk:t13-fn-no-equation under rest, g(a) can be empty or a singleton, independently of h(a).
+#   Both choices satisfy the theory with the free constructor algebra and f and h constant at a.
+#   Where g(a) has an element, the two rules give d, final by written apartness.
+#   Where it has none, go has no successor and under applied-blocks is not final either.
+#   Thus kk:t423-unstated-fact-conditional-end gives d under the definedness of g(a).
+#   Closure-none and any-member separate the t13 readings. With closure-none, undefined-rhs-does-not-block instead leaves go final, separating the t03 readings.
+
+[inputs]
+DEF = { "$file" = "c8942-burnmisc-link-claim.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C6500-C11LAND-T13-UNWALKED-LINK-TWO-KEYS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

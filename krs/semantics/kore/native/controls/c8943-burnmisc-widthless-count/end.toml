@@ -1,0 +1,12 @@
+module = "N1C-T405-NO-WIDTH-NON-FUNCTION"
+argument = '''
+c6313 with function and a written functional axiom at every instance of the conversion.
+SortW still supplies no width, so kk:t823-mint-no-width (4) gives no hook sentence.
+The axiom instantiates at SortW by kk:t454-sort-parametric-hook-signature (3).
+It gives the conversion of 5 exactly one value even here, as in t823 (5).
+The constructor c has one value at that element and is apart from go by the written sentences.
+Hence the single step must take go to that element of c's image, which is final by kk:t06-final-configuration.
+The application itself names the value in each model. The choice between two successors used at c6313 is impossible.
+'''
+[[end]]
+finals = ['Lblc{}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5")))']
