@@ -6,7 +6,7 @@
 # why = "ticket-value": an outside or unjudged document whose end is value-bearing (TICKET_VALUE: finals, undetermined
 # or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every
 # other value and every other open set, whatever the baseline answers.
-# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 1052 (p3 349, ticket-value 703).
+# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: 1060 (p3 349, ticket-value 711).
 
 source = "native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside or unjudged, a value-bearing end: finals, undetermined or unwritable)"
 programs = [
@@ -1043,7 +1043,15 @@ programs = [
   { program = "native/controls/c9211-r13sound-constant-sibling/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c93-alias-capture-unread/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c930-kdnank-nan-spelling-keq/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c9300-r13det-held/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c9301-r13det-held-reprint/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c9302-r13det-image/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c9303-r13det-image-reprint/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c931-kdnank-nan-spelling-set/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c9310-r13det-divide/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c9311-r13det-held-start/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c9312-r13det-image-source/kore-k.toml", why = "ticket-value" },
+  { program = "native/controls/c9316-r13det-divide-fixed/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c932-kdnank-nan-spelling-map/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c950-kdunnamed-sign-of-neg-nan/kore-k.toml", why = "ticket-value" },
   { program = "native/controls/c951-kdunnamed-keq-neg-nan/kore-k.toml", why = "ticket-value" },
