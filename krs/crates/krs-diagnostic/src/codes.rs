@@ -111,6 +111,7 @@ register_codes! {
         REMOVED_FACET_KEY: "krs::plan::removed-facet-key" => "A definition facet uses the removed `root` or `syntax-root` key.",
         INVALID_INT_LITERALS: "krs::plan::invalid-int-literals" => "The package `int-literals` metadata is not \"signed\" or \"unsigned\".",
         INVALID_RAW_K_METADATA: "krs::plan::invalid-raw-k-metadata" => "The package `allow-raw-k` metadata is not a boolean, or `profile` is not \"standard\" or \"strict\".",
+        FACADE_MISMATCH: "krs::plan::facade-mismatch" [Environment] => "The collector or hook build resolved a different or duplicate `krs` or `krs-hooks` crate than the installed KRS tool.",
     }
     /// Diagnostics from canonical K emission.
     emit {

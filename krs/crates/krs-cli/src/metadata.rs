@@ -4,7 +4,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 /// The stable subset of `cargo metadata --format-version 1` used by KRS.
 #[derive(Clone, Debug, Deserialize)]
@@ -44,17 +45,103 @@ pub(crate) fn cargo_metadata(manifest: &Path) -> Result<CargoMetadata, CommandEr
 }
 
 /// [`cargo_metadata`] with Cargo's target directory set to `target` when one is given.
+///
+/// Isolates `Cargo.lock` into a temporary directory via `CARGO_RESOLVER_LOCKFILE_PATH` (unless
+/// the caller already set that variable) so read-only `krs` commands never mutate or create a
+/// `Cargo.lock` in the user's workspace.
 pub(crate) fn cargo_metadata_in(
     manifest: &Path,
     target: Option<&Path>,
 ) -> Result<CargoMetadata, CommandError> {
+    let mut command = crate::cargo::command_in(target);
+    command
+        .args(["metadata", "--format-version", "1", "--manifest-path"])
+        .arg(manifest);
+    let _lockfile_guard = if std::env::var_os("CARGO_RESOLVER_LOCKFILE_PATH")
+        .is_none_or(|value| value.is_empty())
+    {
+        let temp_dir = tempfile::Builder::new()
+            .prefix("krs-cargo-lock-")
+            .tempdir()
+            .map_err(|source| CommandError::Io {
+                path: std::env::temp_dir(),
+                source,
+            })?;
+        let workspace_root = locate_workspace_root(manifest);
+        let source_lock = workspace_root.join("Cargo.lock");
+        let scratch_lock = temp_dir.path().join("Cargo.lock");
+        if source_lock.is_file() {
+            let bytes = fs::read(&source_lock).map_err(|source| CommandError::Io {
+                path: source_lock.clone(),
+                source,
+            })?;
+            fs::write(&scratch_lock, bytes).map_err(|source| CommandError::Io {
+                path: scratch_lock.clone(),
+                source,
+            })?;
+        }
+        command.env("CARGO_RESOLVER_LOCKFILE_PATH", &scratch_lock);
+        Some(temp_dir)
+    } else {
+        None
+    };
+    let output = crate::process::run("Cargo metadata", &mut command)?;
+    CargoMetadata::from_json(&output.stdout).map_err(CommandError::Metadata)
+}
+
+/// Read-only workspace-member metadata (`cargo metadata --no-deps`), which never resolves
+/// external dependencies or touches `Cargo.lock`.
+pub(crate) fn cargo_metadata_no_deps(manifest: &Path) -> Result<CargoMetadata, CommandError> {
     let output = crate::process::run(
         "Cargo metadata",
-        crate::cargo::command_in(target)
-            .args(["metadata", "--format-version", "1", "--manifest-path"])
+        crate::cargo::command()
+            .args([
+                "metadata",
+                "--format-version",
+                "1",
+                "--no-deps",
+                "--manifest-path",
+            ])
             .arg(manifest),
     )?;
     CargoMetadata::from_json(&output.stdout).map_err(CommandError::Metadata)
+}
+
+/// Locates the Cargo workspace root for `manifest` via read-only `cargo locate-project`,
+/// falling back cleanly to `manifest`'s parent directory if lookup fails.
+fn locate_workspace_root(manifest: &Path) -> PathBuf {
+    let fallback = manifest
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf();
+    let Ok(output) = crate::cargo::command()
+        .args([
+            "locate-project",
+            "--workspace",
+            "--message-format",
+            "plain",
+            "--manifest-path",
+        ])
+        .arg(manifest)
+        .output()
+    else {
+        return fallback;
+    };
+    if !output.status.success() {
+        return fallback;
+    }
+    let Ok(text) = std::str::from_utf8(&output.stdout) else {
+        return fallback;
+    };
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return fallback;
+    }
+    Path::new(trimmed)
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map_or(fallback, Path::to_path_buf)
 }
 
 /// One package from a Cargo metadata document.
@@ -95,6 +182,9 @@ pub struct MetadataPackageDependency {
     /// Local rename in the dependent's `Cargo.toml`, if any.
     #[serde(default)]
     pub rename: Option<String>,
+    /// Registry or Git source URL declared on this dependency edge (`None` for local path dependencies).
+    #[serde(default)]
+    pub source: Option<String>,
     /// `None` for normal dependencies, `Some("dev")` / `Some("build")` otherwise.
     #[serde(default)]
     pub kind: Option<String>,

@@ -1,5 +1,6 @@
 use super::{ModuleSource, encoded_rustflags, normalized_seed_snapshot, strip_custom_sections};
-use std::collections::BTreeMap;
+use crate::plan::{PatchKey, RuntimePatches};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// A section of id `id` holding `payload`, its size written in `size` (so a test can pad it).
@@ -83,6 +84,8 @@ fn source<'a>(
         krs_hooks: Path::new("/krs/crates/krs-hooks"),
         entries,
         seed_lock,
+        patches: RuntimePatches::default(),
+        patched_to_path: BTreeSet::new(),
     }
 }
 
@@ -317,7 +320,9 @@ name = "unrelated-member"
 version = "0.1.0"
 "#;
 
-    let initial = normalized_seed_snapshot(wrapper_lock, seed_initial).expect("initial snapshot");
+    let no_patches = BTreeSet::new();
+    let initial =
+        normalized_seed_snapshot(wrapper_lock, seed_initial, &no_patches).expect("initial snapshot");
 
     // Adding an unrelated workspace crate that introduces a second version of `syn` rewrites
     // `fixture-hooks`'s dependency entry from `"syn"` to `"syn 2.0.119"`, while leaving the
@@ -354,7 +359,7 @@ version = "0.2.0"
 dependencies = ["syn 1.0.109"]
 "#;
     assert_eq!(
-        normalized_seed_snapshot(wrapper_lock, seed_unrelated_multi_syn).as_deref(),
+        normalized_seed_snapshot(wrapper_lock, seed_unrelated_multi_syn, &no_patches).as_deref(),
         Some(initial.as_slice()),
         "unrelated workspace crate changes and multi-version syn disambiguation must not reseed"
     );
@@ -387,7 +392,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aaa"
 "#;
     assert_ne!(
-        normalized_seed_snapshot(wrapper_lock, seed_hook_new_dep).as_deref(),
+        normalized_seed_snapshot(wrapper_lock, seed_hook_new_dep, &no_patches).as_deref(),
         Some(initial.as_slice()),
         "new dependency on the hook crate must trigger a reseed"
     );
@@ -414,8 +419,176 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ccc"
 "#;
     assert_eq!(
-        normalized_seed_snapshot(wrapper_lock, seed_syn_bumped),
+        normalized_seed_snapshot(wrapper_lock, seed_syn_bumped, &no_patches),
         None,
         "bumping a transitive hook dependency must trigger a reseed"
+    );
+}
+
+#[test]
+fn wrapper_manifest_emits_patch_sections_only_when_non_empty() {
+    let entries = entries(&[("concat", "fixture_hooks::concat")]);
+    let plain = source(&entries, None).manifest();
+    assert!(!plain.contains("[patch."), "{plain}");
+
+    let mut patches = RuntimePatches::default();
+    patches
+        .tables
+        .entry(PatchKey::Url("https://github.com/org/k-rust".to_owned()))
+        .or_default()
+        .insert("krs-hooks".to_owned(), PathBuf::from("/krs/crates/krs-hooks"));
+    let patched = ModuleSource {
+        patches,
+        ..source(&entries, None)
+    }
+    .manifest();
+    assert!(
+        patched.contains(
+            "\n[patch.\"https://github.com/org/k-rust\"]\nkrs-hooks = { path = \"/krs/crates/krs-hooks\" }\n"
+        ),
+        "{patched}"
+    );
+}
+
+#[test]
+fn normalized_seed_snapshot_keeps_cache_valid_for_patched_to_path_crates() {
+    // `wrapper/Cargo.lock` resolves `krs-hooks` and `k-rust-hooks` as local path crates
+    // (`source = None`) because `[patch.*]` redirected them, while `syn` stays on crates.io.
+    let wrapper_lock = br#"
+version = 4
+
+[[package]]
+name = "krs-hook-module"
+version = "0.0.0"
+dependencies = ["fixture-hooks", "krs-hooks"]
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["krs-hooks", "syn"]
+
+[[package]]
+name = "krs-hooks"
+version = "0.1.0"
+dependencies = ["k-rust-hooks"]
+
+[[package]]
+name = "k-rust-hooks"
+version = "0.1.0"
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa"
+"#;
+
+    // The user workspace's `Cargo.lock` pins `krs-hooks` and `k-rust-hooks` from git.
+    let seed_initial = br#"
+version = 4
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["krs-hooks", "syn"]
+
+[[package]]
+name = "krs-hooks"
+version = "0.1.0"
+source = "git+https://github.com/org/k-rust?rev=aaaa#aaaa"
+dependencies = ["k-rust-hooks"]
+
+[[package]]
+name = "k-rust-hooks"
+version = "0.1.0"
+source = "git+https://github.com/org/k-rust?rev=aaaa#aaaa"
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa"
+"#;
+
+    // Without relaxation, the source mismatch (`None` vs `Some("git+...")`) returns `None`.
+    assert_eq!(
+        normalized_seed_snapshot(wrapper_lock, seed_initial, &BTreeSet::new()),
+        None
+    );
+
+    let patched: BTreeSet<String> = ["krs-hooks", "k-rust-hooks"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let initial = normalized_seed_snapshot(wrapper_lock, seed_initial, &patched)
+        .expect("patched-to-path crates must match seed git entries");
+
+    // Repeating with the same seed stays identical (no reseed).
+    assert_eq!(
+        normalized_seed_snapshot(wrapper_lock, seed_initial, &patched).as_deref(),
+        Some(initial.as_slice())
+    );
+
+    // Updating the git commit of `krs-hooks` in the user's seed changes the snapshot -> reseed.
+    let seed_updated_git = br#"
+version = 4
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["krs-hooks", "syn"]
+
+[[package]]
+name = "krs-hooks"
+version = "0.1.0"
+source = "git+https://github.com/org/k-rust?rev=bbbb#bbbb"
+dependencies = ["k-rust-hooks"]
+
+[[package]]
+name = "k-rust-hooks"
+version = "0.1.0"
+source = "git+https://github.com/org/k-rust?rev=bbbb#bbbb"
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaa"
+"#;
+    assert_ne!(
+        normalized_seed_snapshot(wrapper_lock, seed_updated_git, &patched).as_deref(),
+        Some(initial.as_slice()),
+        "updating the seed git commit must change the snapshot"
+    );
+
+    // Bumping a non-patched crate (`syn`) still invalidates (`None`) -> reseed.
+    let seed_syn_bumped = br#"
+version = 4
+
+[[package]]
+name = "fixture-hooks"
+version = "0.1.0"
+dependencies = ["krs-hooks", "syn"]
+
+[[package]]
+name = "krs-hooks"
+version = "0.1.0"
+source = "git+https://github.com/org/k-rust?rev=aaaa#aaaa"
+dependencies = ["k-rust-hooks"]
+
+[[package]]
+name = "k-rust-hooks"
+version = "0.1.0"
+source = "git+https://github.com/org/k-rust?rev=aaaa#aaaa"
+
+[[package]]
+name = "syn"
+version = "2.0.120"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ccc"
+"#;
+    assert_eq!(
+        normalized_seed_snapshot(wrapper_lock, seed_syn_bumped, &patched),
+        None
     );
 }

@@ -2,10 +2,11 @@
 
 use krs_cli::{
     CargoMetadata, CollectorPlan, CollectorRuntime, DefinitionRequest, FacetSelector,
-    GeneratedCollector, KrsCfg, PackageSelector, PlanningErrorKind, RegistrationMode,
+    GeneratedCollector, KrsCfg, PackageSelector, PlanningErrorKind, RegistrationMode, RuntimeCrate,
 };
 use krs_test_support::temp_dir;
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -61,6 +62,7 @@ fn production_collector_owns_the_complete_collection_entrypoint() {
         CollectorRuntime {
             host_manifest: PathBuf::from("/tool/krs/Cargo.toml"),
             collector_manifest: PathBuf::from("/tool/krs-collector/Cargo.toml"),
+            workspace_crates: BTreeMap::new(),
         },
     )
     .unwrap();
@@ -123,6 +125,7 @@ fn production_collector_owns_the_complete_collection_entrypoint() {
         CollectorRuntime {
             host_manifest: PathBuf::from("/tool/krs/Cargo.toml"),
             collector_manifest: PathBuf::from("/tool/krs-collector/Cargo.toml"),
+            workspace_crates: BTreeMap::new(),
         },
     )
     .unwrap();
@@ -164,6 +167,7 @@ fn assert_cargo_config(metadata: &CargoMetadata, generated: &GeneratedCollector)
         CollectorRuntime {
             host_manifest: PathBuf::from("/tool/krs/Cargo.toml"),
             collector_manifest: PathBuf::from("/tool/krs-collector/Cargo.toml"),
+            workspace_crates: BTreeMap::new(),
         },
     )
     .unwrap();
@@ -256,6 +260,7 @@ fn explicit_plan(metadata: &CargoMetadata) -> CollectorPlan {
         CollectorRuntime {
             host_manifest: PathBuf::from("/tool/krs/Cargo.toml"),
             collector_manifest: PathBuf::from("/tool/krs-collector/Cargo.toml"),
+            workspace_crates: BTreeMap::new(),
         },
     )
     .unwrap()
@@ -432,6 +437,7 @@ fn hooks_plan(metadata: &CargoMetadata) -> Result<CollectorPlan, krs_cli::Planni
         CollectorRuntime {
             host_manifest: PathBuf::from("/tool/krs/Cargo.toml"),
             collector_manifest: PathBuf::from("/tool/krs-collector/Cargo.toml"),
+            workspace_crates: BTreeMap::new(),
         },
     )
 }
@@ -601,4 +607,96 @@ fn a_krypto_hooks_crate_is_refused_by_the_plan() {
         hooks_plan(&metadata).unwrap_err().kind(),
         PlanningErrorKind::InvalidHooksMetadata
     );
+}
+
+#[test]
+fn production_collector_emits_patch_sections_for_git_and_registry_krs_deps() {
+    let language = "language 0.1.0 (path+file:///language)";
+    let facade = "krs 0.1.0 (git+https://github.com/org/k-rust?rev=deadbeef#deadbeef)";
+    let metadata = CargoMetadata::from_json(
+        &serde_json::to_vec(&json!({
+            "packages": [
+                {
+                    "id": language,
+                    "name": "language",
+                    "version": "0.1.0",
+                    "source": null,
+                    "manifest_path": "/language/Cargo.toml",
+                    "metadata": {
+                        "krs": {
+                            "k-namespace": "ORG-EXAMPLE-GIT-PATCH",
+                            "definitions": { "main": {} }
+                        }
+                    },
+                    "dependencies": [{
+                        "name": "krs",
+                        "rename": "k",
+                        "source": "git+https://github.com/org/k-rust?rev=deadbeef",
+                        "kind": null
+                    }],
+                    "targets": [{ "name": "language", "kind": ["lib"], "crate_types": ["lib"] }]
+                },
+                {
+                    "id": facade,
+                    "name": "krs",
+                    "version": "0.1.0",
+                    "source": "git+https://github.com/org/k-rust?rev=deadbeef#deadbeef",
+                    "manifest_path": "/cargo/git/krs/Cargo.toml",
+                    "dependencies": [],
+                    "targets": [{ "name": "krs", "kind": ["lib"], "crate_types": ["lib"] }]
+                }
+            ],
+            "resolve": {
+                "nodes": [
+                    {
+                        "id": language,
+                        "features": [],
+                        "dependencies": [facade],
+                        "deps": [{ "name": "k", "pkg": facade, "dep_kinds": [{ "kind": null }] }]
+                    },
+                    { "id": facade, "features": ["default", "inventory"], "dependencies": [] }
+                ]
+            },
+            "workspace_members": [language]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut workspace_crates = BTreeMap::new();
+    workspace_crates.insert(
+        "krs".to_owned(),
+        RuntimeCrate {
+            manifest_path: PathBuf::from("/tool/krs/Cargo.toml"),
+            version: "0.1.0".to_owned(),
+        },
+    );
+    let plan = CollectorPlan::resolve_definition(
+        &metadata,
+        &DefinitionRequest {
+            root: FacetSelector {
+                package: PackageSelector::Name("language".to_owned()),
+                definition: "main".to_owned(),
+            },
+            dependencies: Vec::new(),
+            host_target: "x86_64-unknown-linux-gnu".to_owned(),
+            cfg: Vec::new(),
+        },
+        CollectorRuntime {
+            host_manifest: PathBuf::from("/tool/krs/Cargo.toml"),
+            collector_manifest: PathBuf::from("/tool/krs-collector/Cargo.toml"),
+            workspace_crates,
+        },
+    )
+    .unwrap();
+
+    let generated = GeneratedCollector::from_plan(&plan).unwrap();
+    let manifest = String::from_utf8(generated.manifest).unwrap();
+    let selection = String::from_utf8(generated.canonical_selection).unwrap();
+    assert!(
+        manifest.contains(
+            "\n[patch.\"https://github.com/org/k-rust\"]\nkrs = { path = \"/tool/krs\" }\n"
+        ),
+        "{manifest}"
+    );
+    assert!(!selection.contains("/tool"), "{selection}");
 }

@@ -411,6 +411,15 @@ pub struct DefinitionRequest {
     pub cfg: Vec<KrsCfg>,
 }
 
+/// One workspace member crate of the installed KRS / `k-rust` Cargo workspace.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RuntimeCrate {
+    /// Path to the workspace member's `Cargo.toml`.
+    pub manifest_path: PathBuf,
+    /// Package version declared in that `Cargo.toml`.
+    pub version: String,
+}
+
 /// Manifests for the collector's KRS runtime dependencies.
 ///
 /// These paths are build-only inputs and are never included in the stable
@@ -421,6 +430,59 @@ pub struct CollectorRuntime {
     pub host_manifest: PathBuf,
     /// Manifest of the `krs-collector` crate.
     pub collector_manifest: PathBuf,
+    /// Workspace member crates of the installed `k-rust` workspace, keyed by Cargo package name.
+    pub workspace_crates: BTreeMap<String, RuntimeCrate>,
+}
+
+impl CollectorRuntime {
+    /// Returns the manifest path for `package_name` if it belongs to the installed KRS workspace.
+    #[must_use]
+    pub(crate) fn crate_manifest(&self, package_name: &str) -> Option<&Path> {
+        if let Some(entry) = self.workspace_crates.get(package_name) {
+            return Some(entry.manifest_path.as_path());
+        }
+        match package_name {
+            "krs" => Some(self.host_manifest.as_path()),
+            "krs-collector" => Some(self.collector_manifest.as_path()),
+            _ => None,
+        }
+    }
+
+    /// Whether `package_name` belongs to the installed KRS workspace.
+    #[must_use]
+    pub(crate) fn contains_crate(&self, package_name: &str) -> bool {
+        self.crate_manifest(package_name).is_some()
+    }
+}
+
+/// Normalized Cargo `[patch.<key>]` table header.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum PatchKey {
+    /// `[patch.crates-io]`
+    CratesIo,
+    /// `[patch."<url>"]`
+    Url(String),
+}
+
+/// Computed `[patch.*]` tables redirecting external references to `k-rust` workspace crates onto
+/// the installed KRS tool's local checkout.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct RuntimePatches {
+    /// Map from normalized `[patch.<key>]` table header to `(package_name -> local_crate_dir)`.
+    pub(crate) tables: BTreeMap<PatchKey, BTreeMap<String, PathBuf>>,
+}
+
+impl RuntimePatches {
+    #[must_use]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.tables.values().all(BTreeMap::is_empty)
+    }
+
+    pub(crate) fn patched_crate_names(&self) -> impl Iterator<Item = &str> {
+        self.tables
+            .values()
+            .flat_map(|entries| entries.keys().map(String::as_str))
+    }
 }
 
 /// How the generated production collector enumerates host descriptors.
@@ -547,6 +609,7 @@ pub(crate) enum CollectorKind {
     Production {
         runtime: CollectorRuntime,
         registration: RegistrationMode,
+        patches: RuntimePatches,
     },
 }
 
@@ -844,9 +907,16 @@ impl CollectorPlan {
             &request.cfg,
             None,
         )?;
+        let roots: Vec<&str> = selection
+            .facets
+            .iter()
+            .map(|facet| facet.cargo_package_id.as_str())
+            .collect();
+        let patches = extract_runtime_patches(metadata, &roots, &runtime, "krs")?;
         let plan = selection.into_plan(CollectorKind::Production {
             runtime,
             registration: RegistrationMode::Inventory,
+            patches,
         });
         plan.package_contexts()?;
         Ok(plan)
@@ -933,6 +1003,15 @@ impl CollectorPlan {
     #[must_use]
     pub const fn is_production(&self) -> bool {
         matches!(self.kind, CollectorKind::Production { .. })
+    }
+
+    /// The installed KRS runtime metadata for a production plan.
+    #[must_use]
+    pub(crate) const fn runtime(&self) -> Option<&CollectorRuntime> {
+        match &self.kind {
+            CollectorKind::EntryPoint { .. } => None,
+            CollectorKind::Production { runtime, .. } => Some(runtime),
+        }
     }
 
     /// The stable identity of the root facet's package, by which its descriptors are collected:
@@ -2364,6 +2443,9 @@ pub enum PlanningErrorKind {
     /// The package's `hooks` metadata is malformed, names the `krypto` crate or a reserved or
     /// shared namespace, or names no normal dependency of the package's library.
     InvalidHooksMetadata,
+    /// The collector or hook build resolved a different or duplicate `krs` or `krs-hooks`
+    /// package than the installed KRS tool.
+    FacadeMismatch,
 }
 
 /// A typed collector planning failure.
@@ -2420,6 +2502,7 @@ impl ToDiagnostic for PlanningError {
             PlanningErrorKind::InvalidRegistrationMode => codes::plan::INVALID_REGISTRATION_MODE,
             PlanningErrorKind::InventoryFeatureActive => codes::plan::INVENTORY_FEATURE_ACTIVE,
             PlanningErrorKind::UnregisteredKrsDependent => codes::plan::UNREGISTERED_KRS_DEPENDENT,
+            PlanningErrorKind::FacadeMismatch => codes::plan::FACADE_MISMATCH,
         };
         Diagnostic::error(code, self.to_string(), Location::None)
     }
@@ -2440,6 +2523,233 @@ pub(crate) fn manifest_directory(path: &Path) -> Result<&Path, PlanningError> {
             format!("manifest path `{}` has no parent directory", path.display()),
         )
     })
+}
+
+/// Canonicalizes `path` when it exists on disk, falling back to `path` as given (for synthetic
+/// test paths).
+#[must_use]
+pub(crate) fn normalize_manifest_path(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Normalizes a `cargo metadata` dependency `source` string into a Cargo `[patch.<key>]` table
+/// header.
+#[must_use]
+pub(crate) fn normalize_patch_source(raw_source: &str) -> Option<PatchKey> {
+    if let Some(rest) = raw_source.strip_prefix("git+") {
+        let without_frag = rest.split_once('#').map_or(rest, |(head, _)| head);
+        let without_query = without_frag
+            .split_once('?')
+            .map_or(without_frag, |(head, _)| head);
+        let mut url = without_query;
+        loop {
+            let next = url.trim_end_matches('/');
+            let next = next.strip_suffix(".git").unwrap_or(next);
+            if next.len() == url.len() {
+                break;
+            }
+            url = next;
+        }
+        if url.is_empty() {
+            return None;
+        }
+        return Some(PatchKey::Url(canonicalize_url_host(url)));
+    }
+    if let Some(url) = raw_source.strip_prefix("registry+") {
+        if url.is_empty() {
+            return None;
+        }
+        let canonical = canonicalize_url_host(url);
+        if canonical.trim_end_matches('/') == "https://github.com/rust-lang/crates.io-index" {
+            return Some(PatchKey::CratesIo);
+        }
+        return Some(PatchKey::Url(canonical));
+    }
+    if let Some(url) = raw_source.strip_prefix("sparse+") {
+        if url.is_empty() {
+            return None;
+        }
+        let canonical = canonicalize_url_host(url);
+        if canonical.trim_end_matches('/') == "https://index.crates.io" {
+            return Some(PatchKey::CratesIo);
+        }
+        return Some(PatchKey::Url(canonical));
+    }
+    None
+}
+
+fn canonicalize_url_host(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let scheme = scheme.to_ascii_lowercase();
+    if rest.starts_with('/') {
+        return format!("{scheme}://{rest}");
+    }
+    let (authority, tail) = rest
+        .find('/')
+        .map_or((rest, ""), |slash| (&rest[..slash], &rest[slash..]));
+    let authority = authority.rsplit_once('@').map_or_else(
+        || authority.to_ascii_lowercase(),
+        |(userinfo, host_port)| format!("{userinfo}@{}", host_port.to_ascii_lowercase()),
+    );
+    format!("{scheme}://{authority}{tail}")
+}
+
+/// Renders `[patch.<key>]` TOML sections for `patches`, or an empty string when `patches` is
+/// empty.
+#[must_use]
+pub(crate) fn render_patch_sections(patches: &RuntimePatches) -> String {
+    let mut output = String::new();
+    for (key, entries) in &patches.tables {
+        if entries.is_empty() {
+            continue;
+        }
+        output.push_str("\n[patch.");
+        match key {
+            PatchKey::CratesIo => output.push_str("crates-io"),
+            PatchKey::Url(url) => {
+                output.push_str(&toml_edit::Value::from(url.as_str()).to_string());
+            }
+        }
+        output.push_str("]\n");
+        for (package_name, directory) in entries {
+            output.push_str(package_name);
+            output.push_str(" = { path = ");
+            output.push_str(
+                &toml_edit::Value::from(directory.to_string_lossy().as_ref()).to_string(),
+            );
+            output.push_str(" }\n");
+        }
+    }
+    output
+}
+
+fn non_dev_dependency_ids(node: &MetadataNode) -> Vec<&str> {
+    if node.deps.is_empty() {
+        return node.dependencies.iter().map(String::as_str).collect();
+    }
+    node.deps
+        .iter()
+        .filter(|dep| {
+            dep.dep_kinds.is_empty()
+                || dep
+                    .dep_kinds
+                    .iter()
+                    .any(|kind| kind.kind.as_deref() != Some("dev"))
+        })
+        .map(|dep| dep.pkg.as_str())
+        .collect()
+}
+
+fn non_dev_closure<'a>(
+    roots: &[&str],
+    nodes: &BTreeMap<&'a str, &'a MetadataNode>,
+) -> BTreeSet<&'a str> {
+    let mut closure = BTreeSet::new();
+    let mut pending: Vec<&'a str> = roots
+        .iter()
+        .filter_map(|root| nodes.get_key_value(*root).map(|(key, _)| *key))
+        .collect();
+    while let Some(id) = pending.pop() {
+        if !closure.insert(id) {
+            continue;
+        }
+        if let Some(node) = nodes.get(id) {
+            pending.extend(non_dev_dependency_ids(node));
+        }
+    }
+    closure
+}
+
+/// Computes `[patch.*]` entries for the non-dev dependency closure rooted at `roots`, scanning
+/// only packages outside `runtime.workspace_crates` (boundary-only scan so internal path edges of
+/// patched `k-rust` crates never trigger unused-patch warnings).
+///
+/// Fails fast with [`PlanningErrorKind::FacadeMismatch`] if any non-runtime package depends on
+/// `facade_name` (`"krs"` or `"krs-hooks"`) via a local `path` dependency (`dep.source.is_none()`)
+/// whose resolved manifest differs from `runtime`'s manifest for `facade_name`.
+pub(crate) fn extract_runtime_patches(
+    metadata: &CargoMetadata,
+    roots: &[&str],
+    runtime: &CollectorRuntime,
+    facade_name: &str,
+) -> Result<RuntimePatches, PlanningError> {
+    let packages = package_map(metadata)?;
+    let nodes = node_map(metadata, &packages)?;
+    let closure = non_dev_closure(roots, &nodes);
+    let mut patches = RuntimePatches::default();
+
+    for id in closure {
+        let Some(package) = packages.get(id).copied() else {
+            continue;
+        };
+        if runtime.contains_crate(&package.name) {
+            continue;
+        }
+        let resolved_children: Vec<&MetadataPackage> = nodes
+            .get(id)
+            .map(|node| {
+                non_dev_dependency_ids(node)
+                    .into_iter()
+                    .filter_map(|child_id| packages.get(child_id).copied())
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        for dep in package.dependencies.iter().flatten() {
+            if dep.kind.as_deref() == Some("dev") {
+                continue;
+            }
+            let Some(runtime_manifest) = runtime.crate_manifest(&dep.name) else {
+                continue;
+            };
+            if dep.optional
+                && !resolved_children
+                    .iter()
+                    .any(|child| child.name == dep.name)
+            {
+                continue;
+            }
+            match &dep.source {
+                Some(raw_source) => {
+                    if let Some(patch_key) = normalize_patch_source(raw_source) {
+                        let directory = manifest_directory(runtime_manifest)?;
+                        patches
+                            .tables
+                            .entry(patch_key)
+                            .or_default()
+                            .insert(dep.name.clone(), directory.to_path_buf());
+                    }
+                }
+                None if dep.name == facade_name => {
+                    let expected = normalize_manifest_path(runtime_manifest);
+                    for child in resolved_children
+                        .iter()
+                        .filter(|child| child.name == facade_name && child.source.is_none())
+                    {
+                        let actual = normalize_manifest_path(Path::new(&child.manifest_path));
+                        if actual != expected {
+                            let expected_dir = expected.parent().unwrap_or(expected.as_path());
+                            return Err(PlanningError::new(
+                                PlanningErrorKind::FacadeMismatch,
+                                format!(
+                                    "package `{}` depends on `{facade_name}` via a local path (`{}`), which differs from the installed KRS tool's `{facade_name}` (`{}`); Cargo `[patch]` cannot override local path dependencies — point the path dependency to `{}` or depend on `{facade_name}` via git or a registry",
+                                    package.name,
+                                    actual.display(),
+                                    expected.display(),
+                                    expected_dir.display(),
+                                ),
+                            ));
+                        }
+                    }
+                }
+                None => {}
+            }
+        }
+    }
+
+    Ok(patches)
 }
 
 #[cfg(test)]
@@ -2649,5 +2959,192 @@ mod tests {
             "RESERVED_HOOK_NAMESPACES is sorted"
         );
         assert_eq!(reserved, derived);
+    }
+
+    #[test]
+    fn normalize_patch_source_handles_registries_and_deduplicates_git_urls() {
+        use super::{PatchKey, normalize_patch_source};
+
+        assert_eq!(
+            normalize_patch_source("registry+https://github.com/rust-lang/crates.io-index"),
+            Some(PatchKey::CratesIo)
+        );
+        assert_eq!(
+            normalize_patch_source("sparse+https://index.crates.io/"),
+            Some(PatchKey::CratesIo)
+        );
+        assert_eq!(
+            normalize_patch_source("git+https://github.com/org/k-rust?rev=deadbeef#deadbeef"),
+            Some(PatchKey::Url("https://github.com/org/k-rust".to_owned()))
+        );
+        assert_eq!(
+            normalize_patch_source("git+https://GitHub.COM/org/k-rust.git/?branch=main#012345"),
+            Some(PatchKey::Url("https://github.com/org/k-rust".to_owned()))
+        );
+        assert_eq!(
+            normalize_patch_source("git+file:///tmp/k-rust.git?branch=dev"),
+            Some(PatchKey::Url("file:///tmp/k-rust".to_owned()))
+        );
+        assert_eq!(
+            normalize_patch_source("registry+https://private.example/index"),
+            Some(PatchKey::Url("https://private.example/index".to_owned()))
+        );
+        assert_eq!(
+            normalize_patch_source("sparse+https://private.example/sparse/"),
+            Some(PatchKey::Url("https://private.example/sparse/".to_owned()))
+        );
+        assert_eq!(normalize_patch_source("path+file:///local/crate"), None);
+    }
+
+    fn test_runtime() -> super::CollectorRuntime {
+        let mut workspace_crates = std::collections::BTreeMap::new();
+        for (name, dir) in [
+            ("krs", "/tool/krs"),
+            ("krs-collector", "/tool/krs-collector"),
+            ("krs-macros", "/tool/krs-macros"),
+            ("krs-hooks", "/tool/krs-hooks"),
+            ("krs-ir", "/tool/krs-ir"),
+        ] {
+            workspace_crates.insert(
+                name.to_owned(),
+                super::RuntimeCrate {
+                    manifest_path: std::path::PathBuf::from(format!("{dir}/Cargo.toml")),
+                    version: "0.1.0".to_owned(),
+                },
+            );
+        }
+        super::CollectorRuntime {
+            host_manifest: std::path::PathBuf::from("/tool/krs/Cargo.toml"),
+            collector_manifest: std::path::PathBuf::from("/tool/krs-collector/Cargo.toml"),
+            workspace_crates,
+        }
+    }
+
+    fn boundary_test_metadata() -> crate::metadata::CargoMetadata {
+        let pkg = |id: &str, name: &str, source: Option<&str>, manifest: &str, deps: Value| {
+            json!({
+                "id": id, "name": name, "version": "0.1.0", "source": source,
+                "manifest_path": manifest, "dependencies": deps,
+                "targets": [{ "name": name.replace('-', "_"), "kind": ["lib"], "crate_types": ["lib"] }]
+            })
+        };
+        let edge = |name: &str, pkg: &str, kind: Option<&str>| {
+            json!({ "name": name, "pkg": pkg, "dep_kinds": [{ "kind": kind }] })
+        };
+        crate::metadata::CargoMetadata::from_json(
+            &serde_json::to_vec(&json!({
+                "packages": [
+                    pkg("lang", "lang", None, "/user/lang/Cargo.toml", json!([
+                        { "name": "krs", "source": "git+https://github.com/org/k-rust?rev=aaa", "kind": null },
+                        { "name": "helper", "source": null, "kind": null },
+                        { "name": "krs-ir", "source": "git+https://github.com/org/k-rust?rev=aaa", "kind": "dev" },
+                        { "name": "dev-only", "source": null, "kind": "dev" }
+                    ])),
+                    pkg("helper", "helper", None, "/user/helper/Cargo.toml", json!([
+                        { "name": "krs", "source": "git+https://GITHUB.COM/org/k-rust.git?branch=main", "kind": null },
+                        { "name": "krs-hooks", "source": "sparse+https://index.crates.io/", "kind": null }
+                    ])),
+                    pkg("dev-only", "dev-only", None, "/user/dev-only/Cargo.toml", json!([
+                        { "name": "krs-collector", "source": "git+https://github.com/org/k-rust?rev=aaa", "kind": null }
+                    ])),
+                    pkg("krs-git", "krs", Some("git+https://github.com/org/k-rust?rev=aaa#aaa"), "/cargo/git/krs/Cargo.toml", json!([
+                        { "name": "krs-macros", "source": "git+https://github.com/org/k-rust?rev=aaa", "kind": null }
+                    ])),
+                    pkg("krs-macros-git", "krs-macros", Some("git+https://github.com/org/k-rust?rev=aaa#aaa"), "/cargo/git/krs-macros/Cargo.toml", json!([])),
+                    pkg("krs-hooks-reg", "krs-hooks", Some("sparse+https://index.crates.io/"), "/cargo/reg/krs-hooks/Cargo.toml", json!([])),
+                    pkg("krs-collector-git", "krs-collector", Some("git+https://github.com/org/k-rust?rev=aaa#aaa"), "/cargo/git/krs-collector/Cargo.toml", json!([]))
+                ],
+                "resolve": {
+                    "nodes": [
+                        { "id": "lang", "features": [], "dependencies": ["krs-git", "helper", "dev-only"],
+                          "deps": [edge("krs", "krs-git", None), edge("helper", "helper", None), edge("dev_only", "dev-only", Some("dev"))] },
+                        { "id": "helper", "features": [], "dependencies": ["krs-git", "krs-hooks-reg"],
+                          "deps": [edge("krs", "krs-git", None), edge("krs_hooks", "krs-hooks-reg", None)] },
+                        { "id": "dev-only", "features": [], "dependencies": ["krs-collector-git"],
+                          "deps": [edge("krs_collector", "krs-collector-git", None)] },
+                        { "id": "krs-git", "features": [], "dependencies": ["krs-macros-git"],
+                          "deps": [edge("krs_macros", "krs-macros-git", None)] },
+                        { "id": "krs-macros-git", "features": [], "dependencies": [] },
+                        { "id": "krs-hooks-reg", "features": [], "dependencies": [] },
+                        { "id": "krs-collector-git", "features": [], "dependencies": [] }
+                    ]
+                },
+                "workspace_members": ["lang"]
+            }))
+            .unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn extract_runtime_patches_scans_boundary_only_and_filters_dev_deps() {
+        let metadata = boundary_test_metadata();
+        let patches =
+            super::extract_runtime_patches(&metadata, &["lang"], &test_runtime(), "krs").unwrap();
+        let rendered = super::render_patch_sections(&patches);
+        assert_eq!(
+            rendered,
+            concat!(
+                "\n[patch.crates-io]\n",
+                "krs-hooks = { path = \"/tool/krs-hooks\" }\n",
+                "\n[patch.\"https://github.com/org/k-rust\"]\n",
+                "krs = { path = \"/tool/krs\" }\n",
+            )
+        );
+        assert!(
+            !rendered.contains("krs-macros"),
+            "internal edge of krs must not be patched:\n{rendered}"
+        );
+        assert!(
+            !rendered.contains("krs-ir") && !rendered.contains("krs-collector"),
+            "dev dependencies must not be patched:\n{rendered}"
+        );
+    }
+
+    #[test]
+    fn extract_runtime_patches_rejects_conflicting_local_path_facade() {
+        let metadata = crate::metadata::CargoMetadata::from_json(
+            &serde_json::to_vec(&json!({
+                "packages": [
+                    {
+                        "id": "lang", "name": "lang", "version": "0.1.0", "source": null,
+                        "manifest_path": "/user/lang/Cargo.toml",
+                        "dependencies": [
+                            { "name": "krs", "source": null, "kind": null }
+                        ],
+                        "targets": [{ "name": "lang", "kind": ["lib"], "crate_types": ["lib"] }]
+                    },
+                    {
+                        "id": "krs-other", "name": "krs", "version": "0.1.0", "source": null,
+                        "manifest_path": "/other-checkout/krs/Cargo.toml",
+                        "dependencies": [],
+                        "targets": [{ "name": "krs", "kind": ["lib"], "crate_types": ["lib"] }]
+                    }
+                ],
+                "resolve": {
+                    "nodes": [
+                        {
+                            "id": "lang", "features": [],
+                            "dependencies": ["krs-other"],
+                            "deps": [{ "name": "krs", "pkg": "krs-other", "dep_kinds": [{ "kind": null }] }]
+                        },
+                        { "id": "krs-other", "features": [], "dependencies": [] }
+                    ]
+                },
+                "workspace_members": ["lang"]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let error =
+            super::extract_runtime_patches(&metadata, &["lang"], &test_runtime(), "krs")
+                .unwrap_err();
+        assert_eq!(error.kind(), PlanningErrorKind::FacadeMismatch);
+        assert!(
+            error.to_string().contains("/other-checkout/krs/Cargo.toml")
+                && error.to_string().contains("/tool/krs/Cargo.toml"),
+            "{error}"
+        );
     }
 }
