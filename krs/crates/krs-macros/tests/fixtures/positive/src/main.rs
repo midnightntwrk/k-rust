@@ -66,10 +66,6 @@ mod readable_imp_grammar {
         > left (And)
         > left (Or)
     )]
-    #[expect(
-        dead_code,
-        reason = "The compile fixture checks the authored surface without executing every declaration."
-    )]
     pub enum Op {
         #[language_host::syntax("-{value}")]
         #[language_host::strict]
@@ -161,10 +157,6 @@ mod readable_imp_grammar {
         stmt (Assign, IfThenElse, IfThen, While, Block, EmptyBlock)
         > right seq_stmt (Sequence)
     )]
-    #[expect(
-        dead_code,
-        reason = "The compile fixture checks the authored surface without executing every declaration."
-    )]
     pub enum StmtSyntax {
         #[language_host::syntax("{name} = {value};")]
         #[language_host::strict(value)]
@@ -207,10 +199,6 @@ mod readable_imp_grammar {
         pub env: Map<Id, Value>,
     }
 
-    #[expect(
-        dead_code,
-        reason = "The compile fixture checks the authored surface without executing every declaration."
-    )]
     impl ReadableRuleMachine {
         #[language_host::init]
         pub fn init(pgm: Stmt, env: Map<Id, Value>) -> Self {

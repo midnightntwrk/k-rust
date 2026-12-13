@@ -1,6 +1,6 @@
+#[allow(dead_code)]
 /// A read of an address the memory does not map is refused, with the address.
 #[doc(hidden)]
-#[allow(dead_code)]
 struct EndUnmappedRead {}
 const _: ::core::marker::PhantomData<::k::builtin::Bool> = ::core::marker::PhantomData;
 #[doc(hidden)]
@@ -259,8 +259,8 @@ fn __krs_constructor_grammar_bbfd055c9dc15dfd() -> ::core::result::Result<
     })
 }
 ::k::__register_host_descriptor!(__krs_constructor_grammar_bbfd055c9dc15dfd);
-#[doc(hidden)]
 #[allow(dead_code)]
+#[doc(hidden)]
 struct EndUnmappedReadReason {}
 const _: ::core::marker::PhantomData<Int> = ::core::marker::PhantomData;
 #[doc(hidden)]

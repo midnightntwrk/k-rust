@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub struct Boot {
     pub rom: k::Term<Int>,
 }
@@ -285,8 +286,8 @@ fn __krs_constructor_grammar_9cb10ca5007ba91c() -> ::core::result::Result<
     })
 }
 ::k::__register_host_descriptor!(__krs_constructor_grammar_9cb10ca5007ba91c);
-#[doc(hidden)]
 #[allow(dead_code)]
+#[doc(hidden)]
 pub struct EndBoot {
     pub head: ::k::Term<Start>,
 }
@@ -611,8 +612,8 @@ fn __krs_constructor_grammar_fd6b6336991eb84b() -> ::core::result::Result<
     })
 }
 ::k::__register_host_descriptor!(__krs_constructor_grammar_fd6b6336991eb84b);
-#[doc(hidden)]
 #[allow(dead_code)]
+#[doc(hidden)]
 pub struct EndBootReason {
     pub head: ::k::Term<Start>,
 }

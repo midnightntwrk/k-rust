@@ -1,11 +1,14 @@
+#[allow(dead_code)]
 pub enum LValSyntax {
     LvalDot { base: LVal, field: Id },
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_type_24038d7d5940332c() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<LValSyntax>()
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_family_sort_24038d7d5940332c() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<LVal>()
 }
@@ -15,6 +18,7 @@ struct __KrsEnumVariant_24038d7d5940332c_0;
 fn __krs_enum_variant_24038d7d5940332c_0() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<__KrsEnumVariant_24038d7d5940332c_0>()
 }
+#[allow(dead_code)]
 impl LValSyntax {
     #[doc(hidden)]
     #[allow(non_snake_case)]

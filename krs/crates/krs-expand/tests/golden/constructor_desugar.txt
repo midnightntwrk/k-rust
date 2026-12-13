@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub struct Skip;
 const _: ::core::marker::PhantomData<Stmt> = ::core::marker::PhantomData;
 #[doc(hidden)]

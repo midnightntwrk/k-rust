@@ -1,8 +1,10 @@
+#[allow(dead_code)]
 pub struct Store {
     pub env: k::configuration::Cell<
         k::builtin::Map<k::builtin::Id, Term<dyn ValueSort>>,
     >,
 }
+#[allow(dead_code)]
 impl Store {
     #[doc(hidden)]
     pub fn __krs_configuration_type_key() -> ::core::any::TypeId {

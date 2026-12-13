@@ -83,8 +83,6 @@ pub(super) fn enum_stand_in(
         .filter(|attribute| attribute.path().is_ident("doc") || is_cfg_attribute(attribute));
     let visibility = &item.vis;
     let name = &item.ident;
-    let dead_code =
-        (!matches!(item.vis, syn::Visibility::Public(_))).then(|| quote!(#[allow(dead_code)]));
     let mut variants = Vec::new();
     let mut markers = Vec::new();
     let mut rule_applications = Vec::new();
@@ -137,6 +135,7 @@ pub(super) fn enum_stand_in(
         quote! {
             #(#cfg)*
             #[doc(hidden)]
+            #[allow(dead_code)]
             pub trait #marker: #facade::KItemSort {}
 
             #(#cfg)*
@@ -145,7 +144,7 @@ pub(super) fn enum_stand_in(
     });
     quote! {
         #(#attributes)*
-        #dead_code
+        #[allow(dead_code)]
         #visibility enum #name {
             #(#variants,)*
         }
@@ -330,13 +329,10 @@ fn constructors_inner(
         )?);
     }
 
-    // If every variant is gated off by per-variant `#[cfg]`, these family-level
-    // key helpers have no active caller.
-    let key_helper_allow = has_variant_cfg.then(|| quote!(#[allow(dead_code)]));
     let open_sort_key = quote! {
         #(#cfg)*
         #[doc(hidden)]
-        #key_helper_allow
+        #[allow(dead_code)]
         fn #family_sort_key() -> ::core::any::TypeId {
             ::core::any::TypeId::of::<#outer_path>()
         }
@@ -359,19 +355,15 @@ fn constructors_inner(
         .map(|end| super::constructors::expand_end(env, end))
         .collect::<crate::Result<Vec<_>>>()?;
 
-    // Only K rules construct the variants of a family that is not `pub`, so
-    // rustc would report them as never constructed.
-    let dead_code =
-        (!matches!(item.vis, syn::Visibility::Public(_))).then(|| quote!(#[allow(dead_code)]));
-    let impl_dead_code = has_variant_cfg.then(|| dead_code.clone()).flatten();
-
+    // Only K rules construct an enum family's variants, and a `pub` enum inside
+    // a private module is still unreachable from the crate root.
     Ok(quote! {
-        #dead_code
+        #[allow(dead_code)]
         #item
 
         #(#cfg)*
         #[doc(hidden)]
-        #key_helper_allow
+        #[allow(dead_code)]
         fn #enum_key() -> ::core::any::TypeId {
             ::core::any::TypeId::of::<#enum_ident>()
         }
@@ -383,7 +375,7 @@ fn constructors_inner(
         #(#marker_types)*
 
         #(#cfg)*
-        #impl_dead_code
+        #[allow(dead_code)]
         impl #enum_ident {
             #(#associated_keys)*
         }

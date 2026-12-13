@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub type DollarId = k::builtin::Id;
 #[doc(hidden)]
 fn __krs_token_type_a4db976ae6eb0510() -> ::core::any::TypeId {

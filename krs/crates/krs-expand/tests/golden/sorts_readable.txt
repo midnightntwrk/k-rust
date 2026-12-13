@@ -4,8 +4,10 @@
     label = "`{Self}` is not declared below the K sort `ReadableExpr`",
     note = "a `k::sorts!` membership line (`impl ReadableExpr for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait ReadableExprSort {}
 #[doc = concat!("Symbolic term type generated for the `", "ReadableExpr", "` K sort.")]
+#[allow(dead_code)]
 pub type ReadableExpr = ::k::Term<dyn ReadableExprSort>;
 #[doc(hidden)]
 fn __krs_sort_type_565187d54f4138cb() -> ::core::any::TypeId {
@@ -307,8 +309,10 @@ fn __krs_subsort_descriptor_5f5f6b72735f6772616d6d61725f737562736f7274286d656d62
     label = "`{Self}` is not declared below the K sort `ReadableValue`",
     note = "a `k::sorts!` membership line (`impl ReadableValue for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait ReadableValueSort: ReadableExprSort + ::k::KResultSort {}
 #[doc = concat!("Symbolic term type generated for the `", "ReadableValue", "` K sort.")]
+#[allow(dead_code)]
 pub type ReadableValue = ::k::Term<dyn ReadableValueSort>;
 #[doc(hidden)]
 fn __krs_sort_type_055e4df68589a682() -> ::core::any::TypeId {
@@ -627,8 +631,10 @@ fn __krs_subsort_descriptor_5f5f6b72735f6772616d6d61725f737562736f7274286d656d62
     label = "`{Self}` is not declared below the K sort `DiamondTop`",
     note = "a `k::sorts!` membership line (`impl DiamondTop for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait DiamondTopSort {}
 #[doc = concat!("Symbolic term type generated for the `", "DiamondTop", "` K sort.")]
+#[allow(dead_code)]
 pub type DiamondTop = ::k::Term<dyn DiamondTopSort>;
 #[doc(hidden)]
 fn __krs_sort_type_a39f6dc1d44893ad() -> ::core::any::TypeId {
@@ -708,8 +714,10 @@ fn __krs_sort_descriptor_a39f6dc1d44893ad() -> ::core::result::Result<
     label = "`{Self}` is not declared below the K sort `DiamondLeft`",
     note = "a `k::sorts!` membership line (`impl DiamondLeft for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait DiamondLeftSort: DiamondTopSort {}
 #[doc = concat!("Symbolic term type generated for the `", "DiamondLeft", "` K sort.")]
+#[allow(dead_code)]
 pub type DiamondLeft = ::k::Term<dyn DiamondLeftSort>;
 #[doc(hidden)]
 fn __krs_sort_type_3d2b6e3da09d4920() -> ::core::any::TypeId {
@@ -804,8 +812,10 @@ fn __krs_sort_descriptor_3d2b6e3da09d4920() -> ::core::result::Result<
     label = "`{Self}` is not declared below the K sort `DiamondRight`",
     note = "a `k::sorts!` membership line (`impl DiamondRight for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait DiamondRightSort: DiamondTopSort {}
 #[doc = concat!("Symbolic term type generated for the `", "DiamondRight", "` K sort.")]
+#[allow(dead_code)]
 pub type DiamondRight = ::k::Term<dyn DiamondRightSort>;
 #[doc(hidden)]
 fn __krs_sort_type_6a7ca0e7c3857a9a() -> ::core::any::TypeId {
@@ -900,8 +910,10 @@ fn __krs_sort_descriptor_6a7ca0e7c3857a9a() -> ::core::result::Result<
     label = "`{Self}` is not declared below the K sort `Diamond`",
     note = "a `k::sorts!` membership line (`impl Diamond for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait DiamondSort: DiamondLeftSort + DiamondRightSort {}
 #[doc = concat!("Symbolic term type generated for the `", "Diamond", "` K sort.")]
+#[allow(dead_code)]
 pub type Diamond = ::k::Term<dyn DiamondSort>;
 #[doc(hidden)]
 fn __krs_sort_type_736b00612848daf9() -> ::core::any::TypeId {

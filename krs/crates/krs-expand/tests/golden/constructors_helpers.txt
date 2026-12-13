@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub enum StaticExpr {
     ZeroAlias(),
     Double { value: Expr },
@@ -5,10 +6,12 @@ pub enum StaticExpr {
     Block { body: Expr },
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_type_9a3492b649a1c632() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<StaticExpr>()
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_family_sort_9a3492b649a1c632() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<Expr>()
 }
@@ -39,6 +42,7 @@ struct __KrsEnumVariant_9a3492b649a1c632_3;
 fn __krs_enum_variant_9a3492b649a1c632_3() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<__KrsEnumVariant_9a3492b649a1c632_3>()
 }
+#[allow(dead_code)]
 impl StaticExpr {
     #[doc(hidden)]
     #[allow(non_snake_case)]

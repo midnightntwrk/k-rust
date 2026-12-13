@@ -1,4 +1,4 @@
-#[allow(clippy::must_use_candidate, clippy::needless_pass_by_value)]
+#[allow(dead_code, clippy::must_use_candidate, clippy::needless_pass_by_value)]
 pub fn init(ready: Bool, cap: Int) -> Self {
     Self {
         k: {
@@ -36,6 +36,7 @@ fn __krs_rule_application_0751e58e4f14c526_2() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<::k::builtin::int::max>()
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 pub(crate) fn __krs_initializer_payload<R>(
     __krs_configuration: impl ::core::ops::FnOnce(&'static str, ::k::__KrsSlots<'_>) -> R,
 ) -> ::core::result::Result<(R, ::k::HostProvenance), ::k::HostProvenanceError> {

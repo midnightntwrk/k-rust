@@ -81,6 +81,27 @@ fn initializer_lint_suppression_is_scoped_to_generated_output() {
 }
 
 #[test]
+fn private_module_krs_declarations_pass_dead_code_and_clippy_hygiene() {
+    let manifest = fixture("negative");
+    let check = cargo_fixture(&manifest)
+        .args(&["--bin", "dead_code_hygiene"])
+        .check();
+    assert!(
+        check.status.success(),
+        "dead_code_hygiene check failed:\n{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+    let clippy = cargo_fixture(&manifest)
+        .args(&["--bin", "dead_code_hygiene"])
+        .clippy();
+    assert!(
+        clippy.status.success(),
+        "dead_code_hygiene clippy failed:\n{}",
+        String::from_utf8_lossy(&clippy.stderr)
+    );
+}
+
+#[test]
 fn non_bool_guard_is_rejected_after_real_collection_and_sort_inference() {
     let manifest = fixture("negative");
     let output = cargo_fixture(&manifest)

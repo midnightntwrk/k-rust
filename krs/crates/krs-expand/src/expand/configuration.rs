@@ -121,9 +121,11 @@ pub(crate) fn configuration(
     .render();
 
     Ok(quote! {
+        #[allow(dead_code)]
         #item
 
         #(#cfg)*
+        #[allow(dead_code)]
         impl #declared {
             #[doc(hidden)]
             pub fn __krs_configuration_type_key() -> ::core::any::TypeId {
@@ -207,9 +209,11 @@ pub(crate) fn cell(
     .render();
 
     Ok(quote! {
+        #[allow(dead_code)]
         #item
 
         #(#cfg)*
+        #[allow(dead_code)]
         impl #declared {
             #[doc(hidden)]
             pub fn __krs_configuration_type_key() -> ::core::any::TypeId {

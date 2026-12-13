@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub struct ProbeH {
     pub value: Term<k::builtin::int::Int>,
 }

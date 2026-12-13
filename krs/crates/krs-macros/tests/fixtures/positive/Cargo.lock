@@ -140,6 +140,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "k-rust-regex"
+version = "0.4.0"
+
+[[package]]
 name = "krs"
 version = "0.1.0"
 dependencies = [
@@ -168,6 +172,7 @@ name = "krs-compiler"
 version = "0.1.0"
 dependencies = [
  "k-rust-domain",
+ "k-rust-regex",
  "krs-diagnostic",
  "krs-ir",
  "krs-ir-levels",
@@ -261,6 +266,7 @@ dependencies = [
 name = "krs-syntax"
 version = "0.1.0"
 dependencies = [
+ "k-rust-regex",
  "krs-diagnostic",
  "krs-ir",
  "proc-macro2",

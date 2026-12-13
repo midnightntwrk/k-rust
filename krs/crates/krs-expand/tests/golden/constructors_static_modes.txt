@@ -1,13 +1,16 @@
+#[allow(dead_code)]
 pub enum Sugar {
     Unless { c: Expr, s: Stmt },
     DeclareMany { names: Ids },
     Zeros { n: Int },
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_type_dd6af03dc4e1cceb() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<Sugar>()
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_family_sort_dd6af03dc4e1cceb() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<Stmt>()
 }
@@ -29,6 +32,7 @@ struct __KrsEnumVariant_dd6af03dc4e1cceb_2;
 fn __krs_enum_variant_dd6af03dc4e1cceb_2() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<__KrsEnumVariant_dd6af03dc4e1cceb_2>()
 }
+#[allow(dead_code)]
 impl Sugar {
     #[doc(hidden)]
     #[allow(non_snake_case)]

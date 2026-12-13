@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub trait ExprSort: KItemSort {}
 #[doc(hidden)]
 fn __krs_sort_type_c98bdd3ca1e923de() -> ::core::any::TypeId {

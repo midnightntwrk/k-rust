@@ -1,6 +1,8 @@
+#[allow(dead_code)]
 pub struct Machine {
     pub k: ::k::configuration::KCell<KSequence>,
 }
+#[allow(dead_code)]
 impl Machine {
     #[doc(hidden)]
     pub fn __krs_configuration_type_key() -> ::core::any::TypeId {

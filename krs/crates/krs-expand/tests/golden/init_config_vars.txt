@@ -1,4 +1,4 @@
-#[allow(clippy::must_use_candidate, clippy::needless_pass_by_value)]
+#[allow(dead_code, clippy::must_use_candidate, clippy::needless_pass_by_value)]
 pub fn init(
     pgm: ReadableStmt,
     env: k::builtin::Map<k::builtin::Id, ReadableValue>,
@@ -31,6 +31,7 @@ pub fn __krs_configuration_sort_argument_initializer_variable_cb598e6e02c06422_1
     ::core::any::TypeId::of::<ReadableValue>()
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 pub(crate) fn __krs_initializer_payload<R>(
     __krs_configuration: impl ::core::ops::FnOnce(&'static str, ::k::__KrsSlots<'_>) -> R,
 ) -> ::core::result::Result<(R, ::k::HostProvenance), ::k::HostProvenanceError> {
