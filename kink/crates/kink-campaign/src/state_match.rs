@@ -290,6 +290,16 @@ pub struct StoppedMatch<R = MatchedState> {
     pub execution: Option<AdaptedExecution>,
 }
 
+/// One test's run that matched its states against several targets in one execution
+/// ([`Stop::execute_result_matching_many`]): one answer per target in request order, and the
+/// execution they were read from (`None` where the run had no targets or its stop condition
+/// refused).
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoppedMatches<R = MatchedState> {
+    pub answers: Vec<MatchAnswer<R>>,
+    pub execution: Option<AdaptedExecution>,
+}
+
 impl Stop {
     /// The result run of the test `test_id` from `initial`, as a campaign makes it
     /// ([`Self::execute_result`]: the stop's rules, the test's count and the stop's condition in
@@ -335,6 +345,94 @@ impl Stop {
         stopped(execution, |execution| {
             judge_matches(execution, exclusions, undecided.as_deref())
         })
+    }
+
+    /// Like [`Self::execute_result_matching`], matching every reached state against all patterns
+    /// in `targets` within a single execution (`match_states` + `extra_match_states`).
+    ///
+    /// # Errors
+    ///
+    /// Same as [`Self::execute_result_matching`].
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Self::execute_result_matching's inputs with a slice of targets"
+    )]
+    pub fn execute_result_matching_many<'s>(
+        self,
+        adapter: &ExecutionAdapter,
+        backend: &mut Backend,
+        tables: &mut DefinitionTables,
+        test_id: &str,
+        initial: impl Into<RunStart<'s>>,
+        budget: ExecutionBudget,
+        run: ResultRun,
+        targets: &[StateMatchRequest],
+        exclusions: &DefinitionExclusions,
+    ) -> Result<StoppedMatches, ExecutionAdapterFailure> {
+        let Some((first, rest)) = targets.split_first() else {
+            return Ok(StoppedMatches {
+                answers: Vec::new(),
+                execution: None,
+            });
+        };
+        let (execution, undecided) = self.execute_matching_many(
+            adapter,
+            backend,
+            tables,
+            test_id,
+            initial.into(),
+            budget,
+            run,
+            None,
+            Some(first),
+            rest,
+        );
+        match execution {
+            Ok(execution) => {
+                let answers = if execution.timed_out() {
+                    vec![MatchAnswer::Unknown(MatchUnknown::Clock); targets.len()]
+                } else if !execution.facts().passed_stops.is_empty() {
+                    vec![
+                        MatchAnswer::Unknown(MatchUnknown::PassedStop(
+                            execution.facts().passed_stops.clone(),
+                        ));
+                        targets.len()
+                    ]
+                } else {
+                    let mut answers = Vec::with_capacity(targets.len());
+                    answers.push(match execution.state_matches() {
+                        Some(matches) => {
+                            judge_matches_for(&execution, matches, exclusions, undecided.as_deref())
+                        }
+                        None => MatchAnswer::Unknown(MatchUnknown::Unmatched),
+                    });
+                    for index in 0..rest.len() {
+                        answers.push(match execution.extra_state_matches().get(index) {
+                            Some(matches) => judge_matches_for(
+                                &execution,
+                                matches,
+                                exclusions,
+                                undecided.as_deref(),
+                            ),
+                            None => MatchAnswer::Unknown(MatchUnknown::Unmatched),
+                        });
+                    }
+                    answers
+                };
+                Ok(StoppedMatches {
+                    answers,
+                    execution: Some(execution),
+                })
+            }
+            Err(ExecutionAdapterFailure::StopCondition(reason)) => Ok(StoppedMatches {
+                answers: vec![
+                    MatchAnswer::Unknown(MatchUnknown::StopConditionRefused(reason));
+                    targets.len()
+                ],
+                execution: None,
+            }),
+            Err(failure) => Err(failure),
+        }
     }
 
     /// The result run of the test `test_id` from `initial`, as [`Self::execute_result_matching`]
@@ -642,6 +740,17 @@ pub fn judge_matches(
     let Some(matches) = execution.state_matches() else {
         return unknown(MatchUnknown::Unmatched);
     };
+    judge_matches_for(execution, matches, exclusions, undecided)
+}
+
+fn judge_matches_for(
+    execution: &AdaptedExecution,
+    matches: &kink_native::execution::StateMatches,
+    exclusions: &DefinitionExclusions,
+    undecided: Option<&str>,
+) -> MatchAnswer {
+    let unknown = MatchAnswer::Unknown;
+    let facts = execution.facts();
     // A hit reads its reach alone, which carries its own mark ([`reached`]); a leaf's mark
     // bears on what rests on the leaves, every answer below.
     if let Some(answer) = reached(
@@ -669,7 +778,11 @@ pub fn judge_matches(
     if matches.stack_stops > 0 {
         return unknown(MatchUnknown::MatcherStackStop(matches.stack_stops));
     }
-    if execution.undecided_answers() > 0 {
+    let total_undecided = facts
+        .smt_unknowns
+        .saturating_add(facts.decider_smt_unknowns)
+        .saturating_add(matches.smt_unknowns);
+    if total_undecided > 0 {
         return unknown(MatchUnknown::UndecidedAnswers {
             run: facts.smt_unknowns,
             feasibility: facts.decider_smt_unknowns,
@@ -894,6 +1007,7 @@ mod tests {
                 stack_stops: 0,
                 chain: None,
             }),
+            extra_state_matches: Vec::new(),
             marks: Vec::new(),
         }
     }

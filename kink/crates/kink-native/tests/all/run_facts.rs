@@ -848,6 +848,7 @@ fn the_run_facts_carry_the_short_circuit_readings_as_recorded() {
             short_circuit_readings: vec![entry.clone()],
             passed_stops: Vec::new(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
             marks: Vec::new(),
         };
         for (capability, expected) in [(true, Some(vec![entry.clone()])), (false, None)] {

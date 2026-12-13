@@ -255,6 +255,7 @@ impl RuleGraph {
             // The entry keys leaf states only: no state matches, and with no coverage no
             // committed transitions (`collect_committed` needs `collect_coverage`).
             match_states: None,
+            extra_match_states: Vec::new(),
             collect_committed: false,
             // Wall-clock bounds would make the entry, and the warning, depend on timing.
             step_timeout_ms: None,

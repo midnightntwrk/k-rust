@@ -716,6 +716,22 @@ impl PatternSearchResult {
     }
 }
 
+/// One target's outcome from [`search_patterns_with_solver`], with its own count of undecided
+/// solver answers (`crate::smt::UndecidedCounting`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PatternSearchItem {
+    pub result: PatternSearchResult,
+    pub smt_unknowns: usize,
+}
+
+/// Outcome of [`search_patterns_with_solver`]: one [`PatternSearchItem`] per requested target
+/// in input order, and the shared graph traversal's own end.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SearchPatternsOutput {
+    pub items: Vec<PatternSearchItem>,
+    pub graph_end: SearchEnd<UnexploredWork>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PathSearchMatch {
     pub substitution: Substitution,
@@ -1111,6 +1127,33 @@ fn run_record(
     crate::path_facts::RunRecord::of(definition.load_record().iter().chain(facts))
 }
 
+/// Result of a mid-search isolated `state_may_expand` probe: whether the state may expand, its
+/// isolated `path_facts` delta, and its local count of undecided solver answers.
+struct ProbeMayExpandOutcome {
+    may_expand: bool,
+    delta: crate::path_facts::BranchDelta,
+    smt_unknowns: usize,
+}
+
+/// State offered to a pattern-search collector as it is retained in the graph's result list.
+struct OfferedState<'a> {
+    state: &'a SearchState,
+    result_index: usize,
+    prior_states: &'a [SearchState],
+    effects_len: usize,
+    incomplete: &'a [IncompleteSearch],
+    pending_is_empty: bool,
+    probe_may_expand: &'a mut dyn FnMut() -> ProbeMayExpandOutcome,
+}
+
+/// Name-isolation tracking recorded by one shared graph traversal.
+struct GraphRunTracking {
+    /// Whether the traversal minted at least one fresh variable (`fresh_counter.next_index() > 0`).
+    minted_any: bool,
+    /// Whether any admitted or retained state held a variable outside `fresh_counter.request()`.
+    any_non_initial_state_var: bool,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn search_graph_collecting(
     definition: &BackendDefinition,
@@ -1119,10 +1162,38 @@ fn search_graph_collecting(
     options: SearchOptions,
     solver: &dyn SmtSolver,
     observation: Option<&ObservationOptions>,
-    mut observe: impl FnMut(&BuiltinEffect),
+    observe: impl FnMut(&BuiltinEffect),
     mut pattern_bound_reached: impl FnMut(&SearchState) -> bool,
-    mut deferred: Option<&mut Vec<DeferredStartStop>>,
+    deferred: Option<&mut Vec<DeferredStartStop>>,
 ) -> SearchResult {
+    search_graph_collecting_with_hook(
+        definition,
+        initial,
+        request,
+        options,
+        solver,
+        solver,
+        observation,
+        observe,
+        |offered| pattern_bound_reached(offered.state),
+        deferred,
+    )
+    .0
+}
+
+#[allow(clippy::too_many_arguments)]
+fn search_graph_collecting_with_hook(
+    definition: &BackendDefinition,
+    initial: Vec<Pattern>,
+    request: RequestNames,
+    options: SearchOptions,
+    solver: &dyn SmtSolver,
+    probe_solver: &dyn SmtSolver,
+    observation: Option<&ObservationOptions>,
+    mut observe: impl FnMut(&BuiltinEffect),
+    mut pattern_bound_reached: impl FnMut(OfferedState<'_>) -> bool,
+    mut deferred: Option<&mut Vec<DeferredStartStop>>,
+) -> (SearchResult, GraphRunTracking) {
     let _evaluation = EvaluationScope::enter(options.evaluation);
     let _readings = crate::open_point::ReadingScope::enter_named(
         options.reading_mode,
@@ -1136,6 +1207,7 @@ fn search_graph_collecting(
     let mut retained = HashMap::new();
     let mut effects = Vec::new();
     let mut incomplete = Vec::new();
+    let mut any_non_initial_state_var = false;
     // One request: every name the search mints is apart from every variable of the initial
     // patterns and of the target it matches them against.
     let mut fresh_counter = {
@@ -1217,34 +1289,46 @@ fn search_graph_collecting(
                 work.materialize_unexplored(definition, &observation_log)
             })
     {
-        return SearchResult {
-            states,
-            effects,
-            incomplete,
-            end: SearchEnd::BreadthBound(exceeded),
-            initial_bottom: false,
-            implementation_chosen_values: Vec::new(),
-            contradicted_claims: Vec::new(),
-            allowance_refusals: Vec::new(),
-            unsupported_hooks: Vec::new(),
-            short_circuit_readings: Vec::new(),
-            readings: Vec::new(),
-        };
+        return (
+            SearchResult {
+                states,
+                effects,
+                incomplete,
+                end: SearchEnd::BreadthBound(exceeded),
+                initial_bottom: false,
+                implementation_chosen_values: Vec::new(),
+                contradicted_claims: Vec::new(),
+                allowance_refusals: Vec::new(),
+                unsupported_hooks: Vec::new(),
+                short_circuit_readings: Vec::new(),
+                readings: Vec::new(),
+            },
+            GraphRunTracking {
+                minted_any: fresh_counter.next_index() > 0,
+                any_non_initial_state_var,
+            },
+        );
     }
     if options.max_results == Some(0) {
-        return SearchResult {
-            states,
-            effects,
-            incomplete,
-            end: remaining(&pending, || false).result_bound(|unexplored| unexplored),
-            initial_bottom: false,
-            implementation_chosen_values: Vec::new(),
-            contradicted_claims: Vec::new(),
-            allowance_refusals: Vec::new(),
-            unsupported_hooks: Vec::new(),
-            short_circuit_readings: Vec::new(),
-            readings: Vec::new(),
-        };
+        return (
+            SearchResult {
+                states,
+                effects,
+                incomplete,
+                end: remaining(&pending, || false).result_bound(|unexplored| unexplored),
+                initial_bottom: false,
+                implementation_chosen_values: Vec::new(),
+                contradicted_claims: Vec::new(),
+                allowance_refusals: Vec::new(),
+                unsupported_hooks: Vec::new(),
+                short_circuit_readings: Vec::new(),
+                readings: Vec::new(),
+            },
+            GraphRunTracking {
+                minted_any: fresh_counter.next_index() > 0,
+                any_non_initial_state_var,
+            },
+        );
     }
 
     // `expanded` holds the key of every `(depth, simplified pattern)` expanded so far at a depth
@@ -1565,6 +1649,13 @@ fn search_graph_collecting(
         // reports the path recorded first, like its trace. Its path facts are not dropped: the
         // state kept for its key, its reports and every state derived from it carry them too
         // ([`KeptState`]).
+        if !any_non_initial_state_var
+            && fresh_counter
+                .request()
+                .has_non_request_variable(&state.pattern)
+        {
+            any_non_initial_state_var = true;
+        }
         let kept = match expanded.admit(
             state.depth,
             (
@@ -1615,6 +1706,57 @@ fn search_graph_collecting(
                 None,
             ) {
                 Ok(Some(result)) => {
+                    if !any_non_initial_state_var
+                        && fresh_counter
+                            .request()
+                            .has_non_request_variable(&result.pattern)
+                    {
+                        any_non_initial_state_var = true;
+                    }
+                    let effects_len = effects.len();
+                    let pending_is_empty = pending.pending.is_empty();
+                    let mut probe_may_expand = || -> ProbeMayExpandOutcome {
+                        if options.search_type == SearchType::Final {
+                            return ProbeMayExpandOutcome {
+                                may_expand: false,
+                                delta: crate::path_facts::BranchDelta::default(),
+                                smt_unknowns: 0,
+                            };
+                        }
+                        let mut probe_counter = fresh_counter.clone();
+                        let probe_counting = crate::smt::UndecidedCounting::local(probe_solver);
+                        let (may_expand, delta) = crate::path_facts::run_isolated_branch(&[], || {
+                            crate::open_point::describing(|| {
+                                state_may_expand(
+                                    definition,
+                                    &state,
+                                    is_rewritable,
+                                    &options,
+                                    &mut probe_counter,
+                                    &probe_counting,
+                                )
+                            })
+                        });
+                        ProbeMayExpandOutcome {
+                            may_expand,
+                            delta,
+                            smt_unknowns: probe_counting.undecided(),
+                        }
+                    };
+                    let mut on_retained = |offered: &SearchState,
+                                           result_index: usize,
+                                           prior_states: &[SearchState],
+                                           incomplete_so_far: &[IncompleteSearch]| {
+                        pattern_bound_reached(OfferedState {
+                            state: offered,
+                            result_index,
+                            prior_states,
+                            effects_len,
+                            incomplete: incomplete_so_far,
+                            pending_is_empty,
+                            probe_may_expand: &mut probe_may_expand,
+                        })
+                    };
                     let (retention, held_by) = retain_state_result(
                         &mut states,
                         &mut retained,
@@ -1624,7 +1766,7 @@ fn search_graph_collecting(
                         owed.as_ref(),
                         by_bound,
                         options.max_results,
-                        &mut pattern_bound_reached,
+                        &mut on_retained,
                     );
                     kept.results.borrow_mut().extend(held_by);
                     retention
@@ -1734,6 +1876,34 @@ fn search_graph_collecting(
                     deferred.as_deref_mut().filter(|_| start),
                 ) {
                     Ok(Some(result)) => {
+                        if !any_non_initial_state_var
+                            && fresh_counter
+                                .request()
+                                .has_non_request_variable(&result.pattern)
+                        {
+                            any_non_initial_state_var = true;
+                        }
+                        let effects_len = effects.len();
+                        let pending_is_empty = pending.pending.is_empty();
+                        let mut probe_may_expand = || ProbeMayExpandOutcome {
+                            may_expand: false,
+                            delta: crate::path_facts::BranchDelta::default(),
+                            smt_unknowns: 0,
+                        };
+                        let mut on_retained = |offered: &SearchState,
+                                               result_index: usize,
+                                               prior_states: &[SearchState],
+                                               incomplete_so_far: &[IncompleteSearch]| {
+                            pattern_bound_reached(OfferedState {
+                                state: offered,
+                                result_index,
+                                prior_states,
+                                effects_len,
+                                incomplete: incomplete_so_far,
+                                pending_is_empty,
+                                probe_may_expand: &mut probe_may_expand,
+                            })
+                        };
                         let (retention, held_by) = retain_state_result(
                             &mut states,
                             &mut retained,
@@ -1743,7 +1913,7 @@ fn search_graph_collecting(
                             owed.as_ref(),
                             false,
                             options.max_results,
-                            &mut pattern_bound_reached,
+                            &mut on_retained,
                         );
                         kept.results.borrow_mut().extend(held_by);
                         retention
@@ -1877,19 +2047,26 @@ fn search_graph_collecting(
         }
     };
 
-    SearchResult {
-        states,
-        effects,
-        incomplete,
-        end,
-        initial_bottom: initial_count != 0 && initial_without_instance == initial_count,
-        implementation_chosen_values: Vec::new(),
-        contradicted_claims: Vec::new(),
-        allowance_refusals: Vec::new(),
-        unsupported_hooks: Vec::new(),
-        short_circuit_readings: Vec::new(),
-        readings: Vec::new(),
-    }
+    let tracking = GraphRunTracking {
+        minted_any: fresh_counter.next_index() > 0,
+        any_non_initial_state_var,
+    };
+    (
+        SearchResult {
+            states,
+            effects,
+            incomplete,
+            end,
+            initial_bottom: initial_count != 0 && initial_without_instance == initial_count,
+            implementation_chosen_values: Vec::new(),
+            contradicted_claims: Vec::new(),
+            allowance_refusals: Vec::new(),
+            unsupported_hooks: Vec::new(),
+            short_circuit_readings: Vec::new(),
+            readings: Vec::new(),
+        },
+        tracking,
+    )
 }
 
 /// The configuration search's frontier: its queued work states in FIFO order, with the number
@@ -3949,6 +4126,386 @@ fn search_pattern_using(
         short_circuit_readings: record.short_circuit_readings,
         readings: record.readings,
     }
+}
+
+/// Search selected states against multiple target patterns in a single shared graph traversal,
+/// producing per-target results bit-for-bit equivalent to individual [`search_pattern_with_solver`]
+/// calls (with isolated `path_facts` and per-target `UndecidedCounting` counts).
+pub fn search_patterns_with_solver(
+    definition: &BackendDefinition,
+    initial: Pattern,
+    targets: &[Pattern],
+    options: SearchOptions,
+    solver: &dyn SmtSolver,
+) -> SearchPatternsOutput {
+    search_patterns_with_target_names_and_solver(definition, initial, targets, &[], options, solver)
+}
+
+/// Like [`search_patterns_with_solver`], with per-target received variable names
+/// (`RequestNames::of_received(&[target_syntax])`) so alias-dropped spellings in each target are
+/// respected identically to [`search_pattern_with_solver`].
+///
+/// `options.request_names` must hold only the initial state's received variable names.
+pub fn search_patterns_with_target_names_and_solver(
+    definition: &BackendDefinition,
+    initial: Pattern,
+    targets: &[Pattern],
+    target_request_names: &[RequestNames],
+    options: SearchOptions,
+    solver: &dyn SmtSolver,
+) -> SearchPatternsOutput {
+    let _evaluation = EvaluationScope::enter(options.evaluation);
+    let _readings = crate::open_point::ReadingScope::enter_named(
+        options.reading_mode,
+        options.named_readings.clone(),
+    );
+    let _span = measure::algorithm_span(Algorithm::BackendSearchPatterns);
+    if targets.is_empty() {
+        let empty: &[Pattern] = &[];
+        return SearchPatternsOutput {
+            items: Vec::new(),
+            graph_end: remaining(empty, || false).result_bound(|unexplored| unexplored),
+        };
+    }
+    let requested_bound = options.max_results;
+    if requested_bound == Some(0) {
+        let initial_slice = [initial];
+        let end = remaining(initial_slice.as_slice(), || false).result_bound(|unexplored| unexplored);
+        let items = targets
+            .iter()
+            .map(|_| PatternSearchItem {
+                result: PatternSearchResult {
+                    matches: Vec::new(),
+                    effects: Vec::new(),
+                    incomplete: Vec::new(),
+                    end: end.clone(),
+                    initial_bottom: false,
+                    implementation_chosen_values: Vec::new(),
+                    contradicted_claims: Vec::new(),
+                    allowance_refusals: Vec::new(),
+                    unsupported_hooks: Vec::new(),
+                    short_circuit_readings: Vec::new(),
+                    readings: Vec::new(),
+                },
+                smt_unknowns: 0,
+            })
+            .collect();
+        return SearchPatternsOutput {
+            items,
+            graph_end: end,
+        };
+    }
+
+    let initial_names = {
+        let mut names = RequestNames::of(&[&initial]);
+        names.extend(&options.request_names);
+        names
+    };
+
+    struct EarlyStopSnapshot {
+        end: SearchEnd<UnexploredWork>,
+        effects_len: usize,
+        incomplete: Vec<IncompleteSearch>,
+        graph_unknowns: usize,
+    }
+
+    enum TargetStatus {
+        Active,
+        StoppedEarly(EarlyStopSnapshot),
+        BoundExhausted,
+    }
+
+    struct TargetState {
+        request: RequestNames,
+        output_variables: BTreeSet<crate::term::Variable>,
+        matches: Vec<SearchMatch>,
+        held: Vec<Vec<usize>>,
+        retained: HashMap<crate::fresh::SolutionKey, usize>,
+        match_incomplete: Vec<IncompleteSearch>,
+        branch_facts: crate::path_facts::BranchFacts,
+        status: TargetStatus,
+    }
+
+    let mut target_states: Vec<TargetState> = targets
+        .iter()
+        .enumerate()
+        .map(|(i, target)| {
+            let mut request = RequestNames::of(&[target]);
+            request.extend(&initial_names);
+            if let Some(extra_received) = target_request_names.get(i) {
+                request.extend(extra_received);
+            }
+            TargetState {
+                request,
+                output_variables: pattern_variables(target),
+                matches: Vec::new(),
+                held: Vec::new(),
+                retained: HashMap::new(),
+                match_incomplete: Vec::new(),
+                branch_facts: crate::path_facts::BranchFacts::default(),
+                status: TargetStatus::Active,
+            }
+        })
+        .collect();
+
+    let graph_options = SearchOptions {
+        max_results: None,
+        ..options.clone()
+    };
+    let graph_solver = crate::smt::UndecidedCounting::new(solver);
+    let match_solvers: Vec<_> = (0..targets.len())
+        .map(|_| crate::smt::UndecidedCounting::new(solver))
+        .collect();
+    let mut active_count = targets.len();
+    let mut prev_graph_snapshot = crate::path_facts::GraphFactsSnapshot::default();
+
+    let mut collect_matches = |offered: OfferedState<'_>| {
+        // Sync newly accumulated graph traversal facts, supports, and established atoms into
+        // every still-active target.
+        let current_snapshot = crate::path_facts::graph_snapshot();
+        for state in &mut target_states {
+            if matches!(state.status, TargetStatus::Active) {
+                state
+                    .branch_facts
+                    .sync_from_graph(&prev_graph_snapshot, &current_snapshot);
+            }
+        }
+        prev_graph_snapshot = current_snapshot;
+
+        let mut newly_bound = Vec::new();
+        for (i, (target, state)) in targets.iter().zip(target_states.iter_mut()).enumerate() {
+            if !matches!(state.status, TargetStatus::Active) {
+                continue;
+            }
+            let ((found, diagnostics), delta) = crate::path_facts::run_isolated_branch(
+                state.branch_facts.established(),
+                || {
+                    match_search_result(
+                        definition,
+                        target,
+                        &offered.state.pattern,
+                        &state.output_variables,
+                        &options,
+                        &match_solvers[i],
+                    )
+                },
+            );
+            state.branch_facts.merge_delta(&delta);
+            let found = match found {
+                Ok(found) => found,
+                Err(stop) => {
+                    state.match_incomplete.push(IncompleteSearch::Stopped {
+                        state: undecided_match_state(offered.state.clone(), &diagnostics),
+                        cause: stop.into_cause(),
+                    });
+                    continue;
+                }
+            };
+            if let Some(error) = found.undecided {
+                state.match_incomplete.push(pattern_match_incomplete(
+                    undecided_match_state(offered.state.clone(), &diagnostics),
+                    error,
+                ));
+            }
+            let bound_reached = found.matches.into_iter().any(|found| {
+                let (bound_reached, index) = retain_pattern_match(
+                    &mut state.matches,
+                    &mut state.retained,
+                    &state.request,
+                    SearchMatch {
+                        substitution: found.substitution,
+                        constraints: found.constraints,
+                        state: offered.state.clone(),
+                        diagnostics: diagnostics.clone(),
+                    },
+                    requested_bound,
+                );
+                if index == state.held.len() {
+                    state.held.push(Vec::new());
+                }
+                if !state.held[index].contains(&offered.result_index) {
+                    state.held[index].push(offered.result_index);
+                }
+                bound_reached
+            });
+            if bound_reached {
+                newly_bound.push(i);
+            }
+        }
+
+        if newly_bound.is_empty() {
+            return false;
+        }
+        active_count -= newly_bound.len();
+        if active_count == 0 {
+            for i in newly_bound {
+                target_states[i].status = TargetStatus::BoundExhausted;
+            }
+            // All targets have reached their bound: let the shared graph handle PatternBound.
+            return true;
+        }
+
+        // At least one target remains active: probe whether work remains without mutating
+        // `fresh_counter`, `path_facts`, `open_point` stops, `graph_solver`, or the enclosing
+        // `OperationRecord`, and attribute any probe facts/unknowns only to `newly_bound`.
+        let empty: &[()] = &[];
+        let non_empty: &[()] = &[()];
+        let mut probe_delta = crate::path_facts::BranchDelta::default();
+        let mut probe_unknowns = 0;
+        match remaining(
+            if offered.pending_is_empty {
+                empty
+            } else {
+                non_empty
+            },
+            || {
+                let outcome = (offered.probe_may_expand)();
+                probe_delta = outcome.delta;
+                probe_unknowns = outcome.smt_unknowns;
+                outcome.may_expand
+            },
+        ) {
+            Remaining::Unexplored(unexplored) => {
+                let graph_unknowns = graph_solver.undecided() + probe_unknowns;
+                for i in newly_bound {
+                    let state = &mut target_states[i];
+                    state.branch_facts.merge_delta(&probe_delta);
+                    for (found, results) in state.matches.iter_mut().zip(&state.held) {
+                        for &result in results {
+                            let source = if result == offered.result_index {
+                                &offered.state.diagnostics
+                            } else {
+                                &offered.prior_states[result].diagnostics
+                            };
+                            union_path_facts(&mut found.state.diagnostics, source);
+                        }
+                    }
+                    state.status = TargetStatus::StoppedEarly(EarlyStopSnapshot {
+                        end: SearchEnd::ResultBound(unexplored),
+                        effects_len: offered.effects_len,
+                        incomplete: offered.incomplete.to_vec(),
+                        graph_unknowns,
+                    });
+                }
+            }
+            Remaining::Exhausted(_) => {
+                for i in newly_bound {
+                    target_states[i].status = TargetStatus::BoundExhausted;
+                }
+            }
+        }
+        false
+    };
+
+    let ((graph, tracking, final_graph_snapshot), _final_graph_facts) =
+        crate::path_facts::run(|| {
+            let (graph, tracking) = search_graph_collecting_with_hook(
+                definition,
+                vec![initial.clone()],
+                initial_names.clone(),
+                graph_options,
+                &graph_solver,
+                solver,
+                None,
+                |_| {},
+                &mut collect_matches,
+                None,
+            );
+            let final_graph_snapshot = crate::path_facts::graph_snapshot();
+            (graph, tracking, final_graph_snapshot)
+        });
+
+    let final_graph_unknowns = graph_solver.undecided();
+    let graph_end = graph.end.clone();
+    let mut items: Vec<PatternSearchItem> = target_states
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut state)| {
+            let (end, effects, traversal_incomplete, graph_unknowns) = match state.status {
+                TargetStatus::StoppedEarly(snapshot) => (
+                    snapshot.end,
+                    graph.effects[..snapshot.effects_len].to_vec(),
+                    snapshot.incomplete,
+                    snapshot.graph_unknowns,
+                ),
+                TargetStatus::Active | TargetStatus::BoundExhausted => {
+                    state
+                        .branch_facts
+                        .sync_from_graph(&prev_graph_snapshot, &final_graph_snapshot);
+                    for (found, results) in state.matches.iter_mut().zip(&state.held) {
+                        for &result in results {
+                            union_path_facts(
+                                &mut found.state.diagnostics,
+                                &graph.states[result].diagnostics,
+                            );
+                        }
+                    }
+                    (
+                        graph.end.clone(),
+                        graph.effects.clone(),
+                        graph.incomplete.clone(),
+                        final_graph_unknowns,
+                    )
+                }
+            };
+            let facts = state.branch_facts.into_facts();
+            let incomplete = merge_pattern_incomplete(traversal_incomplete, state.match_incomplete);
+            let record = run_record(definition, &facts);
+            let result = PatternSearchResult {
+                matches: state.matches,
+                effects,
+                incomplete,
+                end,
+                initial_bottom: graph.initial_bottom,
+                implementation_chosen_values: chosen_values(&facts),
+                contradicted_claims: record.contradicted_claims,
+                allowance_refusals: record.allowance_refusals,
+                unsupported_hooks: record.unsupported_hooks,
+                short_circuit_readings: record.short_circuit_readings,
+                readings: record.readings,
+            };
+            PatternSearchItem {
+                result,
+                smt_unknowns: graph_unknowns + match_solvers[i].undecided(),
+            }
+        })
+        .collect();
+
+    // If the shared traversal minted any fresh variable or encountered a state holding a variable
+    // outside `initial_names`, re-run individually for any target introducing extra variable names
+    // so `FreshCounter` and `RequestNames::state_key` match individual `search_pattern_with_solver`
+    // bit-for-bit. Skip fallback re-runs if the shared traversal itself stopped early.
+    if !matches!(graph_end, SearchEnd::Stopped(_))
+        && (tracking.minted_any || tracking.any_non_initial_state_var)
+    {
+        for (i, item) in items.iter_mut().enumerate() {
+            let mut request = RequestNames::of(&[&targets[i]]);
+            if let Some(extra_received) = target_request_names.get(i) {
+                request.extend(extra_received);
+            }
+            if request.has_extra_names_beyond(&initial_names) {
+                let mut individual_options = options.clone();
+                if let Some(extra_received) = target_request_names.get(i) {
+                    individual_options.request_names.extend(extra_received);
+                }
+                let counting = crate::smt::UndecidedCounting::new(solver);
+                let result = search_pattern_using(
+                    definition,
+                    vec![initial.clone()],
+                    &targets[i],
+                    individual_options,
+                    &counting,
+                    None,
+                );
+                *item = PatternSearchItem {
+                    result,
+                    smt_unknowns: counting.undecided(),
+                };
+            }
+        }
+    }
+
+    SearchPatternsOutput { items, graph_end }
 }
 
 /// Search selected path witnesses for instances of `target` without collapsing equal matches.
@@ -8567,5 +9124,117 @@ mod tests {
             ),
         ]);
         assert_eq!(found.substitution, expected, "{found:#?}");
+    }
+
+    /// `search_patterns_with_solver` isolates per-target `UndecidedCounting` counts: a target
+    /// whose match condition triggers `Unknown` from the solver increments only that target's
+    /// `smt_unknowns` and never taints sibling targets.
+    #[test]
+    fn search_patterns_isolates_smt_unknowns_between_graph_and_targets() {
+        struct TriggeredUnknownSolver;
+
+        impl crate::smt::SmtSolver for TriggeredUnknownSolver {
+            fn is_sat(
+                &self,
+                predicates: &[Predicate],
+                _substitution: &Substitution,
+            ) -> Stoppable<Result<crate::smt::Satisfiability, crate::smt::SmtError>> {
+                if predicates
+                    .iter()
+                    .any(|predicate| format!("{predicate:?}").contains("mystery"))
+                {
+                    Ok(Ok(crate::smt::Satisfiability::Unknown(
+                        "triggered unknown".into(),
+                    )))
+                } else {
+                    Ok(Ok(crate::smt::Satisfiability::Sat))
+                }
+            }
+
+            fn check_predicates(
+                &self,
+                known: &[Predicate],
+                _substitution: &Substitution,
+                checked: &[Predicate],
+            ) -> Stoppable<Result<crate::smt::Validity, crate::smt::SmtError>> {
+                if known
+                    .iter()
+                    .chain(checked)
+                    .any(|predicate| format!("{predicate:?}").contains("mystery"))
+                {
+                    Ok(Ok(crate::smt::Validity::Unknown(
+                        "triggered unknown".into(),
+                    )))
+                } else {
+                    Ok(Ok(crate::smt::Validity::Contingent))
+                }
+            }
+        }
+
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+              hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+              sort SortS{} []
+              symbol start{}() : SortS{} [constructor{}(), functional{}()]
+              symbol done{}(SortInt{}) : SortS{} [constructor{}(), functional{}()]
+              symbol mystery{}(SortInt{}) : SortInt{} [function{}(), total{}()]
+              axiom{} \rewrites{SortS{}}(
+                \and{SortS{}}(start{}(), \top{SortS{}}()),
+                done{}(\dv{SortInt{}}("5"))
+              ) [label{}("step")]
+            endmodule []"#,
+        )
+        .unwrap();
+        let definition = BackendDefinition::internalize(&syntax, "MAIN").unwrap();
+        let initial = pattern(&definition, "start{}()");
+        // Target 0 has an opaque constraint `mystery(X) = 5` that asks the solver and receives
+        // `Unknown`.
+        let unknown_target = definition
+            .internalize_pattern(
+                &parse_pattern(
+                    r#"\and{SortS{}}(done{}(X:SortInt{}), \equals{SortInt{}, SortS{}}(mystery{}(X:SortInt{}), \dv{SortInt{}}("5")))"#,
+                )
+                .unwrap(),
+                &[],
+            )
+            .unwrap();
+        // Target 1 matches `done(Y)` directly without touching the solver.
+        let clean_target = pattern(&definition, "done{}(Y:SortInt{})");
+
+        let options = SearchOptions {
+            search_type: SearchType::Final,
+            max_depth: 5,
+            ..SearchOptions::default()
+        };
+        let solver = TriggeredUnknownSolver;
+        let output = search_patterns_with_solver(
+            &definition,
+            initial.clone(),
+            &[unknown_target.clone(), clean_target.clone()],
+            options.clone(),
+            &solver,
+        );
+        assert_eq!(output.items.len(), 2);
+
+        let counting_0 = crate::smt::UndecidedCounting::new(&solver);
+        let single_0 =
+            search_pattern_with_solver(&definition, initial.clone(), &unknown_target, options.clone(), &counting_0);
+        let counting_1 = crate::smt::UndecidedCounting::new(&solver);
+        let single_1 =
+            search_pattern_with_solver(&definition, initial, &clean_target, options, &counting_1);
+
+        assert_eq!(output.items[0].result, single_0);
+        assert_eq!(output.items[1].result, single_1);
+        assert_eq!(output.items[0].smt_unknowns, counting_0.undecided());
+        assert_eq!(output.items[1].smt_unknowns, counting_1.undecided());
+        assert!(
+            output.items[0].smt_unknowns > 0,
+            "target 0 should observe solver unknowns"
+        );
+        assert_eq!(
+            output.items[1].smt_unknowns, 0,
+            "target 1 must not be tainted by target 0's solver unknowns"
+        );
     }
 }

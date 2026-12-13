@@ -947,6 +947,10 @@ pub struct ExecutionOptions {
     /// [`StateMatchOptions::proof_agreement`] is set), off the run's clock, and holds at most a
     /// few matched states.
     pub match_states: Option<StateMatchOptions>,
+    /// Additional target patterns matched against every reached state alongside
+    /// [`Self::match_states`], each isolated in its own `StateMatcher` and reported in order in
+    /// [`ExecutionResult::extra_state_matches`]; empty by default. None may carry a chain.
+    pub extra_match_states: Vec<StateMatchOptions>,
     /// With [`Self::collect_coverage`], also report
     /// [`crate::coverage::RunCoverage::committed`]: the rewrite rules whose successor the run
     /// committed to (off by default; ignored without `collect_coverage`). Asking costs one set
@@ -1036,6 +1040,7 @@ impl Default for ExecutionOptions {
             max_polls: None,
             discard_stopped: false,
             match_states: None,
+            extra_match_states: Vec::new(),
             collect_committed: false,
             collect_windows: None,
             request_literals: Vec::new(),
@@ -1495,6 +1500,9 @@ pub struct ExecutionResult {
     /// them, `None` otherwise. A run that a stop, a bound or the work budget cut short reports
     /// the states it matched before it ended.
     pub state_matches: Option<StateMatches>,
+    /// The summaries of the run's [`ExecutionOptions::extra_match_states`], in request order;
+    /// empty when none were requested.
+    pub extra_state_matches: Vec<StateMatches>,
     /// The marks the run's probe made, one per [`ProbeDecision::Latch`] answer, in the order of
     /// the answers (`probe`, "Marks"); empty for a run without a probe. A mark is never a leaf:
     /// its path went on, and [`Self::leaves`] holds where it ended.

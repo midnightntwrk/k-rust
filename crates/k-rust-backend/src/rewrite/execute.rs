@@ -520,6 +520,8 @@ struct Execution<'a> {
     merged_arrival: bool,
     /// The state matcher of a run that asks for state matches ([`ExecutionOptions::match_states`]).
     matcher: Option<StateMatcher<'a>>,
+    /// Additional isolated state matchers ([`ExecutionOptions::extra_match_states`]).
+    extra_matchers: Vec<StateMatcher<'a>>,
     /// The chain matcher of a run that asks for a chain ([`super::StateMatchOptions::chain`]).
     chain: Option<ChainMatcher<'a>>,
     /// The stop condition of an in-process run that has one (`stop_condition`).
@@ -720,6 +722,21 @@ impl<'a> Execution<'a> {
             }
             None => (None, None),
         };
+        let extra_matchers = std::mem::take(&mut options.extra_match_states)
+            .into_iter()
+            .map(|match_states| {
+                debug_assert!(
+                    match_states.chain.is_none(),
+                    "extra_match_states does not support chains"
+                );
+                StateMatcher::new(
+                    match_states,
+                    match_solver,
+                    options.max_simplification_iterations,
+                    options.reading_mode,
+                )
+            })
+            .collect();
         let merge = merging.then(ExplorationMerge::default);
         // Under strategy `any` a state the path leaves by one successor may have others in the
         // definition, so no return is recognized there (`probe`, "Cycles"). The comparison blanks
@@ -776,6 +793,7 @@ impl<'a> Execution<'a> {
             windows,
             merged_arrival: false,
             matcher,
+            extra_matchers,
             chain,
             condition,
             reading,
@@ -829,6 +847,11 @@ impl<'a> Execution<'a> {
                 short_circuit_readings: Vec::new(),
                 passed_stops: passed_stops_in_order(self.passed_stops),
                 state_matches: finish_matches(self.matcher, self.chain),
+                extra_state_matches: self
+                    .extra_matchers
+                    .into_iter()
+                    .map(StateMatcher::finish)
+                    .collect(),
                 marks: self.marks,
             },
             InitialSimplificationStatus {
@@ -999,7 +1022,9 @@ impl<'a> Execution<'a> {
                 state.owed_count.as_ref(),
             );
         }
-        if let Some((mark, forward)) = merge.absorbs(&mut arrival, self.fresh_counter.request()) {
+        if let Some((mark, extra_marks, forward)) =
+            merge.absorbs(&mut arrival, self.fresh_counter.request())
+        {
             measure::bump(Counter::ExecutionStatesMerged);
             self.merged_arrival = true;
             // The path goes on into the recorded state's subtree, explored to its end
@@ -1012,6 +1037,15 @@ impl<'a> Execution<'a> {
             if let Some(matcher) = &mut self.matcher {
                 matcher.absorbed(
                     mark,
+                    state.depth,
+                    &state.pattern,
+                    &state.diagnostics,
+                    state.owed_count.as_ref(),
+                );
+            }
+            for (matcher, extra_mark) in self.extra_matchers.iter_mut().zip(extra_marks) {
+                matcher.absorbed(
+                    extra_mark,
                     state.depth,
                     &state.pattern,
                     &state.diagnostics,
@@ -1033,7 +1067,7 @@ impl<'a> Execution<'a> {
     /// the merge table keeps of the verdict. The state's owed count is carried past its step
     /// already ([`carry_owed_count`]), and stays on it for the end that asks it ([`end_halt`]):
     /// the match, and a chain's completion at the state, ask it apart, for their own answers.
-    fn match_state(&mut self, state: &mut ExecutionState) -> MatchMark {
+    fn match_state(&mut self, state: &mut ExecutionState) -> (MatchMark, Vec<MatchMark>) {
         if let Some(chain) = &mut self.chain {
             let (progress, _) = chain.observe(
                 self.definition,
@@ -1045,7 +1079,7 @@ impl<'a> Execution<'a> {
             );
             state.chain = Some(progress);
         }
-        match &mut self.matcher {
+        let mark = match &mut self.matcher {
             Some(matcher) => matcher.observe(
                 self.definition,
                 state.depth,
@@ -1054,7 +1088,24 @@ impl<'a> Execution<'a> {
                 state.owed_count.as_ref(),
             ),
             None => MatchMark::Other,
-        }
+        };
+        let extra_marks = if self.extra_matchers.is_empty() {
+            Vec::new()
+        } else {
+            self.extra_matchers
+                .iter_mut()
+                .map(|matcher| {
+                    matcher.observe(
+                        self.definition,
+                        state.depth,
+                        &state.pattern,
+                        &state.diagnostics,
+                        state.owed_count.as_ref(),
+                    )
+                })
+                .collect()
+        };
+        (mark, extra_marks)
     }
 
     /// Report a successor whose own normalization showed it defined: the rule of its step is
@@ -1179,9 +1230,10 @@ impl<'a> Execution<'a> {
             );
         }
         if let ExecutionStateKind::Rewritable = state.kind {
-            let mark = self.match_state(&mut state);
+            let (mark, extra_marks) = self.match_state(&mut state);
             if let Some(arrival) = &mut self.arrival {
                 arrival.mark = mark;
+                arrival.extra_marks = extra_marks;
             }
         }
         let state = self.watch_cycle(state)?;
@@ -4447,6 +4499,11 @@ impl<'a> Execution<'a> {
                 short_circuit_readings: Vec::new(),
                 passed_stops: passed_stops_in_order(self.passed_stops),
                 state_matches: finish_matches(self.matcher, self.chain),
+                extra_state_matches: self
+                    .extra_matchers
+                    .into_iter()
+                    .map(StateMatcher::finish)
+                    .collect(),
                 marks: self.marks,
             },
             InitialSimplificationStatus {

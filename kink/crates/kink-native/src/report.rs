@@ -464,6 +464,7 @@ mod tests {
                 coverage: None,
                 facts: crate::execution::RunFacts::default(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
             },
             BridgedPaths {
                 paths: vec![path],

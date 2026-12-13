@@ -233,6 +233,22 @@ pub enum Line<'a> {
         /// Maximum runs in flight.
         ceiling: usize,
     },
+    /// `query`: the query command's start.
+    QueryStarts {
+        /// Selected patterns.
+        patterns: usize,
+        /// Programs in the corpus.
+        programs: usize,
+        /// True under `--full`.
+        full: bool,
+    },
+    /// `query`: progress while evaluating program batches.
+    QueryProgress {
+        /// Programs finished so far in this phase.
+        done: usize,
+        /// Total programs in this phase.
+        total: usize,
+    },
 }
 
 /// Prints `line` to `sink`, when there is one and the line's facts tell something.
@@ -465,6 +481,27 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
             "compare: {} queued, up to {ceiling} at once",
             plural(queued, "run"),
         ),
+        Line::QueryStarts {
+            patterns,
+            programs,
+            full: true,
+        } => format!(
+            "query --full: {} on {}",
+            plural(patterns, "pattern"),
+            plural(programs, "program"),
+        ),
+        Line::QueryStarts {
+            patterns,
+            programs,
+            full: false,
+        } => format!(
+            "query: {} on {}",
+            plural(patterns, "pattern"),
+            plural(programs, "program"),
+        ),
+        Line::QueryProgress { done, total } => {
+            format!("query: {done} of {total} done")
+        }
     };
     sink(&text);
 }

@@ -104,6 +104,7 @@ fn single_path(backend: &mut Backend, state: &Pattern, budget: ExecutionBudget) 
             trace: false,
             cancelled_result: CancelledResultOutput::Error,
             match_states: None,
+            extra_match_states: Vec::new(),
             collect_committed: false,
             collect_prune_telemetry: false,
             collect_windows: None,

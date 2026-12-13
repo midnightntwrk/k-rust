@@ -1957,6 +1957,7 @@ fn execute_request(state: Pattern, max_depth: u64) -> ExecuteRequest {
         trace: false,
         cancelled_result: CancelledResultOutput::Error,
         match_states: None,
+        extra_match_states: Vec::new(),
         collect_committed: false,
         collect_prune_telemetry: false,
         collect_windows: None,
@@ -5072,6 +5073,7 @@ fn a_front_end_provides_the_patterns_of_a_krs_entry() {
         let command = kink_flow::FlowCommand::Query {
             patterns: None,
             options: QueryOptions::default(),
+            progress: false,
         };
         let front = kink_flow::FrontEnd {
             krs_patterns: Some(&provided),
@@ -5117,4 +5119,220 @@ fn a_front_end_provides_the_patterns_of_a_krs_entry() {
         "pattern \"four\": duplicate pattern id: KRS package \"calc-patterns\" item \
          calc_patterns::three (src/lib.rs:7) and patterns/a.toml pattern[0] both give it"
     );
+}
+
+/// `value` without its wall-time fields, the only fields that may differ between serial and
+/// `--jobs` runs of the same query.
+fn untimed_query(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .filter(|(key, _)| !matches!(key.as_str(), "wall_ms" | "baseline_ms"))
+                .map(|(key, val)| (key.clone(), untimed_query(val)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(untimed_query).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Prompt 21: `query --jobs 2 --progress` and `query --full --jobs 2` on `Route::Search`
+/// (multi-pattern batching + 2-phase program-major scheduling) produce the exact same rows
+/// (modulo `wall_ms`), obligations, witnesses, counts, `refuted_claims`, `pattern_cache`, and
+/// `kink.lock` as serial `--jobs 1`; `--progress` emits progress lines on stderr; and
+/// `query --verify --jobs 2` agrees with serial cache records.
+#[test]
+fn query_jobs_and_batching_match_serial_on_search_route_with_progress_and_verify() {
+    let patterns_text = "\
+        [[pattern]]\nid = \"above-five\"\npattern = \"<k> I:Int </k> requires I >Int 5\"\n\
+        programs = [\"C\"]\n\n\
+        [[pattern]]\nid = \"refuted-fallback\"\npattern = \"<k> I:Int </k> requires I >Int 5\"\n\
+        programs = [\"A\"]\n\n\
+        [[pattern]]\nid = \"eight\"\npattern = \"<k> 8 </k>\"\n\n\
+        [[pattern]]\nid = \"never-hundred\"\npattern = \"<k> 100 </k>\"\nexpect = \"no\"\n";
+    let binary = env!("CARGO_BIN_EXE_kink-flow");
+    let run_cli = |name: &str, extra: &[&str]| {
+        let dir = fixture("witness", name);
+        write(&dir.join("PATTERNS.toml"), patterns_text);
+        let output = Command::new(binary)
+            .current_dir(&dir)
+            .arg("query")
+            .arg("FLOW.toml")
+            .arg("PATTERNS.toml")
+            .args(extra)
+            .output()
+            .unwrap();
+        let doc: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|e| {
+            panic!(
+                "invalid json ({e}): stdout={}, stderr={}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        });
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        (dir, doc, output.status.code(), stderr)
+    };
+
+    // Lazy default: `--jobs 1` vs `--jobs 2 --progress`.
+    let (serial_dir, serial, serial_code, _) =
+        run_cli("jobs-search-serial", &["--lock", "kink.lock", "--jobs", "1"]);
+    let (parallel_dir, parallel, parallel_code, stderr) = run_cli(
+        "jobs-search-parallel",
+        &["--lock", "kink.lock", "--jobs", "2", "--progress"],
+    );
+    assert_eq!(serial_code, Some(i32::from(EXIT_NO)), "{serial:#}");
+    assert_eq!(parallel_code, serial_code, "{parallel:#}");
+    assert_eq!(
+        untimed_query(&parallel["rows"]),
+        untimed_query(&serial["rows"]),
+        "parallel rows differed from serial"
+    );
+    assert_eq!(parallel["obligations"], serial["obligations"]);
+    assert_eq!(parallel["counts"], serial["counts"]);
+    assert_eq!(parallel["refuted_claims"], serial["refuted_claims"]);
+    assert_eq!(parallel["pattern_cache"], serial["pattern_cache"]);
+    assert_eq!(
+        fs::read_to_string(parallel_dir.join("kink.lock")).unwrap(),
+        fs::read_to_string(serial_dir.join("kink.lock")).unwrap(),
+    );
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line.starts_with("kink-flow: query:")),
+        "expected query progress lines on stderr, got: {stderr:?}"
+    );
+
+    // `--verify --jobs 2` against the serial cache records: zero mismatches.
+    let verify_out = Command::new(binary)
+        .current_dir(&serial_dir)
+        .args(["query", "FLOW.toml", "PATTERNS.toml", "--verify", "--jobs", "2"])
+        .output()
+        .unwrap();
+    let verified: Value = serde_json::from_slice(&verify_out.stdout).unwrap();
+    assert_eq!(verify_out.status.code(), serial_code, "{verified:#}");
+    assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+    for row in verified["rows"].as_array().unwrap() {
+        assert_eq!(row["verify"], "match", "{row:#}");
+    }
+
+    // `--full`: `--jobs 1` vs `--jobs 2`.
+    let (serial_full_dir, serial_full, serial_full_code, _) = run_cli(
+        "jobs-search-full-serial",
+        &["--full", "--lock", "kink.lock", "--jobs", "1"],
+    );
+    let (parallel_full_dir, parallel_full, parallel_full_code, _) = run_cli(
+        "jobs-search-full-parallel",
+        &["--full", "--lock", "kink.lock", "--jobs", "2"],
+    );
+    assert_eq!(serial_full_code, Some(i32::from(EXIT_NO)), "{serial_full:#}");
+    assert_eq!(parallel_full_code, serial_full_code, "{parallel_full:#}");
+    assert_eq!(
+        untimed_query(&parallel_full["rows"]),
+        untimed_query(&serial_full["rows"]),
+    );
+    assert_eq!(parallel_full["obligations"], serial_full["obligations"]);
+    assert_eq!(parallel_full["counts"], serial_full["counts"]);
+    assert_eq!(
+        parallel_full["refuted_claims"],
+        serial_full["refuted_claims"]
+    );
+    assert_eq!(parallel_full["pattern_cache"], serial_full["pattern_cache"]);
+    assert_eq!(
+        fs::read_to_string(parallel_full_dir.join("kink.lock")).unwrap(),
+        fs::read_to_string(serial_full_dir.join("kink.lock")).unwrap(),
+    );
+}
+
+/// Prompt 21: `query --jobs 2` and `query --full --jobs 2` on `Route::StoppedRun` (multiple
+/// single patterns batched onto `extra_match_states`) plus `Route::ChainRun` (chains evaluated
+/// in parallel across workers) match serial `--jobs 1` byte-for-byte on rows (modulo `wall_ms`),
+/// obligations, counts, `pattern_cache`, and `kink.lock`, and pass `--verify --jobs 2`.
+#[test]
+fn query_jobs_and_batching_match_serial_on_stopped_and_chain_routes() {
+    let extra_patterns = "\n\
+        [[pattern]]\nid = \"three-logged\"\npattern = \"<log> _:List ListItem(3) </log>\"\n\n\
+        [[pattern]]\nid = \"ninety-nine-logged\"\npattern = \"<log> _:List ListItem(99) </log>\"\n";
+    let setup = |name: &str| {
+        let dir = fixture("chain", name);
+        let manifest = dir.join("FLOW-stop.toml");
+        write(
+            &manifest,
+            &format!(
+                "{}\n[stop]\nbefore = [\"CHAIN.raise\"]\n",
+                fs::read_to_string(dir.join("FLOW.toml")).unwrap()
+            ),
+        );
+        let patterns = dir.join("PATTERNS-multi.toml");
+        write(
+            &patterns,
+            &format!(
+                "{}{extra_patterns}",
+                fs::read_to_string(dir.join("PATTERNS.toml")).unwrap()
+            ),
+        );
+        (dir, manifest, patterns)
+    };
+    let run_case = |name: &str, full: bool, jobs: usize| {
+        let (dir, manifest, patterns) = setup(name);
+        let lock = dir.join("kink.lock");
+        let (doc, status) = query(
+            &manifest,
+            &patterns,
+            QueryOptions {
+                full,
+                lock: Some(lock.clone()),
+                jobs: std::num::NonZeroUsize::new(jobs),
+                ..QueryOptions::default()
+            },
+        );
+        (dir, manifest, patterns, doc, status, fs::read_to_string(&lock).unwrap())
+    };
+
+    // Lazy default: `--jobs 1` vs `--jobs 2`.
+    let (_s_dir, s_manifest, s_patterns, serial, s_status, s_lock) =
+        run_case("jobs-stopped-serial", false, 1);
+    let (_p_dir, _, _, parallel, p_status, p_lock) =
+        run_case("jobs-stopped-parallel", false, 2);
+    assert_eq!(s_status, EXIT_YES, "{serial:#}");
+    assert_eq!(p_status, s_status, "{parallel:#}");
+    assert_eq!(row(&parallel, "four-logged", "countdown")["route"], "stopped-run");
+    assert_eq!(row(&parallel, "three-logged", "countdown")["route"], "stopped-run");
+    assert_eq!(row(&parallel, "doubled-after-pick", "fork")["route"], "chain-run");
+    assert_eq!(
+        untimed_query(&parallel["rows"]),
+        untimed_query(&serial["rows"]),
+    );
+    assert_eq!(parallel["obligations"], serial["obligations"]);
+    assert_eq!(parallel["counts"], serial["counts"]);
+    assert_eq!(parallel["pattern_cache"], serial["pattern_cache"]);
+    assert_eq!(p_lock, s_lock);
+
+    // `--verify --jobs 2` against the serial stopped+chain cache records.
+    let (verified, v_status) = query(
+        &s_manifest,
+        &s_patterns,
+        QueryOptions {
+            verify: true,
+            jobs: std::num::NonZeroUsize::new(2),
+            ..QueryOptions::default()
+        },
+    );
+    assert_eq!(v_status, EXIT_YES, "{verified:#}");
+    assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+
+    // `--full`: `--jobs 1` vs `--jobs 2`.
+    let (_, _, _, serial_full, sf_status, sf_lock) =
+        run_case("jobs-stopped-full-serial", true, 1);
+    let (_, _, _, parallel_full, pf_status, pf_lock) =
+        run_case("jobs-stopped-full-parallel", true, 2);
+    assert_eq!(sf_status, EXIT_YES, "{serial_full:#}");
+    assert_eq!(pf_status, sf_status, "{parallel_full:#}");
+    assert_eq!(
+        untimed_query(&parallel_full["rows"]),
+        untimed_query(&serial_full["rows"]),
+    );
+    assert_eq!(parallel_full["obligations"], serial_full["obligations"]);
+    assert_eq!(parallel_full["counts"], serial_full["counts"]);
+    assert_eq!(parallel_full["pattern_cache"], serial_full["pattern_cache"]);
+    assert_eq!(pf_lock, sf_lock);
 }

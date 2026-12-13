@@ -153,6 +153,34 @@ impl RequestNames {
         !self.0.is_empty() && self.0.contains(&encode_variable_name(name))
     }
 
+    /// Whether `self` holds any printed variable spelling absent from `base`.
+    pub(crate) fn has_extra_names_beyond(&self, base: &Self) -> bool {
+        self.0.iter().any(|name| !base.0.contains(name))
+    }
+
+    /// Whether `pattern` holds any variable (free or bound) not spelled by this request.
+    /// O(1) fast-path false on ground patterns without constraints.
+    pub(crate) fn has_non_request_variable(&self, pattern: &Pattern) -> bool {
+        if pattern.term.attributes().variables.is_empty() && pattern.constraints.is_empty() {
+            return false;
+        }
+        if pattern
+            .term
+            .attributes()
+            .variables
+            .iter()
+            .any(|variable| self.renames(variable))
+        {
+            return true;
+        }
+        if pattern.constraints.is_empty() {
+            return false;
+        }
+        let mut variables = BTreeSet::new();
+        collect_all_variables(&pattern.constraints, &mut variables);
+        variables.iter().any(|variable| self.renames(variable))
+    }
+
     /// `pattern` as a state of this request whatever names the request's counter gave its
     /// other variables: the pattern under [`RequestNames::canonical`]'s renaming, its
     /// constraints sorted (a conjunction, so their order does not change what the state

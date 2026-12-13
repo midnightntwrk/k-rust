@@ -419,6 +419,11 @@ pub struct PruneOptions {
     pub lock: Option<PathBuf>,
     /// `--compile-workers N`, as `run`'s ([`RunOptions::compile_workers`]).
     pub compile_workers: Option<usize>,
+    /// `--jobs N|auto`, propagated sequentially to domain resolution, `coverage`, `run`, and
+    /// `query` (zero nested thread pools).
+    pub jobs: Option<std::num::NonZeroUsize>,
+    /// `--memory-reserve GIB`, in KiB, propagated alongside `--jobs`.
+    pub memory_reserve_kib: Option<u64>,
     /// `--full`: ask every cell of every row (`run --full`, `query --full`), where `prune`
     /// without it asks a cell only where a decision needs it (module docs, "Lazy cells"). The
     /// decisions are the same either way.
@@ -513,6 +518,45 @@ type Refusal = (&'static str, String);
 trait Ask {
     /// The cell of `source` on the case at `case`, and whether a cache served it.
     fn ask(&mut self, source: Source, case: usize) -> Result<(Answer, bool), Refusal>;
+    /// Ask multiple patterns on one `case` in a single multi-pattern execution (default delegates
+    /// to [`Self::ask`]).
+    fn ask_patterns(
+        &mut self,
+        patterns: &[usize],
+        case: usize,
+    ) -> Result<Vec<(Answer, bool)>, Refusal> {
+        patterns
+            .iter()
+            .map(|&pattern| self.ask(Source::Pattern(pattern), case))
+            .collect()
+    }
+    /// Ask a wave of `(case, patterns)` batches, parallelized across `--jobs` workers where
+    /// configured (default delegates to [`Self::ask_patterns`]).
+    fn ask_patterns_wave(
+        &mut self,
+        batch: &[(usize, Vec<usize>)],
+    ) -> Result<Vec<Vec<(Answer, bool)>>, Refusal> {
+        batch
+            .iter()
+            .map(|(case, patterns)| self.ask_patterns(patterns, *case))
+            .collect()
+    }
+    /// Stage a wave of `(case, patterns)` evaluations without committing cache records,
+    /// updating pattern-cache accounting, or aborting on overshoot errors.
+    fn stage_patterns_wave(&mut self, _batch: &[(usize, Vec<usize>)]) -> Result<(), Refusal> {
+        Ok(())
+    }
+    /// Commit one pattern cell `(pattern, case)` staged by [`Self::stage_patterns_wave`]
+    /// (falling back to [`Self::ask`] if not staged).
+    fn commit_pattern(&mut self, pattern: usize, case: usize) -> Result<(Answer, bool), Refusal> {
+        self.ask(Source::Pattern(pattern), case)
+    }
+    /// Discard all uncommitted staged pattern cells (wave overshoot).
+    fn clear_staged_patterns(&mut self) {}
+    /// Preferred parallel wave width for pattern waves (`jobs.ceiling`, or `1` when serial).
+    fn pattern_wave_width(&self) -> usize {
+        1
+    }
     /// A progress line.
     fn announce(&self, line: Line<'_>);
     /// The run's `outcome_cache` and `baseline_runs` and the query's `pattern_cache` as they
@@ -605,6 +649,153 @@ impl Ask for Askers<'_, '_, '_> {
                 ))
             }
         }
+    }
+
+    fn ask_patterns(
+        &mut self,
+        patterns: &[usize],
+        case: usize,
+    ) -> Result<Vec<(Answer, bool)>, Refusal> {
+        let hits = self
+            .hits
+            .as_deref_mut()
+            .ok_or_else(|| ("patterns", "no query asks the patterns".to_owned()))?;
+        let query_case = self.query_indices[case].ok_or_else(|| {
+            (
+                "patterns",
+                format!(
+                    "cannot ask pattern for compare-only case `{}`",
+                    self.cases[case]
+                ),
+            )
+        })?;
+        let cells = hits
+            .cells(patterns, query_case)
+            .map_err(|row| ("patterns", row_refusal(&row)))?;
+        Ok(cells
+            .into_iter()
+            .map(|(cell, cached)| {
+                (
+                    Answer {
+                        cell: match cell {
+                            HitCell::Hit => Cell::Discharges,
+                            HitCell::No => Cell::Not,
+                            HitCell::Unknown => Cell::Unknown,
+                        },
+                        projections: Vec::new(),
+                    },
+                    cached,
+                )
+            })
+            .collect())
+    }
+
+    fn ask_patterns_wave(
+        &mut self,
+        batch: &[(usize, Vec<usize>)],
+    ) -> Result<Vec<Vec<(Answer, bool)>>, Refusal> {
+        let hits = self
+            .hits
+            .as_deref_mut()
+            .ok_or_else(|| ("patterns", "no query asks the patterns".to_owned()))?;
+        let mut mapped = Vec::with_capacity(batch.len());
+        for (case, patterns) in batch {
+            let query_case = self.query_indices[*case].ok_or_else(|| {
+                (
+                    "patterns",
+                    format!(
+                        "cannot ask pattern for compare-only case `{}`",
+                        self.cases[*case]
+                    ),
+                )
+            })?;
+            mapped.push((query_case, patterns.clone()));
+        }
+        let results = hits
+            .cells_wave(&mapped)
+            .map_err(|row| ("patterns", row_refusal(&row)))?;
+        Ok(results
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|(cell, cached)| {
+                        (
+                            Answer {
+                                cell: match cell {
+                                    HitCell::Hit => Cell::Discharges,
+                                    HitCell::No => Cell::Not,
+                                    HitCell::Unknown => Cell::Unknown,
+                                },
+                                projections: Vec::new(),
+                            },
+                            cached,
+                        )
+                    })
+                    .collect()
+            })
+            .collect())
+    }
+
+    fn stage_patterns_wave(&mut self, batch: &[(usize, Vec<usize>)]) -> Result<(), Refusal> {
+        let hits = self
+            .hits
+            .as_deref_mut()
+            .ok_or_else(|| ("patterns", "no query asks the patterns".to_owned()))?;
+        let mut mapped = Vec::with_capacity(batch.len());
+        for (case, patterns) in batch {
+            let query_case = self.query_indices[*case].ok_or_else(|| {
+                (
+                    "patterns",
+                    format!(
+                        "cannot ask pattern for compare-only case `{}`",
+                        self.cases[*case]
+                    ),
+                )
+            })?;
+            mapped.push((query_case, patterns.clone()));
+        }
+        hits.stage_wave(&mapped);
+        Ok(())
+    }
+
+    fn commit_pattern(&mut self, pattern: usize, case: usize) -> Result<(Answer, bool), Refusal> {
+        let hits = self
+            .hits
+            .as_deref_mut()
+            .ok_or_else(|| ("patterns", "no query asks the patterns".to_owned()))?;
+        let query_case = self.query_indices[case].ok_or_else(|| {
+            (
+                "patterns",
+                format!(
+                    "cannot ask pattern for compare-only case `{}`",
+                    self.cases[case]
+                ),
+            )
+        })?;
+        let (cell, cached) = hits
+            .commit_staged_cell(pattern, query_case)
+            .map_err(|row| ("patterns", row_refusal(&row)))?;
+        Ok((
+            Answer {
+                cell: match cell {
+                    HitCell::Hit => Cell::Discharges,
+                    HitCell::No => Cell::Not,
+                    HitCell::Unknown => Cell::Unknown,
+                },
+                projections: Vec::new(),
+            },
+            cached,
+        ))
+    }
+
+    fn clear_staged_patterns(&mut self) {
+        if let Some(hits) = self.hits.as_deref_mut() {
+            hits.clear_staged();
+        }
+    }
+
+    fn pattern_wave_width(&self) -> usize {
+        self.hits.as_deref().map_or(1, HitCells::wave_width)
     }
 
     fn announce(&self, line: Line<'_>) {
@@ -809,6 +1000,8 @@ impl Inputs<'_> {
         RunOptions {
             cache: self.options.cache.clone(),
             compile_workers: self.options.compile_workers,
+            jobs: self.options.jobs,
+            memory_reserve_kib: self.options.memory_reserve_kib,
             schedule,
             ..RunOptions::default()
         }
@@ -819,6 +1012,8 @@ impl Inputs<'_> {
             cache: self.options.cache.clone(),
             full: self.options.full,
             no_explain: true,
+            jobs: self.options.jobs,
+            memory_reserve_kib: self.options.memory_reserve_kib,
             ..QueryOptions::default()
         }
     }
@@ -912,7 +1107,12 @@ impl Inputs<'_> {
         let mut query = None;
         if let Some(list) = self.pattern_list {
             self.announce(Line::PruneQueryFull);
-            let (document, ok) = crate::query::query(self.manifest, list, &self.query_options());
+            let (document, ok) = crate::query::query_with_progress(
+                self.manifest,
+                list,
+                &self.query_options(),
+                self.front.progress,
+            );
             if completed(crate::cli::query_status(&document), ok) == EXIT_UNASKED {
                 return Err(self.family_refused("patterns", &document, Verb::Query));
             }
@@ -1022,6 +1222,7 @@ impl Inputs<'_> {
             list,
             &self.query_options(),
             &recorded,
+            self.front.progress,
             &mut |document, ok, hits| {
                 out = Some(
                     if completed(crate::cli::query_status(document), ok) == EXIT_UNASKED {
@@ -1055,10 +1256,12 @@ pub fn command(
     // A behavioral domain the command line's dispatch did not resolve (a caller of this
     // function) is resolved here, with the front end's pattern list (`crate::domain`), over
     // verification-scoped programs alone so `scope = "compare"` entries never run baselines.
-    let resolved = match crate::domain::resolve_for_verification(
+    let resolved = match crate::domain::resolve_for_verification_with(
         manifest,
         front.pattern_sources(),
         options.cache.as_deref(),
+        options.jobs,
+        options.memory_reserve_kib,
     ) {
         Ok(resolved) => resolved,
         Err(error) => return (manifest_refused(&error), EXIT_UNASKED),
@@ -1110,10 +1313,12 @@ pub fn flows_command(flows: &[PruneFlow<'_>], options: &PruneOptions) -> (Value,
     // (`crate::domain`).
     let mut resolved = Vec::with_capacity(flows.len());
     for flow in flows {
-        match crate::domain::resolve_for_verification(
+        match crate::domain::resolve_for_verification_with(
             flow.manifest,
             flow.front.pattern_sources(),
             options.cache.as_deref(),
+            options.jobs,
+            options.memory_reserve_kib,
         ) {
             Ok(manifest) => resolved.push(manifest),
             Err(error) => {
@@ -1416,6 +1621,12 @@ impl Joint {
     /// The document of the joint decisions: the redundant cases, one set removable together in
     /// the joint order, and why each other case is kept, every entry naming its flow.
     fn document(&mut self, asks: &mut dyn Asks) -> Result<Value, (usize, Refusal)> {
+        // Phase-1 cross-case pattern pre-sweep per flow before `alone`.
+        for (flow, facts) in self.facts.iter_mut().enumerate() {
+            facts
+                .sweep_patterns_for_alone(asks.of(flow))
+                .map_err(|refusal| (flow, refusal))?;
+        }
         let all = vec![true; self.cases.len()];
         let mut alone = Vec::with_capacity(self.cases.len());
         for j in 0..self.cases.len() {
@@ -1928,6 +2139,8 @@ fn prepare(
     let coverage_options = CoverageOptions {
         cache: options.cache.clone(),
         compile_workers: options.compile_workers,
+        jobs: options.jobs,
+        memory_reserve_kib: options.memory_reserve_kib,
         ..CoverageOptions::default()
     };
     let coverage_lock = locks.iter().find(|lock| lock.kind == LockKind::Coverage);
@@ -2724,8 +2937,265 @@ impl Facts {
 
     /// Ask every cell of the obligation at `index` not asked yet.
     fn learn_all(&mut self, index: usize, ask: &mut dyn Ask) -> Result<(), Refusal> {
+        if let Some(Source::Pattern(pat)) = self.obligations[index].source
+            && self.obligations[index].unasked.len() > 1
+        {
+            let cases = self.obligations[index].unasked.clone();
+            let batch = cases
+                .iter()
+                .map(|&case| (case, vec![pat]))
+                .collect::<Vec<_>>();
+            let results = ask.ask_patterns_wave(&batch)?;
+            for (case, mut answers) in cases.into_iter().zip(results) {
+                if let Some((answer, cached)) = answers.pop() {
+                    self.apply_pattern_answer(index, case, answer, cached, ask);
+                }
+            }
+            return Ok(());
+        }
         while let Some(&case) = self.obligations[index].unasked.first() {
             self.learn(index, case, ask)?;
+        }
+        Ok(())
+    }
+
+    /// Record one evaluated pattern cell on `(ob_index, case)`, matching [`Self::learn`].
+    fn apply_pattern_answer(
+        &mut self,
+        ob_index: usize,
+        case: usize,
+        answer: Answer,
+        cached: bool,
+        ask: &dyn Ask,
+    ) {
+        let obligation = &mut self.obligations[ob_index];
+        let Some(place) = obligation.unasked.iter().position(|at| *at == case) else {
+            return;
+        };
+        obligation.unasked.remove(place);
+        let source = obligation
+            .source
+            .expect("a row with an unasked cell has a source");
+        let cached = match self.answers.get(&(source, case)) {
+            Some(_) => None,
+            None => {
+                self.cells[1].asked += 1;
+                self.cells[1].from_cache += usize::from(cached);
+                self.answers.insert((source, case), answer);
+                Some(cached)
+            }
+        };
+        let cell = self.answers[&(source, case)].cell;
+        match cell {
+            Cell::Discharges => insert(&mut obligation.dischargers, case),
+            Cell::Unknown => insert(&mut obligation.unknown, case),
+            Cell::Not => {}
+        }
+        ask.announce(Line::PruneCell {
+            family: obligation.family,
+            id: &obligation.id,
+            listed: None,
+            case: &self.cases[case],
+            discharges: match cell {
+                Cell::Discharges => Some(true),
+                Cell::Not => Some(false),
+                Cell::Unknown => None,
+            },
+            cached,
+        });
+    }
+
+    /// Batch-evaluate multiple pattern obligations on one `case` in a single multi-pattern call.
+    fn learn_pattern_batch(
+        &mut self,
+        ob_indices: &[usize],
+        case: usize,
+        ask: &mut dyn Ask,
+    ) -> Result<(), Refusal> {
+        let mut to_ask: Vec<(usize, usize)> = Vec::new();
+        for &ob_idx in ob_indices {
+            let ob = &self.obligations[ob_idx];
+            if !ob.unasked.contains(&case) {
+                continue;
+            }
+            let Some(Source::Pattern(pat)) = ob.source else {
+                continue;
+            };
+            if let Some(existing) = self.answers.get(&(Source::Pattern(pat), case)).cloned() {
+                self.apply_pattern_answer(ob_idx, case, existing, false, ask);
+            } else {
+                to_ask.push((ob_idx, pat));
+            }
+        }
+        if to_ask.is_empty() {
+            return Ok(());
+        }
+        let patterns = to_ask.iter().map(|&(_, pat)| pat).collect::<Vec<_>>();
+        let results = ask.ask_patterns(&patterns, case)?;
+        for ((ob_idx, _), (answer, cached)) in to_ask.into_iter().zip(results) {
+            self.apply_pattern_answer(ob_idx, case, answer, cached, ask);
+        }
+        Ok(())
+    }
+
+    /// Phase-1 cross-case pattern pre-sweep before the `alone` loop: every lazy pattern
+    /// obligation with fewer than 2 dischargers will be settled by `alone` in manifest order
+    /// until it finds a 2nd discharger or exhausts `unasked`. Sweeping them together in waves of
+    /// `W = ask.pattern_wave_width()` programs evaluates each program ONCE across all open
+    /// patterns (and in parallel when `--jobs > 1`), while committing strictly up to each
+    /// pattern's 2nd discharger so `accounting.cells.patterns` and every prune decision match
+    /// serial lazy `prune` exactly.
+    fn sweep_patterns_for_alone(&mut self, ask: &mut dyn Ask) -> Result<(), Refusal> {
+        let mut open: Vec<(usize, usize)> = self
+            .obligations
+            .iter()
+            .enumerate()
+            .filter_map(|(ob_idx, ob)| {
+                if let Some(Source::Pattern(pat)) = ob.source
+                    && !ob.unasked.is_empty()
+                    && ob.dischargers.len() < 2
+                {
+                    Some((ob_idx, pat))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if open.is_empty() {
+            return Ok(());
+        }
+        let wave_width = ask.pattern_wave_width().max(1);
+        let mut cursor = 0usize;
+        while !open.is_empty() && cursor < self.cases.len() {
+            let mut wave: Vec<(usize, Vec<usize>)> = Vec::new();
+            let mut wave_obs: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
+            while cursor < self.cases.len() && wave.len() < wave_width {
+                let case = cursor;
+                cursor += 1;
+                let obs = open
+                    .iter()
+                    .copied()
+                    .filter(|&(ob_idx, _)| self.obligations[ob_idx].unasked.contains(&case))
+                    .collect::<Vec<_>>();
+                if !obs.is_empty() {
+                    let pats = obs.iter().map(|&(_, pat)| pat).collect::<Vec<_>>();
+                    wave.push((case, pats));
+                    wave_obs.push((case, obs));
+                }
+            }
+            if wave.is_empty() {
+                break;
+            }
+            ask.stage_patterns_wave(&wave)?;
+            for (case, obs) in wave_obs {
+                for (ob_idx, pat) in obs {
+                    if self.obligations[ob_idx].dischargers.len() >= 2 {
+                        continue;
+                    }
+                    let (answer, cached) = match ask.commit_pattern(pat, case) {
+                        Ok(result) => result,
+                        Err(refusal) => {
+                            ask.clear_staged_patterns();
+                            return Err(refusal);
+                        }
+                    };
+                    self.apply_pattern_answer(ob_idx, case, answer, cached, ask);
+                }
+                open.retain(|&(ob_idx, _)| {
+                    self.obligations[ob_idx].dischargers.len() < 2
+                        && !self.obligations[ob_idx].unasked.is_empty()
+                });
+            }
+            ask.clear_staged_patterns();
+        }
+        Ok(())
+    }
+
+    /// Phase-2 per-`at` wave sweep inside [`Self::keeps`]: settles all still-open pattern
+    /// obligations against `(at, kept)` in waves of `W = ask.pattern_wave_width()` programs
+    /// (committing strictly in manifest order and discarding wave overshoot past each pattern's
+    /// first other discharger), then batches any remaining `at` cells in one multi-pattern call.
+    fn settle_pattern_wave(
+        &mut self,
+        at: usize,
+        kept: &[bool],
+        ask: &mut dyn Ask,
+    ) -> Result<(), Refusal> {
+        let mut open: Vec<(usize, usize)> = self
+            .obligations
+            .iter()
+            .enumerate()
+            .filter_map(|(ob_idx, ob)| {
+                if let Some(Source::Pattern(pat)) = ob.source
+                    && !ob.unasked.is_empty()
+                    && !ob.holds(kept, Some(at))
+                {
+                    Some((ob_idx, pat))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if open.is_empty() {
+            return Ok(());
+        }
+        let wave_width = ask.pattern_wave_width().max(1);
+        let mut cursor = 0usize;
+        while !open.is_empty() && cursor < self.cases.len() {
+            let mut wave: Vec<(usize, Vec<usize>)> = Vec::new();
+            let mut wave_obs: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
+            while cursor < self.cases.len() && wave.len() < wave_width {
+                let case = cursor;
+                cursor += 1;
+                if case == at || !kept[case] {
+                    continue;
+                }
+                let obs = open
+                    .iter()
+                    .copied()
+                    .filter(|&(ob_idx, _)| self.obligations[ob_idx].unasked.contains(&case))
+                    .collect::<Vec<_>>();
+                if !obs.is_empty() {
+                    let pats = obs.iter().map(|&(_, pat)| pat).collect::<Vec<_>>();
+                    wave.push((case, pats));
+                    wave_obs.push((case, obs));
+                }
+            }
+            if wave.is_empty() {
+                break;
+            }
+            ask.stage_patterns_wave(&wave)?;
+            for (case, obs) in wave_obs {
+                for (ob_idx, pat) in obs {
+                    if self.obligations[ob_idx].holds(kept, Some(at)) {
+                        continue;
+                    }
+                    let (answer, cached) = match ask.commit_pattern(pat, case) {
+                        Ok(result) => result,
+                        Err(refusal) => {
+                            ask.clear_staged_patterns();
+                            return Err(refusal);
+                        }
+                    };
+                    self.apply_pattern_answer(ob_idx, case, answer, cached, ask);
+                }
+                open.retain(|&(ob_idx, _)| {
+                    !self.obligations[ob_idx].holds(kept, Some(at))
+                        && !self.obligations[ob_idx].unasked.is_empty()
+                });
+            }
+            ask.clear_staged_patterns();
+        }
+        let remaining_at = open
+            .into_iter()
+            .filter_map(|(ob_idx, _)| {
+                (!self.obligations[ob_idx].holds(kept, Some(at))
+                    && self.obligations[ob_idx].unasked.contains(&at))
+                .then_some(ob_idx)
+            })
+            .collect::<Vec<_>>();
+        if !remaining_at.is_empty() {
+            self.learn_pattern_batch(&remaining_at, at, ask)?;
         }
         Ok(())
     }
@@ -2774,6 +3244,7 @@ impl Facts {
         if self.classes[at] == "compare-only" {
             return Ok(keeps);
         }
+        self.settle_pattern_wave(at, kept, ask)?;
         let mut open = Vec::new();
         for index in 0..self.obligations.len() {
             self.settle(index, at, kept, ask)?;
@@ -2941,6 +3412,7 @@ impl Facts {
         lists: &[Value; 2],
         ask: &mut dyn Ask,
     ) -> Result<Value, Refusal> {
+        self.sweep_patterns_for_alone(ask)?;
         let all = vec![true; self.cases.len()];
         let alone = (0..self.cases.len())
             .map(|at| self.keeps(at, &all, ask))

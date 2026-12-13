@@ -1612,7 +1612,7 @@ pub(crate) fn note_unevaluated_hook(hook: &str, reason: &UnsupportedHookReason, 
 
 /// What the short-circuit readings the open record received under one identity rest on
 /// ([`State::support`]).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum Support {
     /// Some note rested on something other than deferred atoms: the reading stays.
     Pinned,
@@ -1977,6 +1977,226 @@ pub(crate) fn run_left_hook_unsupported(load: &[PathFact]) -> bool {
 /// short-circuit reading withdrawn later ([`establish_defined`]), which this may still list.
 pub(crate) fn run_so_far() -> Vec<PathFact> {
     STATE.with_borrow(|state| state.run.clone().unwrap_or_default())
+}
+
+/// Snapshot of the open outer run record's facts, established atoms, and reading supports, for
+/// syncing into per-target [`BranchFacts`] during multi-pattern search.
+#[derive(Default)]
+pub(crate) struct GraphFactsSnapshot {
+    pub(crate) facts: Vec<PathFact>,
+    pub(crate) established: Vec<Term>,
+    supports: Vec<(ShortCircuitReading, Support)>,
+}
+
+/// Read the current [`GraphFactsSnapshot`] from the enclosing [`run`].
+pub(crate) fn graph_snapshot() -> GraphFactsSnapshot {
+    STATE.with_borrow(|state| GraphFactsSnapshot {
+        facts: state.run.clone().unwrap_or_default(),
+        established: state.established.clone(),
+        supports: state.supports.clone(),
+    })
+}
+
+/// Facts, supports, and newly established deferred atoms produced by an isolated branch
+/// ([`run_isolated_branch`]).
+#[derive(Default)]
+pub(crate) struct BranchDelta {
+    pub(crate) facts: Vec<PathFact>,
+    pub(crate) established: Vec<Term>,
+    supports: Vec<(ShortCircuitReading, Support)>,
+}
+
+fn support_satisfied(support: &Support, established: &[Term]) -> bool {
+    match support {
+        Support::Pinned => false,
+        Support::Atoms(sets) => {
+            !sets.is_empty()
+                && sets
+                    .iter()
+                    .all(|atoms| atoms.iter().all(|atom| established.contains(atom)))
+        }
+    }
+}
+
+/// Per-target isolated run-record accumulator mirroring [`State`]'s `run`, `established`, and
+/// `supports` semantics so multi-pattern search preserves exact `ShortCircuitReading`
+/// suppression and `establish_defined` withdrawal per target independently.
+#[derive(Default)]
+pub(crate) struct BranchFacts {
+    facts: Vec<PathFact>,
+    established: Vec<Term>,
+    supports: Vec<(ShortCircuitReading, Support)>,
+}
+
+impl BranchFacts {
+    pub(crate) fn established(&self) -> &[Term] {
+        &self.established
+    }
+
+    pub(crate) fn into_facts(self) -> Vec<PathFact> {
+        self.facts
+    }
+
+    fn merge_support(&mut self, reading: &ShortCircuitReading, incoming: &Support) {
+        let index = match self.supports.iter().position(|(kept, _)| kept == reading) {
+            Some(index) => index,
+            None => {
+                let held = self.facts.iter().any(|fact| {
+                    matches!(fact, PathFact::ShortCircuitReading(kept) if **kept == *reading)
+                });
+                let support = if held {
+                    Support::Pinned
+                } else {
+                    Support::Atoms(Vec::new())
+                };
+                self.supports.push((reading.clone(), support));
+                self.supports.len() - 1
+            }
+        };
+        match (&mut self.supports[index].1, incoming) {
+            (Support::Pinned, Support::Pinned | Support::Atoms(_)) => {}
+            (slot @ Support::Atoms(_), Support::Pinned) => *slot = Support::Pinned,
+            (Support::Atoms(sets), Support::Atoms(incoming_sets)) => {
+                for atoms in incoming_sets {
+                    if !sets.contains(atoms) {
+                        sets.push(atoms.clone());
+                    }
+                }
+            }
+        }
+    }
+
+    fn merge_facts_with_supports(
+        &mut self,
+        facts: &[PathFact],
+        supports: &[(ShortCircuitReading, Support)],
+    ) {
+        for fact in facts {
+            if let PathFact::ShortCircuitReading(reading) = fact {
+                let incoming = supports
+                    .iter()
+                    .find(|(kept, _)| kept == reading.as_ref())
+                    .map(|(_, support)| support.clone())
+                    .unwrap_or_else(|| match &reading.rests_on {
+                        None => Support::Pinned,
+                        Some(atoms) => Support::Atoms(vec![atoms.clone()]),
+                    });
+                if support_satisfied(&incoming, &self.established) {
+                    continue;
+                }
+                self.merge_support(reading, &incoming);
+            }
+            if !self.facts.contains(fact) {
+                self.facts.push(fact.clone());
+            }
+        }
+        // Merge updated supports for readings already held in `self.facts` (e.g. a reading noted
+        // a second time with a different `rests_on` or pinned without `rests_on`).
+        for (reading, support) in supports {
+            if self.facts.iter().any(|fact| {
+                matches!(fact, PathFact::ShortCircuitReading(kept) if **kept == *reading)
+            }) {
+                self.merge_support(reading, support);
+            }
+        }
+    }
+
+    /// Record newly established deferred atoms and withdraw any `ShortCircuitReading` whose every
+    /// recorded support set is now established.
+    pub(crate) fn establish_all(&mut self, atoms: &[Term]) {
+        for subject in atoms {
+            if self.established.contains(subject) {
+                continue;
+            }
+            self.established.push(subject.clone());
+            let established = &self.established;
+            let mut withdrawn = Vec::new();
+            self.supports.retain(|(reading, support)| {
+                if support_satisfied(support, established) {
+                    withdrawn.push(reading.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            if !withdrawn.is_empty() {
+                self.facts.retain(|fact| {
+                    !matches!(fact, PathFact::ShortCircuitReading(reading)
+                        if withdrawn.contains(reading))
+                });
+            }
+        }
+    }
+
+    /// Sync newly accumulated outer-graph facts, supports, and established atoms from `current`
+    /// relative to `previous`.
+    pub(crate) fn sync_from_graph(
+        &mut self,
+        previous: &GraphFactsSnapshot,
+        current: &GraphFactsSnapshot,
+    ) {
+        if current.facts.len() >= previous.facts.len()
+            && current.facts.starts_with(&previous.facts)
+            && self.established.len() == previous.established.len()
+        {
+            self.merge_facts_with_supports(&current.facts[previous.facts.len()..], &current.supports);
+        } else {
+            self.merge_facts_with_supports(&current.facts, &current.supports);
+        }
+        if current.established.len() > previous.established.len() {
+            self.establish_all(&current.established[previous.established.len()..]);
+        }
+    }
+
+    /// Merge a [`BranchDelta`] returned by [`run_isolated_branch`].
+    pub(crate) fn merge_delta(&mut self, delta: &BranchDelta) {
+        self.merge_facts_with_supports(&delta.facts, &delta.supports);
+        self.establish_all(&delta.established);
+    }
+}
+
+/// Run `action` in an isolated run-record branch that does not leak notes, stamps, or
+/// established atoms into the enclosing [`run`], and does not bump [`RUN_SEGMENT`] (so per-run
+/// memos such as `simplify::scan` remain warm across the enclosing run).
+///
+/// Seeds the child branch's `established` atoms from the enclosing state's `established` union
+/// `extra_established`, and returns the child's collected facts, supports, and newly established
+/// atoms in [`BranchDelta`].
+pub(crate) fn run_isolated_branch<T>(
+    extra_established: &[Term],
+    action: impl FnOnce() -> T,
+) -> (T, BranchDelta) {
+    struct Restore(Option<State>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            if let Some(outer) = self.0.take() {
+                OPEN.set(outer.is_open());
+                STATE.set(outer);
+            }
+        }
+    }
+    let outer = STATE.take();
+    let mut child_established = outer.established.clone();
+    for atom in extra_established {
+        if !child_established.contains(atom) {
+            child_established.push(atom.clone());
+        }
+    }
+    let initial_established_len = child_established.len();
+    let _restore = Restore(Some(outer));
+    STATE.set(State {
+        run: Some(Vec::new()),
+        established: child_established,
+        ..State::default()
+    });
+    OPEN.set(true);
+    let result = action();
+    let delta = STATE.with_borrow_mut(|child| BranchDelta {
+        facts: child.run.take().unwrap_or_default(),
+        established: child.established.split_off(initial_established_len),
+        supports: std::mem::take(&mut child.supports),
+    });
+    (result, delta)
 }
 
 /// A point in the notes of this thread, for [`since`] and [`noted_since`].

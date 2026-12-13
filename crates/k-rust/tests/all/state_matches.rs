@@ -1656,3 +1656,278 @@ fn a_dirty_reach_after_the_first_lists_its_readings_under_its_count() {
     // The refuted `dropI` state's clash rests on no reading (matching stops at the clean reach).
     assert!(found.get("countReadings").is_none(), "{found}");
 }
+
+/// `execute_kore` with `match_states` + `extra_match_states` produces bit-for-bit identical
+/// `StateMatchesOutput` summaries to separate single-pattern `execute_kore` runs across all
+/// programs (including branching and state-set merges), both modalities, and both
+/// `proof_agreement` settings, while leaving every other field of the execution result identical
+/// to a plain run without matchers.
+#[test]
+fn extra_match_states_matches_single_pattern_runs_bit_for_bit() {
+    let mut backend = backend();
+    let targets = [
+        done(5),
+        head("b", 5, false),
+        head("c", 99, false),
+        head("loop", 1, true),
+        open_requires(),
+    ];
+    for program in PROGRAMS {
+        for modality in MODALITIES {
+            for proof_agreement in [false, true] {
+                let plain_req = request(program, modality);
+                let plain_json: serde_json::Value =
+                    serde_json::from_str(&backend.execute_json(plain_req.clone()).unwrap())
+                        .unwrap();
+
+                let individual: Vec<serde_json::Value> = targets
+                    .iter()
+                    .map(|target| {
+                        let result = backend
+                            .execute_kore(matching(program, modality, target, proof_agreement))
+                            .unwrap();
+                        serde_json::to_value(matches(&result)).unwrap()
+                    })
+                    .collect();
+
+                let combined_req = ExecuteRequest {
+                    match_states: Some(StateMatchRequest {
+                        pattern: parse_pattern(&targets[0]).unwrap(),
+                        proof_agreement,
+                        chain: None,
+                    }),
+                    extra_match_states: targets[1..]
+                        .iter()
+                        .map(|target| StateMatchRequest {
+                            pattern: parse_pattern(target).unwrap(),
+                            proof_agreement,
+                            chain: None,
+                        })
+                        .collect(),
+                    ..plain_req
+                };
+                let combined = backend.execute_kore(combined_req).unwrap();
+                assert_eq!(
+                    serde_json::to_value(matches(&combined)).unwrap(),
+                    individual[0],
+                    "primary state_matches mismatch on {program:?} {modality:?} proof={proof_agreement}"
+                );
+                assert_eq!(
+                    combined.extra_state_matches.len(),
+                    targets.len() - 1,
+                    "{program:?} {modality:?} proof={proof_agreement}"
+                );
+                for (i, found) in combined.extra_state_matches.iter().enumerate() {
+                    assert_eq!(
+                        serde_json::to_value(found).unwrap(),
+                        individual[i + 1],
+                        "extra_state_matches[{i}] mismatch on {program:?} {modality:?} proof={proof_agreement}"
+                    );
+                }
+
+                let mut stripped = serde_json::to_value(&combined).unwrap();
+                let object = stripped.as_object_mut().unwrap();
+                assert!(object.remove("stateMatches").is_some());
+                assert!(object.remove("extraStateMatches").is_some());
+                assert_eq!(
+                    stripped, plain_json,
+                    "matchers altered non-match fields on {program:?} {modality:?} proof={proof_agreement}"
+                );
+            }
+        }
+    }
+}
+
+/// On `mark(5)` under `StateSet`, the dirty branch (`me`/`ed`) reaches `<out> 5` first and the
+/// clean branch (`mf`/`fd`) is absorbed into it by `ExplorationMerge::absorbs`. Every extra
+/// matcher receives its recorded `MatchMark` and replays `StateMatcher::absorbed`, reporting the
+/// exact clean reach whether or not `match_states` is also set.
+#[test]
+fn extra_match_states_clean_merged_arrival_replays_absorbed_for_every_matcher() {
+    let mut backend = backend();
+    let expected_done = serde_json::to_value(matches(
+        &backend
+            .execute_kore(matching(
+                ("mark", 5),
+                ResultModalityOutput::StateSet,
+                &done(5),
+                false,
+            ))
+            .unwrap(),
+    ))
+    .unwrap();
+    let expected_e = serde_json::to_value(matches(
+        &backend
+            .execute_kore(matching(
+                ("mark", 5),
+                ResultModalityOutput::StateSet,
+                &head("e", 5, false),
+                false,
+            ))
+            .unwrap(),
+    ))
+    .unwrap();
+
+    // Case 1: both primary `match_states` and `extra_match_states` set.
+    let with_primary = backend
+        .execute_kore(ExecuteRequest {
+            match_states: Some(StateMatchRequest::new(
+                parse_pattern(&head("e", 5, false)).unwrap(),
+            )),
+            extra_match_states: vec![
+                StateMatchRequest::new(parse_pattern(&done(5)).unwrap()),
+                StateMatchRequest::new(parse_pattern(&head("c", 99, false)).unwrap()),
+            ],
+            ..request(("mark", 5), ResultModalityOutput::StateSet)
+        })
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(matches(&with_primary)).unwrap(),
+        expected_e
+    );
+    assert_eq!(
+        serde_json::to_value(&with_primary.extra_state_matches[0]).unwrap(),
+        expected_done
+    );
+    let done_match = &with_primary.extra_state_matches[0];
+    assert!(done_match.first_dirty_reach.is_some());
+    let clean = done_match
+        .first_clean_reach
+        .as_ref()
+        .expect("extra matcher must receive clean reach via absorbed merge");
+    assert_eq!(clean.depth, 2);
+    assert!(clean.diagnostics.is_empty());
+
+    // Case 2: `match_states: None` with only `extra_match_states`.
+    let extras_only = backend
+        .execute_kore(ExecuteRequest {
+            match_states: None,
+            extra_match_states: vec![
+                StateMatchRequest::new(parse_pattern(&done(5)).unwrap()),
+                StateMatchRequest::new(parse_pattern(&head("e", 5, false)).unwrap()),
+            ],
+            ..request(("mark", 5), ResultModalityOutput::StateSet)
+        })
+        .unwrap();
+    assert!(extras_only.state_matches.is_none());
+    assert_eq!(
+        serde_json::to_value(&extras_only.extra_state_matches[0]).unwrap(),
+        expected_done
+    );
+    assert_eq!(
+        serde_json::to_value(&extras_only.extra_state_matches[1]).unwrap(),
+        expected_e
+    );
+}
+
+/// An `extra_match_states` entry carrying a `chain` is rejected before execution because chains
+/// alter `Arrival::chain` merge keys.
+#[test]
+fn extra_match_states_rejects_chain() {
+    let mut backend = backend();
+    let error = backend
+        .execute_kore(ExecuteRequest {
+            extra_match_states: vec![StateMatchRequest {
+                pattern: parse_pattern(&done(5)).unwrap(),
+                proof_agreement: false,
+                chain: Some(ChainRequest {
+                    steps: vec![ChainStepRequest {
+                        pattern: parse_pattern(&done(5)).unwrap(),
+                        imports: Vec::new(),
+                        exports: Vec::new(),
+                        unless: None,
+                    }],
+                    partial_cap: 4,
+                }),
+            }],
+            ..request(("go", 5), ResultModalityOutput::StateSet)
+        })
+        .unwrap_err();
+    let message = error.to_string();
+    assert!(
+        message.contains("extraMatchStates") && message.contains("chain"),
+        "unexpected error: {message}"
+    );
+}
+
+/// An `extra_match_states` entry introducing an out-of-range MInt literal not already present in
+/// the request is rejected before execution so it cannot pollute `request_literals` / leaf
+/// readings in default mode or abort the run at depth 0 in strict mode.
+#[test]
+fn extra_match_states_rejects_new_out_of_range_mint_literal() {
+    const MINT_DEF: &str = r#"[]
+    module MAIN
+      hooked-sort SortMInt{S} [hook{}("MINT.MInt"), hasDomainValues{}()]
+      hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+      sort Sort8{} []
+      sort SortS{} []
+      symbol start{}() : SortS{} [constructor{}(), functional{}()]
+      symbol hold{}(SortMInt{Sort8{}}) : SortS{} [constructor{}(), functional{}()]
+      axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, hold{}(X:SortMInt{Sort8{}}))) [functional{}()]
+      axiom{} \rewrites{SortS{}}(
+        \and{SortS{}}(\top{SortS{}}(), start{}()),
+        \and{SortS{}}(\top{SortS{}}(), hold{}(\dv{SortMInt{Sort8{}}}("0p8")))
+      ) [label{}("to-zero")]
+    endmodule []"#;
+
+    let mut backend = Backend::new(MINT_DEF, "MAIN", BackendOptions::DEFAULT).unwrap();
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let error = backend
+            .execute_kore(ExecuteRequest {
+                reading_mode: mode,
+                extra_match_states: vec![StateMatchRequest::new(
+                    parse_pattern(r#"hold{}(\dv{SortMInt{Sort8{}}}("256p8"))"#).unwrap(),
+                )],
+                ..ExecuteRequest::new(parse_pattern("start{}()").unwrap())
+            })
+            .unwrap_err();
+        let message = error.to_string();
+        assert!(
+            message.contains("extraMatchStates[0]") && message.contains("256p8"),
+            "{mode:?}: unexpected error: {message}"
+        );
+    }
+
+    // Contrast: an in-range MInt literal in `extra_match_states` runs cleanly without adding
+    // any `mint-literal-out-of-range` reading to the execution (tested in both Default over a
+    // rewrite step and Strict at depth 0).
+    let clean_default = backend
+        .execute_kore(ExecuteRequest {
+            reading_mode: ReadingModeArg::Default,
+            extra_match_states: vec![StateMatchRequest::new(
+                parse_pattern(r#"hold{}(\dv{SortMInt{Sort8{}}}("0p8"))"#).unwrap(),
+            )],
+            ..ExecuteRequest::new(parse_pattern("start{}()").unwrap())
+        })
+        .unwrap();
+    assert_eq!(clean_default.extra_state_matches.len(), 1);
+    assert!(
+        clean_default.extra_state_matches[0].first_clean_reach.is_some(),
+        "{clean_default:#?}"
+    );
+    assert!(
+        !clean_default.leaves[0]
+            .readings
+            .iter()
+            .any(|r| r.parameter == "mint-literal-out-of-range"),
+        "{clean_default:#?}"
+    );
+
+    let clean_strict = backend
+        .execute_kore(ExecuteRequest {
+            reading_mode: ReadingModeArg::Strict,
+            extra_match_states: vec![StateMatchRequest::new(
+                parse_pattern(r#"hold{}(\dv{SortMInt{Sort8{}}}("0p8"))"#).unwrap(),
+            )],
+            ..ExecuteRequest::new(
+                parse_pattern(r#"hold{}(\dv{SortMInt{Sort8{}}}("0p8"))"#).unwrap(),
+            )
+        })
+        .unwrap();
+    assert_eq!(clean_strict.extra_state_matches.len(), 1);
+    assert!(
+        clean_strict.extra_state_matches[0].first_clean_reach.is_some(),
+        "{clean_strict:#?}"
+    );
+    assert!(clean_strict.leaves[0].readings.is_empty());
+}

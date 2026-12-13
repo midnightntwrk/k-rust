@@ -64,7 +64,7 @@ pub use selection::{
     CompiledEdit, Coupled, MutantSelection, PrunePlan, Sel, SelectionPolicy, Witness,
 };
 pub use state_match::{
-    CHAIN_PARTIAL_CAP, MatchAnswer, MatchUnknown, StoppedMatch, UndecidedReason,
+    CHAIN_PARTIAL_CAP, MatchAnswer, MatchUnknown, StoppedMatch, StoppedMatches, UndecidedReason,
     judge_chain_matches, judge_matches,
 };
 

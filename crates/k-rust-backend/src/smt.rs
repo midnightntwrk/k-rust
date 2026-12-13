@@ -5076,6 +5076,7 @@ pub(crate) const APPROXIMATE_MODEL_REASON: &str =
 pub struct UndecidedCounting<'a> {
     inner: &'a dyn SmtSolver,
     undecided: std::sync::atomic::AtomicUsize,
+    record_operation: bool,
 }
 
 impl<'a> UndecidedCounting<'a> {
@@ -5084,17 +5085,29 @@ impl<'a> UndecidedCounting<'a> {
         Self {
             inner,
             undecided: std::sync::atomic::AtomicUsize::new(0),
+            record_operation: true,
+        }
+    }
+
+    /// A solver that forwards every query to `inner` and counts its undecided answers locally
+    /// without reporting them to the enclosing [`crate::stop::OperationRecord`].
+    pub(crate) fn local(inner: &'a dyn SmtSolver) -> Self {
+        Self {
+            inner,
+            undecided: std::sync::atomic::AtomicUsize::new(0),
+            record_operation: false,
         }
     }
 
     /// The undecided answers delivered so far.
-    pub(crate) fn undecided(&self) -> usize {
+    pub fn undecided(&self) -> usize {
         self.undecided.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// `ask`'s answer from the inner solver, counted when `undecided` holds of it: here, on this
     /// thread, and, when no other counting solver is forwarding a query on this thread (this one
-    /// was called by the work that asked), in the open operation record.
+    /// was called by the work that asked) and `record_operation` is set, in the open operation
+    /// record.
     fn forward<A>(&self, ask: impl FnOnce() -> A, undecided: impl FnOnce(&A) -> bool) -> A {
         struct Leave;
         impl Drop for Leave {
@@ -5111,7 +5124,7 @@ impl<'a> UndecidedCounting<'a> {
             self.undecided
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             UNDECIDED_ON_THREAD.set(UNDECIDED_ON_THREAD.get() + 1);
-            if FORWARDING_ON_THREAD.get() == 0 {
+            if self.record_operation && FORWARDING_ON_THREAD.get() == 0 {
                 crate::stop::note_unknown_answer();
             }
         }

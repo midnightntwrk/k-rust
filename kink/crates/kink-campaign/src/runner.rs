@@ -1120,6 +1120,43 @@ impl Stop {
         (marked.execution, undecided)
     }
 
+    /// [`Self::execute_matching`], with additional `extra_matching` patterns matched on the same
+    /// execution (`kink-native` `ExecutionAdapter::execute_result_marked_many`).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Self::execute_matching's inputs plus extra_matching"
+    )]
+    pub(crate) fn execute_matching_many(
+        self,
+        adapter: &ExecutionAdapter,
+        backend: &mut Backend,
+        tables: &mut DefinitionTables,
+        test_id: &str,
+        initial: RunStart<'_>,
+        budget: ExecutionBudget,
+        run: ResultRun,
+        probe: Option<RequestProbe<'_>>,
+        matching: Option<&StateMatchRequest>,
+        extra_matching: &[StateMatchRequest],
+    ) -> (
+        Result<AdaptedExecution, ExecutionAdapterFailure>,
+        Option<String>,
+    ) {
+        let (marked, undecided) = self.execute_marked_many(
+            adapter,
+            backend,
+            tables,
+            test_id,
+            initial,
+            budget,
+            run,
+            probe,
+            matching,
+            extra_matching,
+        );
+        (marked.execution, undecided)
+    }
+
     /// [`Self::execute_matching`], with the marks its probe made beside the execution or the
     /// failure (kink-native `ExecutionAdapter::execute_result_marked`): one per `Latch` answer,
     /// whatever ended the request. A condition that could not be asked runs nothing, so it has
@@ -1137,19 +1174,60 @@ impl Stop {
         probe: Option<RequestProbe<'_>>,
         matching: Option<&StateMatchRequest>,
     ) -> (MarkedExecution, Option<String>) {
+        self.execute_marked_many(
+            adapter,
+            backend,
+            tables,
+            test_id,
+            initial,
+            budget,
+            run,
+            probe,
+            matching,
+            &[],
+        )
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Self::execute_marked's inputs plus extra_matching"
+    )]
+    fn execute_marked_many(
+        self,
+        adapter: &ExecutionAdapter,
+        backend: &mut Backend,
+        tables: &mut DefinitionTables,
+        test_id: &str,
+        initial: RunStart<'_>,
+        budget: ExecutionBudget,
+        run: ResultRun,
+        probe: Option<RequestProbe<'_>>,
+        matching: Option<&StateMatchRequest>,
+        extra_matching: &[StateMatchRequest],
+    ) -> (MarkedExecution, Option<String>) {
         let (rules, count) = self
             .of_test(test_id)
             .unwrap_or((&NO_STOP, std::num::NonZeroU64::MIN));
         let Some(when) = self.when() else {
             return (
-                adapter.execute_result_marked(
-                    backend, tables, initial, budget, run, rules, count, None, probe, matching,
+                adapter.execute_result_marked_many(
+                    backend,
+                    tables,
+                    initial,
+                    budget,
+                    run,
+                    rules,
+                    count,
+                    None,
+                    probe,
+                    matching,
+                    extra_matching,
                 ),
                 None,
             );
         };
         match when.asking(|condition| {
-            adapter.execute_result_marked(
+            adapter.execute_result_marked_many(
                 backend,
                 tables,
                 initial,
@@ -1160,6 +1238,7 @@ impl Stop {
                 Some(condition),
                 probe,
                 matching,
+                extra_matching,
             )
         }) {
             Ok((marked, undecided)) => (marked, undecided),
@@ -9792,6 +9871,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    extra_state_matches: Vec::new(),
                     marks: Vec::new(),
                 };
                 let executed = |result: k_rust::backend::KoreExecutionResult| {
@@ -10100,6 +10180,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    extra_state_matches: Vec::new(),
                     marks: Vec::new(),
                 };
                 let reading = |rule: Option<&str>, observed_in| ShortCircuitReadingOutput {
@@ -10525,6 +10606,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    extra_state_matches: Vec::new(),
                     marks: Vec::new(),
                 };
                 let feasibility = execution

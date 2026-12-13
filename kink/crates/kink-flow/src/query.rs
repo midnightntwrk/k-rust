@@ -156,24 +156,30 @@ use crate::{
     manifest::{FlowManifest, ManifestError},
     pattern::{
         Answer, CHAIN_LOWERING_VERSION, ChainWork, Facts, INVALID_PATTERN, LOWERING_VERSION,
-        LoweredChain, LoweredPattern, Lowering, PatternEntry, PatternExpect, PatternForm,
-        PatternList, PatternSource, Route, SearchOutcome, Searcher, chain_modality, judge,
-        search_modality, stopped_modality,
+        LoweredChain, LoweredPattern, Lowering, PatternEntry, PatternEval, PatternExpect,
+        PatternForm, PatternList, PatternSource, Route, SearchOutcome, Searcher, SearcherTemplate,
+        chain_modality, judge, search_modality, stopped_modality,
     },
+    progress::{Line, Sink, say},
     results::{
-        BaselineRunner, ProgramRow, ResultsUpdate, budget_value, cache_directory, runner_refusal,
-        update_results,
+        BaselineRunner, ProgramRow, ResultsUpdate, StoredRuns, budget_value, cache_directory,
+        runner_refusal, update_results_with,
     },
     search::tier1_refusal,
 };
 use kink_corpus::{Store, admission::AdmissionRecord};
-use kink_native::{K_RUST_REVISION, execution::SolverProfile};
+use kink_native::{K_RUST_REVISION, exclusion::Exclusion, execution::SolverProfile};
 use kink_patch::{Sha256Digest, canonical_json, parse_json, payload_digest};
 use serde_json::{Map, Value, json};
 use std::{
     collections::BTreeMap,
     fs,
+    num::NonZeroUsize,
     path::{Path, PathBuf},
+    sync::{
+        Mutex, PoisonError,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 mod explain;
@@ -232,6 +238,11 @@ pub struct QueryOptions {
     /// `--no-explain`: explain no failed answer ("Explanations", module docs), where a query
     /// without it explains each refuted claim and each open obligation.
     pub no_explain: bool,
+    /// `--jobs N|auto`: run up to N program batches at once on worker threads, admitted against
+    /// `[budget] memory_mb` and `--memory-reserve`.
+    pub jobs: Option<NonZeroUsize>,
+    /// `--memory-reserve GIB`: memory in KiB kept free when admitting `--jobs` workers.
+    pub memory_reserve_kib: Option<u64>,
 }
 
 /// The key of a cached answer (module docs); `stop` is the program's stop on the stopped route
@@ -324,6 +335,7 @@ pub fn record_sha256(
 }
 
 /// A stored answer that may be used (module docs): `(answer, witness, baseline_run_sha256)`.
+#[derive(Clone)]
 struct Stored {
     answer: String,
     witness: Value,
@@ -399,12 +411,23 @@ fn cache_refusal(
 /// infrastructure error; the exit status joins it with the status the document gives
 /// (`crate::cli::query_status`).
 pub fn query(manifest: &FlowManifest, list: &PatternList, options: &QueryOptions) -> (Value, bool) {
-    query_with(
+    query_with_progress(manifest, list, options, None)
+}
+
+/// [`query`], printing progress lines to `progress` when given.
+pub fn query_with_progress(
+    manifest: &FlowManifest,
+    list: &PatternList,
+    options: &QueryOptions,
+    progress: Sink<'_>,
+) -> (Value, bool) {
+    query_with_all(
         manifest,
         list,
         options,
         &|_| {},
         kink_campaign::CHAIN_PARTIAL_CAP,
+        progress,
     )
 }
 
@@ -419,12 +442,24 @@ pub fn query(manifest: &FlowManifest, list: &PatternList, options: &QueryOptions
 /// that does not decode refuses the command, with or without `--locked`) and
 /// settled after ([`Lock::settle`]): the document's `lock`. A query of the whole list (no
 /// `--only`, no `--verify`, not refused) without `--locked` rewrites the section.
+#[cfg(test)]
 pub(crate) fn query_with(
     manifest: &FlowManifest,
     list: &PatternList,
     options: &QueryOptions,
     adjust: &dyn Fn(&mut kink_native::exclusion::DefinitionExclusions),
     partial_cap: usize,
+) -> (Value, bool) {
+    query_with_all(manifest, list, options, adjust, partial_cap, None)
+}
+
+fn query_with_all(
+    manifest: &FlowManifest,
+    list: &PatternList,
+    options: &QueryOptions,
+    adjust: &dyn Fn(&mut kink_native::exclusion::DefinitionExclusions),
+    partial_cap: usize,
+    progress: Sink<'_>,
 ) -> (Value, bool) {
     let verification;
     let named_manifest = if manifest.has_compare_only_programs() {
@@ -457,6 +492,7 @@ pub(crate) fn query_with(
         &recorded,
         adjust,
         partial_cap,
+        progress,
         None,
     );
     if let Some(lock) = &lock {
@@ -556,6 +592,56 @@ pub(crate) trait HitCells {
     /// or infrastructure error.
     fn cell(&mut self, pattern: usize, program: usize) -> Result<(HitCell, bool), Value>;
 
+    /// Ask multiple selected `patterns` on one `program` in a single multi-pattern execution
+    /// where supported (default delegates to [`Self::cell`]).
+    fn cells(
+        &mut self,
+        patterns: &[usize],
+        program: usize,
+    ) -> Result<Vec<(HitCell, bool)>, Value> {
+        patterns
+            .iter()
+            .map(|&pattern| self.cell(pattern, program))
+            .collect()
+    }
+
+    /// Ask a wave of `(program, patterns)` batches, parallelized across `--jobs` workers where
+    /// configured, committing every cell in `batch` (default delegates to [`Self::cells`]).
+    fn cells_wave(
+        &mut self,
+        batch: &[(usize, Vec<usize>)],
+    ) -> Result<Vec<Vec<(HitCell, bool)>>, Value> {
+        batch
+            .iter()
+            .map(|(program, patterns)| self.cells(patterns, *program))
+            .collect()
+    }
+
+    /// Stage a wave of `(program, patterns)` evaluations in memory (parallelized across `--jobs`
+    /// workers where configured) without writing cache records, mutating `pattern_cache`
+    /// accounting, or aborting on errors. Call [`Self::commit_staged_cell`] for accepted cells
+    /// and [`Self::clear_staged`] to discard wave overshoot.
+    fn stage_wave(&mut self, _batch: &[(usize, Vec<usize>)]) {}
+
+    /// Commit one cell `(pattern, program)` staged by [`Self::stage_wave`] (falling back to
+    /// [`Self::cell`] if not staged), writing its cache record and updating accounting on the
+    /// calling thread.
+    fn commit_staged_cell(
+        &mut self,
+        pattern: usize,
+        program: usize,
+    ) -> Result<(HitCell, bool), Value> {
+        self.cell(pattern, program)
+    }
+
+    /// Discard all uncommitted cells staged by [`Self::stage_wave`].
+    fn clear_staged(&mut self) {}
+
+    /// Preferred wave width for [`Self::cells_wave`] (`jobs.ceiling`, or `1` when serial).
+    fn wave_width(&self) -> usize {
+        1
+    }
+
     /// The query document's `pattern_cache` as it stands, every pair asked so far counted.
     fn pattern_cache(&self) -> Value;
 
@@ -588,6 +674,13 @@ struct Session<'x, 'c, 'i> {
     accounting: &'x mut Value,
     /// The pattern cache's refusal, for [`HitCells::pattern_cache`].
     refusal: Option<&'x str>,
+    prepared: &'x mut [Option<PreparedProgram>],
+    admission: Option<&'x crate::jobs::Admission>,
+    searcher_pool: &'x Mutex<Vec<Searcher>>,
+    template: &'x SearcherTemplate,
+    committed: &'x mut BTreeMap<PathBuf, (Value, Stored)>,
+    /// Wave-evaluated cells awaiting selective commit ([`HitCells::stage_wave`]).
+    staged: BTreeMap<(usize, usize), EvaluatedCell>,
 }
 
 impl HitCells for Session<'_, '_, '_> {
@@ -619,6 +712,7 @@ impl HitCells for Session<'_, '_, '_> {
             false,
             &mut self.mismatches,
             self.accounting,
+            Some(self.committed),
         );
         if !ok {
             return Err(row);
@@ -626,6 +720,127 @@ impl HitCells for Session<'_, '_, '_> {
         let cell = (hit_cell(&row), row["cached"] == true);
         self.answered.insert((pattern, program), row);
         Ok(cell)
+    }
+
+    fn cells(
+        &mut self,
+        patterns: &[usize],
+        program: usize,
+    ) -> Result<Vec<(HitCell, bool)>, Value> {
+        let mut results = self.cells_wave(&[(program, patterns.to_vec())])?;
+        Ok(results.pop().unwrap_or_default())
+    }
+
+    fn stage_wave(&mut self, batch: &[(usize, Vec<usize>)]) {
+        let mut to_eval: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (program, patterns) in batch {
+            for &pattern in patterns {
+                if self.answered.contains_key(&(pattern, *program))
+                    || self.staged.contains_key(&(pattern, *program))
+                {
+                    continue;
+                }
+                if self.lowered[pattern].1.is_err() {
+                    continue;
+                }
+                let entry = to_eval.entry(*program).or_default();
+                if !entry.contains(&pattern) {
+                    entry.push(pattern);
+                }
+            }
+        }
+        if to_eval.is_empty() {
+            return;
+        }
+        let wave = to_eval.into_iter().collect::<Vec<_>>();
+        // Pass `None` for progress so lazy `prune --progress` does not interleave `query:`
+        // lines with `Line::PruneCell`.
+        let evaluated = eval_program_batch(
+            &wave,
+            self.context,
+            self.inputs,
+            self.spec,
+            self.searcher,
+            self.lowered,
+            self.prepared,
+            self.admission,
+            self.searcher_pool,
+            self.template,
+            None,
+        );
+        self.staged.extend(evaluated);
+    }
+
+    fn commit_staged_cell(
+        &mut self,
+        pattern: usize,
+        program: usize,
+    ) -> Result<(HitCell, bool), Value> {
+        if let Some(row) = self.answered.get(&(pattern, program)) {
+            return Ok((hit_cell(row), row["cached"] == true));
+        }
+        if self.lowered[pattern].1.is_err() {
+            return Ok((HitCell::Unknown, false));
+        }
+        if let Some(cell) = self.staged.remove(&(pattern, program)) {
+            let (row, ok) = commit_cell(
+                self.context,
+                self.spec,
+                program,
+                &self.lowered[pattern].0,
+                self.lowered[pattern].2,
+                self.lowered[pattern]
+                    .1
+                    .as_ref()
+                    .expect("checked valid lowered pattern")
+                    .asked(),
+                false,
+                cell,
+                &mut self.mismatches,
+                self.accounting,
+                self.committed,
+            );
+            if !ok {
+                return Err(row);
+            }
+            let out = (hit_cell(&row), row["cached"] == true);
+            self.answered.insert((pattern, program), row);
+            return Ok(out);
+        }
+        self.cell(pattern, program)
+    }
+
+    fn clear_staged(&mut self) {
+        self.staged.clear();
+    }
+
+    fn cells_wave(
+        &mut self,
+        batch: &[(usize, Vec<usize>)],
+    ) -> Result<Vec<Vec<(HitCell, bool)>>, Value> {
+        self.stage_wave(batch);
+        let mut out = Vec::with_capacity(batch.len());
+        for (program, patterns) in batch {
+            let mut row_cells = Vec::with_capacity(patterns.len());
+            for &pattern in patterns {
+                match self.commit_staged_cell(pattern, *program) {
+                    Ok(cell) => row_cells.push(cell),
+                    Err(row) => {
+                        self.clear_staged();
+                        return Err(row);
+                    }
+                }
+            }
+            out.push(row_cells);
+        }
+        self.clear_staged();
+        Ok(out)
+    }
+
+    fn wave_width(&self) -> usize {
+        self.admission
+            .as_ref()
+            .map_or(1, |admission| admission.jobs().ceiling.get())
     }
 
     fn clock_stopped(&self, pattern: usize, program: usize) -> Option<String> {
@@ -656,6 +871,7 @@ pub(crate) fn query_session(
     list: &PatternList,
     options: &QueryOptions,
     recorded: &BTreeMap<String, String>,
+    progress: Sink<'_>,
     then: &mut QueryThen<'_>,
 ) -> (Value, bool) {
     let verification;
@@ -672,6 +888,7 @@ pub(crate) fn query_session(
         recorded,
         &|_| {},
         kink_campaign::CHAIN_PARTIAL_CAP,
+        progress,
         Some(AskingSession {
             then,
             walk: true,
@@ -693,11 +910,15 @@ pub(crate) fn query_cells(
     list: &PatternList,
     cache: Option<&Path>,
     floor: QueryFloor<'_>,
+    jobs: Option<NonZeroUsize>,
+    memory_reserve_kib: Option<u64>,
     then: &mut QueryThen<'_>,
 ) -> (Value, bool) {
     let options = QueryOptions {
         cache: cache.map(Path::to_path_buf),
         no_explain: true,
+        jobs,
+        memory_reserve_kib,
         ..QueryOptions::default()
     };
     query_unnamed(
@@ -707,6 +928,7 @@ pub(crate) fn query_cells(
         &BTreeMap::new(),
         &|_| {},
         kink_campaign::CHAIN_PARTIAL_CAP,
+        None,
         Some(AskingSession {
             then,
             walk: false,
@@ -715,6 +937,7 @@ pub(crate) fn query_cells(
     )
 }
 
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn query_unnamed(
     manifest: &FlowManifest,
     list: &PatternList,
@@ -722,6 +945,32 @@ fn query_unnamed(
     recorded: &BTreeMap<String, String>,
     adjust: &dyn Fn(&mut kink_native::exclusion::DefinitionExclusions),
     partial_cap: usize,
+    progress: Sink<'_>,
+    session: Option<AskingSession<'_, '_>>,
+) -> (Value, bool) {
+    crate::progress::with_env_sink(progress, |progress| {
+        query_unnamed_with_progress(
+            manifest,
+            list,
+            options,
+            recorded,
+            adjust,
+            partial_cap,
+            progress,
+            session,
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+fn query_unnamed_with_progress(
+    manifest: &FlowManifest,
+    list: &PatternList,
+    options: &QueryOptions,
+    recorded: &BTreeMap<String, String>,
+    adjust: &dyn Fn(&mut kink_native::exclusion::DefinitionExclusions),
+    partial_cap: usize,
+    progress: Sink<'_>,
     session: Option<AskingSession<'_, '_>>,
 ) -> (Value, bool) {
     // Whether the claims and the obligations' walk are asked: always, but for a session that asks
@@ -741,6 +990,26 @@ fn query_unnamed(
     } else {
         manifest
     };
+    let selected_entries: Vec<&PatternEntry> = list
+        .patterns
+        .iter()
+        .filter(|entry| options.only.is_empty() || options.only.contains(&entry.id))
+        .collect();
+    if walk {
+        say(
+            progress,
+            Line::QueryStarts {
+                patterns: selected_entries.len(),
+                programs: manifest.programs.len(),
+                full: options.full,
+            },
+        );
+    }
+    let jobs = crate::jobs::Jobs::of(
+        options.jobs,
+        options.memory_reserve_kib,
+        manifest.budget.memory_mb,
+    );
     let cache = cache_directory(manifest, options.cache.as_deref());
     let mut admission_mismatches = Vec::new();
     let (mut record, admitted) = crate::admit::admit_spec_cached(
@@ -792,15 +1061,20 @@ fn query_unnamed(
         }
         QueryFloor::Own(_) | QueryFloor::Given(_) => None,
     };
-    let update = update_results(
+    let update = update_results_with(
         &spec,
         manifest,
         &mut inputs,
         &runner,
         &cache,
         options.verify,
-        None,
+        progress,
+        jobs.as_ref(),
+        StoredRuns::Kept,
     );
+    // Pattern queries never reuse live baseline runs from `runner`, so release them now while
+    // keeping `runner.end_reader()` and `runner.baseline_runs()`.
+    runner.forget_runs();
     let mut ok = update.ok();
     let setup =
         Searcher::new(&spec, &manifest.spec.main_module, manifest.budget).and_then(|searcher| {
@@ -839,8 +1113,8 @@ fn query_unnamed(
     let cells = lowering.cell_table();
     let mut explained = BTreeMap::new();
     let mut explain_accounting = json!({"asked": 0, "from_cache": 0, "records_written": 0});
-    // Each selected pattern's lowering and route, and each pair's row, for `then`.
-    let mut kept = Vec::new();
+    // Each selected pattern's lowering and route, and each pair's row, for batching and `then`.
+    let mut kept = Vec::with_capacity(selected_entries.len());
     let mut answered_pairs = BTreeMap::new();
     // When `query_cells` runs over a mixed manifest (e.g. `domain::resolve` for `compare` or
     // `accept`), keep `poll_floor` and `bound_clock` scoped to verification programs whenever any
@@ -894,11 +1168,7 @@ fn query_unnamed(
     };
     // The programs a pattern's obligation may ask (`asked_programs`), the same for every pattern.
     let asked = asked_programs(manifest, &update.rows);
-    for entry in list
-        .patterns
-        .iter()
-        .filter(|entry| options.only.is_empty() || options.only.contains(&entry.id))
-    {
+    for entry in &selected_entries {
         let lowered = match &entry.form {
             PatternForm::Single(text) => lowering
                 .lower_importing(text, &entry.imports, searcher.definition())
@@ -937,119 +1207,320 @@ fn query_unnamed(
             PatternForm::Single(_) => route,
             PatternForm::Chain(_) => Route::ChainRun,
         };
-        // A session that asks pairs of its own (`query_cells`) runs no claim, walk or
-        // explanation: every pair it needs is asked through `then`.
-        if !walk {
-            kept.push((entry.id.clone(), lowered, route));
-            continue;
+        kept.push((entry.id.clone(), lowered, route));
+    }
+
+    let template = searcher.template();
+    let admission = jobs.map(crate::jobs::Admission::new);
+    let searcher_pool: Mutex<Vec<Searcher>> = Mutex::new(Vec::new());
+    let mut prepared: Vec<Option<PreparedProgram>> = (0..manifest.programs.len())
+        .map(|_| None)
+        .collect();
+    let mut committed: BTreeMap<PathBuf, (Value, Stored)> = BTreeMap::new();
+
+    if walk {
+        struct SelectedWalk<'a> {
+            claims: Vec<usize>,
+            recorded_witness: Option<&'a str>,
+            recorded_idx: Option<usize>,
+            walk: Vec<usize>,
         }
-        // Each program's row of this pattern, by corpus index, in the order they were asked: the
-        // claims first, then the obligation's walk, which reuses every answer a claim gave and,
-        // without `--full`, stops at its first hit.
-        let mut answered: Vec<(usize, Value)> = Vec::new();
-        // Where each claimed program's row is in `rows`, by corpus index.
-        let mut claimed_rows: Vec<(usize, usize)> = Vec::new();
-        let claims = claimed_indices(manifest, entry);
-        let recorded_witness = recorded.get(&entry.id).map(String::as_str);
-        // An invalid pattern never runs: it is answered for its claims, or, without claims, for
-        // every program, and its obligation is undecided either way.
-        let walk = if lowered.is_err() && entry.programs.is_some() {
-            Vec::new()
-        } else {
-            walk_order(manifest, &asked, &claims, recorded_witness, options.full)
-        };
-        for (index, claim) in claims
-            .into_iter()
-            .map(|index| (index, true))
-            .chain(walk.into_iter().map(|index| (index, false)))
-        {
-            let answer = match answered.iter().find(|(at, _)| *at == index) {
-                Some((_, row)) => row["answer"].clone(),
-                None => {
-                    let program_id = manifest.programs[index].id.as_str();
-                    let mut row = Map::new();
-                    row.insert("pattern".into(), json!(entry.id));
-                    row.insert("program".into(), json!(program_id));
-                    row.insert("claimed".into(), json!(claim));
-                    row.insert("route".into(), json!(route.name()));
-                    let (row, row_ok) = match &lowered {
-                        Ok(lowered) => ask(
-                            &context,
-                            &mut inputs,
-                            &spec,
-                            &mut searcher,
-                            index,
-                            &entry.id,
-                            lowered.asked(),
-                            row,
-                            claim,
-                            &mut mismatches,
-                            &mut accounting,
-                        ),
-                        Err(detail) => {
-                            let answer = Answer {
-                                answer: INVALID_PATTERN,
-                                cause: Some(detail.clone()),
-                                witness: None,
-                            };
-                            let mut row = finish_row(row, &answer, false, None, claim);
-                            row["clock_stopped"] = Value::Null;
-                            (row, true)
-                        }
-                    };
-                    ok &= row_ok;
-                    let mut row = row;
-                    row["explain"] = Value::Null;
-                    let answer = row["answer"].clone();
-                    answered.push((index, row.clone()));
-                    if claim {
-                        claimed_rows.push((index, rows.len()));
+        let walks: Vec<SelectedWalk<'_>> = selected_entries
+            .iter()
+            .enumerate()
+            .map(|(pat_idx, entry)| {
+                let claims = claimed_indices(manifest, entry);
+                let recorded_witness = recorded.get(&entry.id).map(String::as_str);
+                let recorded_idx = recorded_witness
+                    .and_then(|id| manifest.programs.iter().position(|p| p.id == id))
+                    .filter(|index| asked.contains(index));
+                let walk = if kept[pat_idx].1.is_err() && entry.programs.is_some() {
+                    Vec::new()
+                } else {
+                    walk_order(manifest, &asked, &claims, recorded_witness, options.full)
+                };
+                SelectedWalk {
+                    claims,
+                    recorded_witness,
+                    recorded_idx,
+                    walk,
+                }
+            })
+            .collect();
+
+        // Program-major 2-phase evaluation:
+        // - Under `--full`, every valid pattern asks `claims ∪ asked`; group all pairs by program
+        //   so each program executes at most once across all patterns.
+        // - Without `--full`, Phase 1 evaluates all claims + recorded witnesses grouped by program
+        //   (zero overshoot), and Phase 2 sweeps remaining `asked` programs in waves of `W`
+        //   programs, discarding any wave overshoot past each pattern's first hit so `rows`,
+        //   `counts`, `obligations`, `mismatches`, `pattern_cache`, and `kink.lock` are exact.
+        let mut evaluated: BTreeMap<(usize, usize), EvaluatedCell> = BTreeMap::new();
+        if options.full {
+            let mut by_program: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+            for (pat_idx, walk_info) in walks.iter().enumerate() {
+                if kept[pat_idx].1.is_err() {
+                    continue;
+                }
+                for &program in walk_info.claims.iter().chain(&walk_info.walk) {
+                    let pats = by_program.entry(program).or_default();
+                    if !pats.contains(&pat_idx) {
+                        pats.push(pat_idx);
                     }
-                    rows.push(row);
-                    answer
-                }
-            };
-            if !claim && !options.full && answer == "hit" {
-                break;
-            }
-        }
-        let mut obligation = obligation(
-            manifest,
-            entry,
-            recorded_witness,
-            &answered,
-            options.full,
-            &asked,
-        );
-        obligation["explain"] = Value::Null;
-        if !options.no_explain
-            && let Ok(lowered) = &lowered
-        {
-            let mut asker = explain::Asker {
-                context: &context,
-                inputs: &mut inputs,
-                spec: &spec,
-                searcher: &mut searcher,
-                mismatches: &mut mismatches,
-                cells: &cells,
-                answers: &mut explained,
-                accounting: &mut explain_accounting,
-            };
-            for (index, at) in claimed_rows {
-                if rows[at]["claim"] == "does-not-hold" {
-                    rows[at]["explain"] = asker.explain(&entry.id, lowered, &[index]);
                 }
             }
-            if obligation["status"] == "open" && entry.expect.is_none() {
-                obligation["explain"] = asker.explain(&entry.id, lowered, &asked);
+            if !by_program.is_empty() {
+                let batch = by_program.into_iter().collect::<Vec<_>>();
+                evaluated = eval_program_batch(
+                    &batch,
+                    &context,
+                    &mut inputs,
+                    &spec,
+                    &mut searcher,
+                    &kept,
+                    &mut prepared,
+                    admission.as_ref(),
+                    &searcher_pool,
+                    &template,
+                    progress,
+                );
+            }
+        } else {
+            // Phase 1: claims and recorded witnesses (grouped by program).
+            let mut phase1: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+            for (pat_idx, walk_info) in walks.iter().enumerate() {
+                if kept[pat_idx].1.is_err() {
+                    continue;
+                }
+                for &program in walk_info.claims.iter().chain(walk_info.recorded_idx.iter()) {
+                    let pats = phase1.entry(program).or_default();
+                    if !pats.contains(&pat_idx) {
+                        pats.push(pat_idx);
+                    }
+                }
+            }
+            if !phase1.is_empty() {
+                let batch = phase1.into_iter().collect::<Vec<_>>();
+                evaluated = eval_program_batch(
+                    &batch,
+                    &context,
+                    &mut inputs,
+                    &spec,
+                    &mut searcher,
+                    &kept,
+                    &mut prepared,
+                    admission.as_ref(),
+                    &searcher_pool,
+                    &template,
+                    progress,
+                );
+            }
+            // Patterns still open after Phase 1: valid patterns that did not hit on their
+            // recorded witness or any claimed program in `asked`.
+            let mut open: Vec<usize> = walks
+                .iter()
+                .enumerate()
+                .filter(|(pat_idx, walk_info)| {
+                    if kept[*pat_idx].1.is_err() {
+                        return false;
+                    }
+                    let route = kept[*pat_idx].2;
+                    let phase1_hit = walk_info
+                        .recorded_idx
+                        .into_iter()
+                        .chain(
+                            walk_info
+                                .claims
+                                .iter()
+                                .copied()
+                                .filter(|program| asked.contains(program)),
+                        )
+                        .any(|program| {
+                            evaluated
+                                .get(&(*pat_idx, program))
+                                .is_some_and(|cell| cell_is_hit(cell, &context, &spec, program, route))
+                        });
+                    !phase1_hit
+                })
+                .map(|(pat_idx, _)| pat_idx)
+                .collect();
+
+            // Phase 2: sweep remaining `asked` programs in corpus order in waves of `W` programs.
+            let wave_width = admission
+                .as_ref()
+                .map_or(1, |admission| admission.jobs().ceiling.get());
+            let mut cursor = 0usize;
+            while !open.is_empty() && cursor < asked.len() {
+                let mut wave: Vec<(usize, Vec<usize>)> = Vec::new();
+                while cursor < asked.len() && wave.len() < wave_width {
+                    let program = asked[cursor];
+                    cursor += 1;
+                    let pats = open
+                        .iter()
+                        .copied()
+                        .filter(|&pat_idx| !evaluated.contains_key(&(pat_idx, program)))
+                        .collect::<Vec<_>>();
+                    if !pats.is_empty() {
+                        wave.push((program, pats));
+                    }
+                }
+                if wave.is_empty() {
+                    break;
+                }
+                let mut wave_results = eval_program_batch(
+                    &wave,
+                    &context,
+                    &mut inputs,
+                    &spec,
+                    &mut searcher,
+                    &kept,
+                    &mut prepared,
+                    admission.as_ref(),
+                    &searcher_pool,
+                    &template,
+                    progress,
+                );
+                for (program, pats) in &wave {
+                    for &pat_idx in pats {
+                        if !open.contains(&pat_idx) {
+                            continue;
+                        }
+                        if let Some(cell) = wave_results.remove(&(pat_idx, *program)) {
+                            let hit =
+                                cell_is_hit(&cell, &context, &spec, *program, kept[pat_idx].2);
+                            evaluated.insert((pat_idx, *program), cell);
+                            if hit {
+                                open.retain(|&p| p != pat_idx);
+                            }
+                        }
+                    }
+                }
             }
         }
-        obligations.push(obligation);
-        if then.is_some() {
-            for (index, row) in answered {
-                answered_pairs.insert((kept.len(), index), row);
+
+        // Serial assembly pass in exact `(pattern, claims ++ walk)` order.
+        for (pat_idx, (entry, walk_info)) in selected_entries.iter().zip(walks).enumerate() {
+            let route = kept[pat_idx].2;
+            let mut answered: Vec<(usize, Value)> = Vec::new();
+            let mut claimed_rows: Vec<(usize, usize)> = Vec::new();
+            for (index, claim) in walk_info
+                .claims
+                .into_iter()
+                .map(|index| (index, true))
+                .chain(walk_info.walk.into_iter().map(|index| (index, false)))
+            {
+                let answer = match answered.iter().find(|(at, _)| *at == index) {
+                    Some((_, row)) => row["answer"].clone(),
+                    None => {
+                        let (row, row_ok) = match &kept[pat_idx].1 {
+                            Ok(lowered) => {
+                                if let Some(cell) = evaluated.remove(&(pat_idx, index)) {
+                                    commit_cell(
+                                        &context,
+                                        &spec,
+                                        index,
+                                        &entry.id,
+                                        route,
+                                        lowered.asked(),
+                                        claim,
+                                        cell,
+                                        &mut mismatches,
+                                        &mut accounting,
+                                        &mut committed,
+                                    )
+                                } else {
+                                    let program_id = manifest.programs[index].id.as_str();
+                                    let mut row = Map::new();
+                                    row.insert("pattern".into(), json!(entry.id));
+                                    row.insert("program".into(), json!(program_id));
+                                    row.insert("claimed".into(), json!(claim));
+                                    row.insert("route".into(), json!(route.name()));
+                                    ask(
+                                        &context,
+                                        &mut inputs,
+                                        &spec,
+                                        &mut searcher,
+                                        index,
+                                        &entry.id,
+                                        lowered.asked(),
+                                        row,
+                                        claim,
+                                        &mut mismatches,
+                                        &mut accounting,
+                                        Some(&mut committed),
+                                    )
+                                }
+                            }
+                            Err(detail) => {
+                                let program_id = manifest.programs[index].id.as_str();
+                                let mut row = Map::new();
+                                row.insert("pattern".into(), json!(entry.id));
+                                row.insert("program".into(), json!(program_id));
+                                row.insert("claimed".into(), json!(claim));
+                                row.insert("route".into(), json!(route.name()));
+                                let answer = Answer {
+                                    answer: INVALID_PATTERN,
+                                    cause: Some(detail.clone()),
+                                    witness: None,
+                                };
+                                let mut row = finish_row(row, &answer, false, None, claim);
+                                row["clock_stopped"] = Value::Null;
+                                (row, true)
+                            }
+                        };
+                        ok &= row_ok;
+                        let mut row = row;
+                        row["explain"] = Value::Null;
+                        let answer = row["answer"].clone();
+                        answered.push((index, row.clone()));
+                        if claim {
+                            claimed_rows.push((index, rows.len()));
+                        }
+                        rows.push(row);
+                        answer
+                    }
+                };
+                if !claim && !options.full && answer == "hit" {
+                    break;
+                }
             }
-            kept.push((entry.id.clone(), lowered, route));
+            let mut obligation = obligation(
+                manifest,
+                entry,
+                walk_info.recorded_witness,
+                &answered,
+                options.full,
+                &asked,
+            );
+            obligation["explain"] = Value::Null;
+            if !options.no_explain
+                && let Ok(lowered) = &kept[pat_idx].1
+            {
+                let mut asker = explain::Asker {
+                    context: &context,
+                    inputs: &mut inputs,
+                    spec: &spec,
+                    searcher: &mut searcher,
+                    mismatches: &mut mismatches,
+                    cells: &cells,
+                    answers: &mut explained,
+                    accounting: &mut explain_accounting,
+                };
+                for (index, at) in claimed_rows {
+                    if rows[at]["claim"] == "does-not-hold" {
+                        rows[at]["explain"] = asker.explain(&entry.id, lowered, &[index]);
+                    }
+                }
+                if obligation["status"] == "open" && entry.expect.is_none() {
+                    obligation["explain"] = asker.explain(&entry.id, lowered, &asked);
+                }
+            }
+            obligations.push(obligation);
+            if then.is_some() {
+                for (index, row) in answered {
+                    answered_pairs.insert((pat_idx, index), row);
+                }
+            }
         }
     }
     ok &= mismatches.is_empty();
@@ -1098,8 +1569,18 @@ fn query_unnamed(
             mismatches: Vec::new(),
             accounting: &mut accounting,
             refusal: refusal.as_deref(),
+            prepared: &mut prepared,
+            admission: admission.as_ref(),
+            searcher_pool: &searcher_pool,
+            template: &template,
+            committed: &mut committed,
+            staged: BTreeMap::new(),
         };
         then(&document, ok, &mut session);
+    }
+    drop(searcher_pool);
+    if jobs.is_some() {
+        crate::heap::release_freed();
     }
     (document, ok)
 }
@@ -1709,6 +2190,827 @@ fn chain_clock(context: &Context<'_>) -> Value {
     }
 }
 
+/// Prepared inputs and baseline metadata for one program, built once on the calling thread and
+/// shared read-only across `--jobs` workers.
+struct PreparedTest {
+    digest: Sha256Digest,
+    test: kink_campaign::TestCase,
+    state_exclusion: Option<Exclusion>,
+    baseline_run: Option<String>,
+    work: Option<ChainWork>,
+}
+
+/// Cached preparation state for one corpus program.
+enum PreparedProgram {
+    NotAdmitted(String),
+    Ready(PreparedTest),
+}
+
+/// Raw evaluation result for one `(pattern, program)` cell, before committing into rows,
+/// `accounting`, `mismatches`, and on-disk pattern cache records.
+enum EvaluatedCell {
+    NotAdmitted(String),
+    Cached {
+        stored: Stored,
+        state_exclusion: Option<Exclusion>,
+    },
+    NoWorkBound {
+        state_exclusion: Option<Exclusion>,
+    },
+    Live {
+        eval: PatternEval,
+        stored: Option<Stored>,
+        keyed: Option<(Value, PathBuf)>,
+        baseline_run: Option<String>,
+        default_state_exclusion: Option<Exclusion>,
+    },
+}
+
+/// Worker-owned [`Searcher`] checked out from a shared pool and returned on drop unless the
+/// job hit a hazard that may have tainted the backend.
+struct PooledSearcher<'a> {
+    pool: &'a Mutex<Vec<Searcher>>,
+    searcher: Option<Searcher>,
+}
+
+impl<'a> PooledSearcher<'a> {
+    fn checkout(
+        pool: &'a Mutex<Vec<Searcher>>,
+        template: &SearcherTemplate,
+        spec: &crate::admit::AdmittedSpec,
+        main_module: &str,
+    ) -> Result<Self, String> {
+        let existing = pool
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop();
+        let searcher = match existing {
+            Some(searcher) => searcher,
+            None => template.build(spec, main_module)?,
+        };
+        Ok(Self {
+            pool,
+            searcher: Some(searcher),
+        })
+    }
+
+    fn get_mut(&mut self) -> &mut Searcher {
+        self.searcher
+            .as_mut()
+            .expect("pooled searcher is present while checked out")
+    }
+
+    fn discard(&mut self) {
+        self.searcher = None;
+    }
+}
+
+impl Drop for PooledSearcher<'_> {
+    fn drop(&mut self) {
+        if !std::thread::panicking()
+            && let Some(searcher) = self.searcher.take()
+        {
+            self.pool
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(searcher);
+        }
+    }
+}
+
+/// Lazily prepares `prepared[index]` on the calling thread.
+fn ensure_prepared(
+    index: usize,
+    context: &Context<'_>,
+    inputs: &mut crate::admit::InputSession<'_>,
+    searcher: &Searcher,
+    prepared: &mut [Option<PreparedProgram>],
+) {
+    if prepared[index].is_some() {
+        return;
+    }
+    let program = &context.manifest.programs[index];
+    let result = &context.update.rows[index];
+    let (Some(digest), Some(case)) = (result.digest, result.inputs.as_ref()) else {
+        let cause = result.row["cause"]
+            .as_str()
+            .unwrap_or("its inputs cannot be read")
+            .to_owned();
+        prepared[index] = Some(PreparedProgram::NotAdmitted(cause));
+        return;
+    };
+    let test = match &result.test {
+        Some(test) => test.clone(),
+        None => match inputs.test_case(program, case) {
+            Ok(test) => test,
+            Err(refusal) => {
+                prepared[index] = Some(PreparedProgram::NotAdmitted(format!(
+                    "{}/{}: {}",
+                    refusal.stage, refusal.reason, refusal.detail
+                )));
+                return;
+            }
+        },
+    };
+    let state_exclusion = searcher.state_exclusion(&test.initial_state);
+    let baseline_run = result
+        .record
+        .as_ref()
+        .and_then(|record| record["run_sha256"].as_str())
+        .map(str::to_owned);
+    let work = ChainWork::derived(
+        context.manifest.budget,
+        baseline_polls(result),
+        context.poll_floor,
+    );
+    prepared[index] = Some(PreparedProgram::Ready(PreparedTest {
+        digest,
+        test,
+        state_exclusion,
+        baseline_run,
+        work,
+    }));
+}
+
+fn facts_for_program<'a>(
+    context: &'a Context<'_>,
+    spec: &crate::admit::AdmittedSpec,
+    index: usize,
+    state: Option<Exclusion>,
+    route: Route,
+) -> Facts<'a> {
+    let result = &context.update.rows[index];
+    let baseline = result.live.as_ref().or(result.record.as_ref());
+    Facts {
+        exclusions: context.exclusions,
+        state,
+        baseline_class: baseline.and_then(|record| record["class"].as_str()),
+        baseline_cause: baseline.map_or_else(
+            || result.row["cause"].as_str(),
+            |record| record["cause"].as_str(),
+        ),
+        profile: SolverProfile::BUILD,
+        no_data: crate::pattern::no_data(&spec.data),
+        route,
+    }
+}
+
+fn cell_is_hit(
+    cell: &EvaluatedCell,
+    context: &Context<'_>,
+    spec: &crate::admit::AdmittedSpec,
+    program: usize,
+    route: Route,
+) -> bool {
+    match cell {
+        EvaluatedCell::NotAdmitted(_) | EvaluatedCell::NoWorkBound { .. } => false,
+        EvaluatedCell::Cached {
+            stored,
+            state_exclusion,
+        } => {
+            let facts = facts_for_program(context, spec, program, *state_exclusion, route);
+            judge(&stored.outcome(), &facts).answer == "hit"
+        }
+        EvaluatedCell::Live {
+            eval,
+            default_state_exclusion,
+            ..
+        } => {
+            let state = match route {
+                Route::Search => *default_state_exclusion,
+                Route::StoppedRun | Route::ChainRun => eval.state_exclusion,
+            };
+            let facts = facts_for_program(context, spec, program, state, route);
+            judge(&eval.outcome, &facts).answer == "hit"
+        }
+    }
+}
+
+/// Evaluates a batch of `(program, patterns)` pairs:
+/// 1. Prepares program inputs and checks pattern cache records on the calling thread.
+/// 2. Groups all uncached `Single` patterns per program into one multi-pattern job
+///    (`search_many` / `run_stopped_many`), keeping `Chain` patterns as individual jobs.
+/// 3. Executes jobs in parallel across `--jobs` workers (reusing per-worker [`Searcher`]s via
+///    `searcher_pool`), or on the calling thread when serial / single-job.
+/// 4. Re-runs any worker item flagged `retry_individually` on the calling thread after the pool
+///    drains.
+///
+/// Writes NO cache records and mutates NO `accounting` or `mismatches`: callers commit accepted
+/// cells in deterministic order via [`commit_cell`].
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+fn eval_program_batch(
+    batch: &[(usize, Vec<usize>)],
+    context: &Context<'_>,
+    inputs: &mut crate::admit::InputSession<'_>,
+    spec: &crate::admit::AdmittedSpec,
+    searcher: &mut Searcher,
+    lowered: &[(String, Result<Lowered, String>, Route)],
+    prepared: &mut [Option<PreparedProgram>],
+    admission: Option<&crate::jobs::Admission>,
+    searcher_pool: &Mutex<Vec<Searcher>>,
+    template: &SearcherTemplate,
+    progress: Sink<'_>,
+) -> BTreeMap<(usize, usize), EvaluatedCell> {
+    enum LiveJob {
+        Singles {
+            program: usize,
+            patterns: Vec<usize>,
+        },
+        Chain {
+            program: usize,
+            pattern: usize,
+            work: ChainWork,
+        },
+    }
+    struct LiveMeta {
+        stored: Option<Stored>,
+        keyed: Option<(Value, PathBuf)>,
+        baseline_run: Option<String>,
+        default_state_exclusion: Option<Exclusion>,
+    }
+
+    let mut out = BTreeMap::new();
+    let mut live_jobs: Vec<LiveJob> = Vec::new();
+    let mut live_meta: BTreeMap<(usize, usize), LiveMeta> = BTreeMap::new();
+
+    for (program, patterns) in batch {
+        ensure_prepared(*program, context, inputs, searcher, prepared);
+        let prep = prepared[*program]
+            .as_ref()
+            .expect("ensure_prepared populated slot");
+        let PreparedProgram::Ready(prep) = prep else {
+            let PreparedProgram::NotAdmitted(cause) = prep else {
+                unreachable!()
+            };
+            for &pattern in patterns {
+                out.insert((pattern, *program), EvaluatedCell::NotAdmitted(cause.clone()));
+            }
+            continue;
+        };
+        let program_entry = &context.manifest.programs[*program];
+        let result = &context.update.rows[*program];
+        let mut live_singles = Vec::new();
+        for &pattern in patterns {
+            let Ok(pat_lowered) = &lowered[pattern].1 else {
+                continue;
+            };
+            let asked = pat_lowered.asked();
+            let keyed = context.build.map(|build| {
+                let budget = context.manifest.budget;
+                let key = match (asked, context.route) {
+                    (Asked::Pattern(lp), Route::Search) => answer_key(
+                        build,
+                        context.execution,
+                        prep.digest,
+                        lp.digest,
+                        budget,
+                        None,
+                    ),
+                    (Asked::Pattern(lp), _) => answer_key(
+                        build,
+                        context.execution,
+                        prep.digest,
+                        lp.digest,
+                        budget,
+                        context.manifest.program_stop(program_entry),
+                    ),
+                    (Asked::Chain(chain), _) => chain_answer_key(
+                        build,
+                        context.execution,
+                        prep.digest,
+                        chain.digest,
+                        budget,
+                        context.manifest.program_stop(program_entry),
+                        context.partial_cap,
+                        prep.work,
+                    ),
+                };
+                (
+                    key,
+                    answer_path(
+                        context.cache,
+                        context.execution.digest,
+                        asked.digest(),
+                        prep.digest,
+                    ),
+                )
+            });
+            let stored = keyed
+                .as_ref()
+                .and_then(|(key, path)| read_record(path, key))
+                .filter(|stored| {
+                    stored.answer != "no"
+                        || (result.class() == Some("comparable")
+                            && stored.baseline_run_sha256.as_str()
+                                == prep.baseline_run.as_deref())
+                });
+            if !context.verify
+                && let Some(stored) = stored
+            {
+                out.insert(
+                    (pattern, *program),
+                    EvaluatedCell::Cached {
+                        stored,
+                        state_exclusion: prep.state_exclusion,
+                    },
+                );
+                continue;
+            }
+            match asked {
+                Asked::Pattern(_) => {
+                    live_singles.push(pattern);
+                    live_meta.insert(
+                        (pattern, *program),
+                        LiveMeta {
+                            stored,
+                            keyed,
+                            baseline_run: prep.baseline_run.clone(),
+                            default_state_exclusion: prep.state_exclusion,
+                        },
+                    );
+                }
+                Asked::Chain(_) => {
+                    if let Some(work) = prep.work {
+                        live_jobs.push(LiveJob::Chain {
+                            program: *program,
+                            pattern,
+                            work,
+                        });
+                        live_meta.insert(
+                            (pattern, *program),
+                            LiveMeta {
+                                stored,
+                                keyed,
+                                baseline_run: prep.baseline_run.clone(),
+                                default_state_exclusion: prep.state_exclusion,
+                            },
+                        );
+                    } else {
+                        out.insert(
+                            (pattern, *program),
+                            EvaluatedCell::NoWorkBound {
+                                state_exclusion: prep.state_exclusion,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        if !live_singles.is_empty() {
+            live_jobs.push(LiveJob::Singles {
+                program: *program,
+                patterns: live_singles,
+            });
+        }
+    }
+
+    if live_jobs.is_empty() {
+        return out;
+    }
+
+    let total_jobs = live_jobs.len();
+    let report_step = (total_jobs / 20).max(1);
+    let stop = context.manifest.campaign_stop();
+    let route = context.route;
+    let partial_cap = context.partial_cap;
+    let exclusions = context.exclusions;
+    let main_module = context.manifest.spec.main_module.as_str();
+    let prepared_slice: &[Option<PreparedProgram>] = prepared;
+
+    let run_one = |job: LiveJob, active_searcher: &mut Searcher, on_worker: bool| -> Vec<(usize, usize, PatternEval)> {
+        match job {
+            LiveJob::Singles { program, patterns } => {
+                let PreparedProgram::Ready(prep) =
+                    prepared_slice[program].as_ref().expect("prepared")
+                else {
+                    unreachable!("live jobs are only created for Ready programs")
+                };
+                let targets = patterns
+                    .iter()
+                    .map(|&pat| match &lowered[pat].1 {
+                        Ok(Lowered::Pattern(lp)) => lp,
+                        _ => unreachable!("singles job only contains Lowered::Pattern"),
+                    })
+                    .collect::<Vec<_>>();
+                let evals = match route {
+                    Route::Search => {
+                        active_searcher.search_many(prep.test.start(), &targets, on_worker)
+                    }
+                    Route::StoppedRun | Route::ChainRun => active_searcher.run_stopped_many(
+                        stop,
+                        &prep.test.id,
+                        prep.test.start(),
+                        &targets,
+                        exclusions,
+                        on_worker,
+                    ),
+                };
+                patterns
+                    .into_iter()
+                    .zip(evals)
+                    .map(|(pat, eval)| (pat, program, eval))
+                    .collect()
+            }
+            LiveJob::Chain {
+                program,
+                pattern,
+                work,
+            } => {
+                let PreparedProgram::Ready(prep) =
+                    prepared_slice[program].as_ref().expect("prepared")
+                else {
+                    unreachable!("live jobs are only created for Ready programs")
+                };
+                let Ok(Lowered::Chain(chain)) = &lowered[pattern].1 else {
+                    unreachable!("chain job only contains Lowered::Chain")
+                };
+                let eval = active_searcher.run_chain_checked(
+                    stop,
+                    &prep.test.id,
+                    prep.test.start(),
+                    chain,
+                    partial_cap,
+                    work,
+                    exclusions,
+                    on_worker,
+                );
+                vec![(pattern, program, eval)]
+            }
+        }
+    };
+
+    let job_results: Vec<Vec<(usize, usize, PatternEval)>> =
+        if let Some(admission) = admission
+            && total_jobs > 1
+        {
+            let finished = AtomicUsize::new(0);
+            let work = |job: LiveJob| -> Vec<(usize, usize, PatternEval)> {
+                let items = match PooledSearcher::checkout(searcher_pool, template, spec, main_module) {
+                    Ok(mut pooled) => {
+                        let items = run_one(job, pooled.get_mut(), true);
+                        if items.iter().any(|(_, _, eval)| eval.retry_individually) {
+                            pooled.discard();
+                        }
+                        items
+                    }
+                    Err(error) => match job {
+                        LiveJob::Singles { program, patterns } => patterns
+                            .into_iter()
+                            .map(|pat| {
+                                (
+                                    pat,
+                                    program,
+                                    PatternEval {
+                                        outcome: SearchOutcome::Failed(error.clone()),
+                                        state_exclusion: None,
+                                        wall_ms: 0,
+                                        retry_individually: true,
+                                    },
+                                )
+                            })
+                            .collect(),
+                        LiveJob::Chain {
+                            program, pattern, ..
+                        } => vec![(
+                            pattern,
+                            program,
+                            PatternEval {
+                                outcome: SearchOutcome::Failed(error),
+                                state_exclusion: None,
+                                wall_ms: 0,
+                                retry_individually: true,
+                            },
+                        )],
+                    },
+                };
+                let done = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                if done == total_jobs || done.is_multiple_of(report_step) {
+                    say(
+                        progress,
+                        Line::QueryProgress {
+                            done,
+                            total: total_jobs,
+                        },
+                    );
+                }
+                items
+            };
+            crate::jobs::run_admitted(admission, live_jobs, &work)
+        } else {
+            live_jobs
+                .into_iter()
+                .enumerate()
+                .map(|(idx, job)| {
+                    let items = run_one(job, searcher, false);
+                    let done = idx + 1;
+                    if done == total_jobs || done.is_multiple_of(report_step) {
+                        say(
+                            progress,
+                            Line::QueryProgress {
+                                done,
+                                total: total_jobs,
+                            },
+                        );
+                    }
+                    items
+                })
+                .collect()
+        };
+
+    // Re-run any worker items outside the concurrency determinism promise individually on the
+    // calling thread after the pool drains.
+    for items in job_results {
+        for (pattern, program, mut eval) in items {
+            if eval.retry_individually {
+                let PreparedProgram::Ready(prep) =
+                    prepared_slice[program].as_ref().expect("prepared")
+                else {
+                    unreachable!()
+                };
+                eval = match (&lowered[pattern].1, route) {
+                    (Ok(Lowered::Pattern(lp)), Route::Search) => {
+                        let (outcome, wall_ms) = searcher.search(prep.test.start(), lp);
+                        PatternEval {
+                            outcome,
+                            state_exclusion: None,
+                            wall_ms,
+                            retry_individually: false,
+                        }
+                    }
+                    (Ok(Lowered::Pattern(lp)), _) => {
+                        let (outcome, state_exclusion, wall_ms) = searcher.run_stopped(
+                            stop,
+                            &prep.test.id,
+                            prep.test.start(),
+                            lp,
+                            exclusions,
+                        );
+                        PatternEval {
+                            outcome,
+                            state_exclusion,
+                            wall_ms,
+                            retry_individually: false,
+                        }
+                    }
+                    (Ok(Lowered::Chain(chain)), _) => {
+                        let work = prep.work.expect("chain job has work bound");
+                        let (outcome, state_exclusion, wall_ms) = searcher.run_chain(
+                            stop,
+                            &prep.test.id,
+                            prep.test.start(),
+                            chain,
+                            partial_cap,
+                            work,
+                            exclusions,
+                        );
+                        PatternEval {
+                            outcome,
+                            state_exclusion,
+                            wall_ms,
+                            retry_individually: false,
+                        }
+                    }
+                    (Err(_), _) => unreachable!("live jobs only contain valid patterns"),
+                };
+            }
+            if let Some(meta) = live_meta.remove(&(pattern, program)) {
+                out.insert(
+                    (pattern, program),
+                    EvaluatedCell::Live {
+                        eval,
+                        stored: meta.stored,
+                        keyed: meta.keyed,
+                        baseline_run: meta.baseline_run,
+                        default_state_exclusion: meta.default_state_exclusion,
+                    },
+                );
+            }
+        }
+    }
+
+    out
+}
+
+/// Commits one [`EvaluatedCell`] on the calling thread: judges the outcome, records `--verify`
+/// mismatches, writes its cache record (tracking in-command writes in `committed` so duplicate
+/// `(pattern_digest, program_digest)` cells with the same key match serial `ask_facts` cache and
+/// accounting semantics), updates `accounting`, and prints its witness for the reader
+/// ([`rendered`]).
+#[allow(clippy::too_many_arguments)]
+fn commit_cell(
+    context: &Context<'_>,
+    spec: &crate::admit::AdmittedSpec,
+    index: usize,
+    pattern_id: &str,
+    route: Route,
+    asked: Asked<'_>,
+    claimed: bool,
+    cell: EvaluatedCell,
+    mismatches: &mut Vec<Value>,
+    accounting: &mut Value,
+    committed: &mut BTreeMap<PathBuf, (Value, Stored)>,
+) -> (Value, bool) {
+    let program = &context.manifest.programs[index];
+    let result = &context.update.rows[index];
+    let mut row = Map::new();
+    row.insert("pattern".into(), json!(pattern_id));
+    row.insert("program".into(), json!(program.id));
+    row.insert("claimed".into(), json!(claimed));
+    row.insert("route".into(), json!(route.name()));
+
+    let (row, ok) = match cell {
+        EvaluatedCell::NotAdmitted(cause) => {
+            let answer = Answer::error(format!("the program is not admitted: {cause}"));
+            (
+                unstopped(finish_row(row, &answer, false, None, claimed)),
+                false,
+            )
+        }
+        EvaluatedCell::Cached {
+            stored,
+            state_exclusion,
+        } => {
+            let facts = facts_for_program(context, spec, index, state_exclusion, route);
+            let outcome = stored.outcome();
+            let answer = judge(&outcome, &facts);
+            accounting["from_cache"] =
+                json!(accounting["from_cache"].as_u64().unwrap_or(0) + 1);
+            let mut row = finish_row(row, &answer, true, None, claimed);
+            row["clock_stopped"] = match outcome {
+                SearchOutcome::WorkCut(cause) if answer.cause.as_ref() == Some(&cause) => {
+                    chain_clock(context)
+                }
+                _ => Value::Null,
+            };
+            (row, true)
+        }
+        EvaluatedCell::NoWorkBound { state_exclusion } => {
+            let facts = facts_for_program(context, spec, index, state_exclusion, route);
+            let outcome = SearchOutcome::Incomplete(format!(
+                "no program of the corpus has a comparable baseline run, so no baseline counted \
+                 the polls from which a chain run's work budget is derived (max(work_factor × P, \
+                 P_max), [budget] work_factor), and the chain is not run, since a run bounded by \
+                 time_ms alone answers what the host allows ({NO_WORK_BOUND})"
+            ));
+            let answer = judge(&outcome, &facts);
+            let mut row = finish_row(row, &answer, false, None, claimed);
+            row["clock_stopped"] = chain_clock(context);
+            (row, answer.answer != "error")
+        }
+        EvaluatedCell::Live {
+            eval,
+            stored,
+            keyed,
+            baseline_run,
+            default_state_exclusion,
+        } => {
+            // If an earlier cell in this command already wrote a record at `path` under the
+            // exact same `key` (e.g., two patterns with identical KORE on the same program),
+            // serve it as a cache hit just like serial `ask_facts` would after reading disk.
+            if !context.verify
+                && let Some((key, path)) = &keyed
+                && let Some((prev_key, prev_stored)) = committed.get(path)
+                && prev_key == key
+                && (prev_stored.answer != "no"
+                    || (result.class() == Some("comparable")
+                        && prev_stored.baseline_run_sha256.as_str() == baseline_run.as_deref()))
+            {
+                let facts =
+                    facts_for_program(context, spec, index, default_state_exclusion, route);
+                let outcome = prev_stored.outcome();
+                let answer = judge(&outcome, &facts);
+                accounting["from_cache"] =
+                    json!(accounting["from_cache"].as_u64().unwrap_or(0) + 1);
+                let mut row = finish_row(row, &answer, true, None, claimed);
+                row["clock_stopped"] = match outcome {
+                    SearchOutcome::WorkCut(cause) if answer.cause.as_ref() == Some(&cause) => {
+                        chain_clock(context)
+                    }
+                    _ => Value::Null,
+                };
+                return (rendered(row, asked, context.reader), true);
+            }
+            let state = match route {
+                Route::Search => default_state_exclusion,
+                Route::StoppedRun | Route::ChainRun => eval.state_exclusion,
+            };
+            let facts = facts_for_program(context, spec, index, state, route);
+            let answer = judge(&eval.outcome, &facts);
+            let mut ok = answer.answer != "error";
+            let clock = if answer.answer != "unknown" {
+                None
+            } else if matches!(&eval.outcome, SearchOutcome::ClockStopped(cause) if answer.cause.as_ref() == Some(cause))
+            {
+                Some("search")
+            } else if matches!(&eval.outcome, SearchOutcome::WorkCut(cause) if answer.cause.as_ref() == Some(cause))
+            {
+                context.bound_clock.then_some("baseline")
+            } else if matches!(eval.outcome, SearchOutcome::Complete { .. })
+                && result.clock_stopped
+                && judge(
+                    &eval.outcome,
+                    &Facts {
+                        baseline_class: Some("comparable"),
+                        ..facts.clone()
+                    },
+                )
+                .answer
+                    == "no"
+            {
+                Some("baseline")
+            } else {
+                None
+            };
+            let mut row = finish_row(row, &answer, false, Some(eval.wall_ms), claimed);
+            row["clock_stopped"] = json!(clock);
+            if context.verify {
+                if let (Some(stored), Some((_, path))) = (&stored, &keyed)
+                    && (stored.answer != answer.answer
+                        || (stored.answer == "hit"
+                            && !same_witness(answer.witness.as_ref(), &stored.witness)))
+                {
+                    let relative = path
+                        .strip_prefix(context.cache)
+                        .unwrap_or(path)
+                        .to_string_lossy()
+                        .into_owned();
+                    mismatches.push(json!({
+                        "pattern": pattern_id,
+                        "program": program.id,
+                        "record": relative,
+                        "cached": {"answer": stored.answer, "witness": stored.witness},
+                        "live": {"answer": answer.answer, "cause": answer.cause, "witness": answer.witness},
+                    }));
+                    row["verify"] = json!("mismatch");
+                } else if stored.is_some() {
+                    row["verify"] = json!("match");
+                }
+                (row, ok)
+            } else {
+                let cut = matches!(&eval.outcome, SearchOutcome::WorkCut(cause) if answer.cause.as_ref() == Some(cause));
+                if let Some((key, path)) = &keyed
+                    && (matches!(answer.answer, "hit" | "no") || cut)
+                {
+                    let witness = answer.witness.clone().unwrap_or(Value::Null);
+                    let baseline = if answer.answer == "no" {
+                        json!(baseline_run)
+                    } else {
+                        Value::Null
+                    };
+                    let cause = if cut {
+                        json!(answer.cause)
+                    } else {
+                        Value::Null
+                    };
+                    let record = json!({
+                        "schema": RECORD_SCHEMA,
+                        "key": key,
+                        "pattern_id": pattern_id,
+                        "program_id": program.id,
+                        "answer": answer.answer,
+                        "witness": witness,
+                        "baseline_run_sha256": baseline,
+                        "cause": cause,
+                        "record_sha256": record_sha256(
+                            key,
+                            answer.answer,
+                            &witness,
+                            &baseline,
+                            &cause,
+                        )
+                        .to_string(),
+                    });
+                    match context.store.write_json(path, &record) {
+                        Ok(()) => {
+                            accounting["records_written"] =
+                                json!(accounting["records_written"].as_u64().unwrap_or(0) + 1);
+                            committed.insert(
+                                path.clone(),
+                                (
+                                    key.clone(),
+                                    Stored {
+                                        answer: answer.answer.to_owned(),
+                                        witness,
+                                        baseline_run_sha256: baseline,
+                                        cause,
+                                    },
+                                ),
+                            );
+                        }
+                        Err(e) => {
+                            row["cache_error"] =
+                                json!(format!("cannot write the answer's record: {e}"));
+                            ok = false;
+                        }
+                    }
+                }
+                (row, ok)
+            }
+        }
+    };
+    (rendered(row, asked, context.reader), ok)
+}
+
 /// One (pattern, program) row and whether it found no error, its witness printed for the reader
 /// ([`rendered`]).
 #[allow(clippy::too_many_arguments)]
@@ -1724,10 +3026,11 @@ fn ask(
     claimed: bool,
     mismatches: &mut Vec<Value>,
     accounting: &mut Value,
+    committed: Option<&mut BTreeMap<PathBuf, (Value, Stored)>>,
 ) -> (Value, bool) {
-    let (row, ok) = ask_facts(
+    let (row, ok) = ask_facts_with(
         context, inputs, spec, searcher, index, pattern_id, asked, row, claimed, mismatches,
-        accounting,
+        accounting, committed,
     );
     (rendered(row, asked, context.reader), ok)
 }
@@ -1746,6 +3049,27 @@ fn ask_facts(
     claimed: bool,
     mismatches: &mut Vec<Value>,
     accounting: &mut Value,
+) -> (Value, bool) {
+    ask_facts_with(
+        context, inputs, spec, searcher, index, pattern_id, asked, row, claimed, mismatches,
+        accounting, None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ask_facts_with(
+    context: &Context<'_>,
+    inputs: &mut crate::admit::InputSession<'_>,
+    spec: &crate::admit::AdmittedSpec,
+    searcher: &mut Searcher,
+    index: usize,
+    pattern_id: &str,
+    asked: Asked<'_>,
+    row: Map<String, Value>,
+    claimed: bool,
+    mismatches: &mut Vec<Value>,
+    accounting: &mut Value,
+    committed: Option<&mut BTreeMap<PathBuf, (Value, Stored)>>,
 ) -> (Value, bool) {
     let program = &context.manifest.programs[index];
     let result: &ProgramRow = &context.update.rows[index];
@@ -2005,6 +3329,20 @@ fn ask_facts(
             Ok(()) => {
                 accounting["records_written"] =
                     json!(accounting["records_written"].as_u64().unwrap_or(0) + 1);
+                if let Some(committed) = committed {
+                    committed.insert(
+                        path.clone(),
+                        (
+                            key.clone(),
+                            Stored {
+                                answer: answer.answer.to_owned(),
+                                witness,
+                                baseline_run_sha256: baseline,
+                                cause,
+                            },
+                        ),
+                    );
+                }
             }
             Err(e) => {
                 row["cache_error"] = json!(format!("cannot write the answer's record: {e}"));

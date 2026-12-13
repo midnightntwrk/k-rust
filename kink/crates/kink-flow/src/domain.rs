@@ -45,7 +45,7 @@ use crate::{
     search::PollFloor,
 };
 use serde_json::Value;
-use std::{collections::BTreeMap, path::Path, sync::Arc};
+use std::{collections::BTreeMap, num::NonZeroUsize, path::Path, sync::Arc};
 
 /// Where a command finds the flow's pattern list beside the manifest's `[[patterns]]`: what the
 /// front end provides (`crate::cli::FrontEnd`), as `query` reads it by default.
@@ -77,7 +77,7 @@ pub fn resolve(
     sources: PatternSources<'_>,
     cache: Option<&Path>,
 ) -> Result<Option<FlowManifest>, ManifestError> {
-    resolve_under(manifest, sources, cache, QueryFloor::Own("corpus"))
+    resolve_under(manifest, sources, cache, QueryFloor::Own("corpus"), None, None)
 }
 
 /// [`resolve`], its chain runs' floor of polls taken as `floor` says; each resolved domain names
@@ -92,6 +92,8 @@ fn resolve_under(
     sources: PatternSources<'_>,
     cache: Option<&Path>,
     floor: QueryFloor<'_>,
+    jobs: Option<NonZeroUsize>,
+    memory_reserve_kib: Option<u64>,
 ) -> Result<Option<FlowManifest>, ManifestError> {
     let behavioral = unresolved(manifest);
     if behavioral.is_empty() {
@@ -107,7 +109,14 @@ fn resolve_under(
     };
     let mut resolved = vec![BTreeMap::<String, Membership>::new(); behavioral.len()];
     let mut asked_any = false;
-    let (document, _) = query_cells(manifest, &asked, cache, floor, &mut |document, _, cells| {
+    let (document, _) = query_cells(
+        manifest,
+        &asked,
+        cache,
+        floor,
+        jobs,
+        memory_reserve_kib,
+        &mut |document, _, cells| {
         asked_any = true;
         let rows = programs_by_id(document);
         for (slot, &index) in behavioral.iter().enumerate() {
@@ -210,9 +219,11 @@ fn resolve_selected(
     sources: PatternSources<'_>,
     cache: Option<&Path>,
     floor: QueryFloor<'_>,
+    jobs: Option<NonZeroUsize>,
+    memory_reserve_kib: Option<u64>,
 ) -> Result<Option<FlowManifest>, ManifestError> {
     if manifest.programs.iter().all(&keep) {
-        return resolve_under(manifest, sources, cache, floor);
+        return resolve_under(manifest, sources, cache, floor, jobs, memory_reserve_kib);
     }
     let filtered = FlowManifest {
         programs: manifest
@@ -223,7 +234,9 @@ fn resolve_selected(
             .collect(),
         ..manifest.clone()
     };
-    let Some(resolved_filtered) = resolve_under(&filtered, sources, cache, floor)? else {
+    let Some(resolved_filtered) =
+        resolve_under(&filtered, sources, cache, floor, jobs, memory_reserve_kib)?
+    else {
         return Ok(None);
     };
     let mut out = manifest.clone();
@@ -253,12 +266,30 @@ pub fn resolve_for_verification(
     sources: PatternSources<'_>,
     cache: Option<&Path>,
 ) -> Result<Option<FlowManifest>, ManifestError> {
+    resolve_for_verification_with(manifest, sources, cache, None, None)
+}
+
+/// Like [`resolve_for_verification`], propagating `--jobs` and `--memory-reserve` into the
+/// underlying [`query_cells`] baseline update and pattern queries.
+///
+/// # Errors
+///
+/// Same as [`resolve`].
+pub fn resolve_for_verification_with(
+    manifest: &FlowManifest,
+    sources: PatternSources<'_>,
+    cache: Option<&Path>,
+    jobs: Option<NonZeroUsize>,
+    memory_reserve_kib: Option<u64>,
+) -> Result<Option<FlowManifest>, ManifestError> {
     resolve_selected(
         manifest,
         |program| program.scope.includes_verification(),
         sources,
         cache,
         QueryFloor::Own("corpus"),
+        jobs,
+        memory_reserve_kib,
     )
 }
 
@@ -289,6 +320,8 @@ pub fn resolve_for_ids(
         sources,
         cache,
         floor,
+        None,
+        None,
     )
 }
 

@@ -69,6 +69,8 @@ pub(super) struct Arrival {
     /// What the state matcher keeps of this state's verdict, once it is recorded
     /// (`state_match::MatchMark`): an arrival merged into it has the same verdict.
     pub(super) mark: MatchMark,
+    /// Per-target marks for [`ExecutionOptions::extra_match_states`]; empty when unused.
+    pub(super) extra_marks: Vec<MatchMark>,
     /// The probe's history of the state's path, under a probe that follows paths
     /// (`probe::Probe::history`); `None` otherwise.
     pub(super) history: Option<[u8; 32]>,
@@ -104,6 +106,7 @@ impl Arrival {
             io_enabled,
             diagnostics,
             mark: MatchMark::Other,
+            extra_marks: Vec::new(),
             history: None,
             chain: None,
             forward: None,
@@ -174,14 +177,14 @@ impl ExplorationMerge {
         self.len == 0
     }
 
-    /// The match mark and the forward set (`Arrival::forward`) of a recorded state of
-    /// `arrival`'s depth that absorbs it, if one does. When the depth holds a recorded state,
-    /// `arrival` and every state of the depth not yet hashed are hashed.
+    /// The match mark, any extra match marks, and the forward set (`Arrival::forward`) of a
+    /// recorded state of `arrival`'s depth that absorbs it, if one does. When the depth holds a
+    /// recorded state, `arrival` and every state of the depth not yet hashed are hashed.
     pub(super) fn absorbs(
         &mut self,
         arrival: &mut Arrival,
         names: &RequestNames,
-    ) -> Option<(MatchMark, Option<Rc<Forward>>)> {
+    ) -> Option<(MatchMark, Vec<MatchMark>, Option<Rc<Forward>>)> {
         let depth = self.depths.get_mut(&arrival.depth)?;
         for mut recorded in depth.unhashed.drain(..) {
             let shape = names.shape_hash(&recorded.pattern);
@@ -195,7 +198,13 @@ impl ExplorationMerge {
             recorded
                 .iter()
                 .find(|recorded| arrival.absorbed_by(recorded, names))
-                .map(|recorded| (recorded.mark.clone(), recorded.forward.clone()))
+                .map(|recorded| {
+                    (
+                        recorded.mark.clone(),
+                        recorded.extra_marks.clone(),
+                        recorded.forward.clone(),
+                    )
+                })
         })
     }
 

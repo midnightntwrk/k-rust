@@ -2542,6 +2542,7 @@ mod tests {
                 coverage: None,
                 facts: crate::execution::RunFacts::default(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
             };
             let bridged = bridge(&execution).expect("bridged");
             assert_eq!(bridged.paths[0].stop, P::BackendLimit);
@@ -2597,6 +2598,7 @@ mod tests {
             coverage: None,
             facts: crate::execution::RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         };
         let mark = |leaf: AdaptedLeaf| crate::execution::AdaptedMark {
             index: 3,
@@ -2726,6 +2728,7 @@ mod tests {
                 coverage: None,
                 facts: crate::execution::RunFacts::default(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
             },
             leaf,
             facts: crate::execution::RunFacts::default(),
@@ -2784,6 +2787,7 @@ mod tests {
             coverage: None,
             facts: crate::execution::RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         };
         assert_eq!(
             discarded(&execution.leaves[0]),
@@ -2968,6 +2972,7 @@ mod tests {
                 coverage: None,
                 facts: crate::execution::RunFacts::default(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
             };
             assert_eq!(discarded(&execution.leaves[0]), None);
             let bridged =
@@ -3024,6 +3029,7 @@ mod tests {
                 coverage: None,
                 facts: crate::execution::RunFacts::default(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
             };
             let bridged =
                 paths_from_execution(&execution, &bridge_context(&sorts), &independent).unwrap();
@@ -3085,6 +3091,7 @@ mod tests {
                 coverage: None,
                 facts: crate::execution::RunFacts::default(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
             };
             let bridged =
                 paths_from_execution(&execution, &bridge_context(&sorts), &independent).unwrap();
@@ -3115,6 +3122,7 @@ mod tests {
             coverage: None,
             facts: crate::execution::RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         };
         let bridged =
             paths_from_execution(&execution, &bridge_context(&sorts), &independent).unwrap();
@@ -3151,6 +3159,7 @@ mod tests {
             coverage: None,
             facts: crate::execution::RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         };
         let written = leaf(H::Stuck, GROUND, U, 1);
         let mut marked = written.clone();
@@ -3322,6 +3331,7 @@ mod tests {
                 coverage: None,
                 facts: crate::execution::RunFacts::default(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
             };
             let bridged =
                 paths_from_execution(&execution, &bridge_context(&sorts), &independent).unwrap();
@@ -3355,6 +3365,7 @@ mod tests {
             coverage: None,
             facts: crate::execution::RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         };
         assert_eq!(leaf_keys(&execution.leaves), ["leaf:0", "leaf:1", "leaf:2"]);
         let bridged =
@@ -3419,6 +3430,7 @@ mod tests {
             coverage: None,
             facts: crate::execution::RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         };
         let bridged =
             paths_from_execution(&execution, &bridge_context(&sorts), &independent).unwrap();
@@ -3504,6 +3516,7 @@ mod tests {
             coverage: None,
             facts: crate::execution::RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         };
         #[rustfmt::skip]
         let rows: Vec<(&str, AdaptedExecution, Vec<ExecutionTerminal>)> = vec![

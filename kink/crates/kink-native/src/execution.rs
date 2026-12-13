@@ -525,6 +525,9 @@ struct Requested<'a> {
     /// The pattern the request matches every reached state against (k-rust `match_states`),
     /// when the caller asks for state matches ([`ExecutionAdapter::execute_result_probed`]).
     matching: Option<&'a StateMatchRequest>,
+    /// Additional patterns matched on the same execution (k-rust `extra_match_states`), when
+    /// `matching` is `Some` ([`ExecutionAdapter::execute_result_marked_many`]).
+    extra_matching: &'a [StateMatchRequest],
     /// Whether the request collects agreement pruning's telemetry (k-rust
     /// `collect_prune_telemetry`): every run of an adapter that asks for it
     /// ([`ExecutionAdapter::with_prune_telemetry`]).
@@ -544,6 +547,7 @@ impl Requested<'static> {
             bindings: None,
             depth: None,
             matching: None,
+            extra_matching: &[],
             prune_telemetry: false,
         }
     }
@@ -2049,6 +2053,9 @@ pub struct AdaptedExecution {
     /// k-rust's summary of the run's state matches, for a run that asked for them; `None` for
     /// every other run and for a timed-out one.
     pub(crate) state_matches: Option<StateMatches>,
+    /// Summaries for `extra_match_states`, in request order; empty when none were requested or
+    /// when the run timed out.
+    pub(crate) extra_state_matches: Vec<StateMatches>,
 }
 
 /// An observation-layer failure of a stepped run. The execution itself can still be used
@@ -2142,6 +2149,7 @@ impl AdaptedExecution {
             coverage: None,
             facts: RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         }
     }
 
@@ -2263,6 +2271,13 @@ impl AdaptedExecution {
     #[must_use]
     pub const fn state_matches(&self) -> Option<&StateMatches> {
         self.state_matches.as_ref()
+    }
+
+    /// Summaries for additional state-match targets (`extra_match_states`) in request order;
+    /// empty when none were requested or when the run timed out.
+    #[must_use]
+    pub fn extra_state_matches(&self) -> &[StateMatches] {
+        &self.extra_state_matches
     }
 
     /// The undecided solver answers the run's result rests on, summed over the three places that
@@ -2437,6 +2452,7 @@ fn request(
         bindings,
         depth,
         matching,
+        extra_matching,
         prune_telemetry,
         ..
     } = requested;
@@ -2469,6 +2485,7 @@ fn request(
         trace: false,
         cancelled_result: CancelledResultOutput::Error,
         match_states: matching.cloned(),
+        extra_match_states: extra_matching.to_vec(),
         collect_committed: true,
         // Agreement pruning's telemetry, on a baseline's run that records coverage for a flow
         // that prunes ([`DefinitionTables::with_prune_telemetry`]); off, the run is the run
@@ -3005,6 +3022,42 @@ impl ExecutionAdapter {
         probe: Option<RequestProbe<'_>>,
         matching: Option<&StateMatchRequest>,
     ) -> MarkedExecution {
+        self.execute_result_marked_many(
+            backend,
+            tables,
+            state,
+            budget,
+            run,
+            stop,
+            count,
+            condition,
+            probe,
+            matching,
+            &[],
+        )
+    }
+
+    /// Like [`Self::execute_result_marked`], also matching every reached state against
+    /// `extra_matching` (`extra_match_states`) within the same execution when `matching` is
+    /// `Some`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Self::execute_result_marked's inputs plus extra_matching"
+    )]
+    pub fn execute_result_marked_many<'s>(
+        &self,
+        backend: &mut Backend,
+        tables: &mut DefinitionTables,
+        state: impl Into<RunStart<'s>>,
+        budget: ExecutionBudget,
+        run: ResultRun,
+        stop: &StopRules,
+        count: NonZeroU64,
+        condition: Option<&mut dyn StopCondition>,
+        probe: Option<RequestProbe<'_>>,
+        matching: Option<&StateMatchRequest>,
+        extra_matching: &[StateMatchRequest],
+    ) -> MarkedExecution {
         let start = state.into();
         let unmarked = |execution| MarkedExecution {
             execution,
@@ -3030,6 +3083,7 @@ impl ExecutionAdapter {
             bindings: bindings.filter(|_| run.bindings),
             depth: depth.filter(|_| run.bindings),
             matching,
+            extra_matching,
             prune_telemetry: self.prune_telemetry,
         };
         let checked = stops_listed(requested, backend.capabilities())
@@ -3463,6 +3517,23 @@ impl ExecutionAdapter {
                     .to_owned(),
             ));
         }
+        let extra_state_matches = if timed_out {
+            Vec::new()
+        } else {
+            let outputs = std::mem::take(&mut result.extra_state_matches);
+            if outputs.len() != requested.extra_matching.len() {
+                return Err(ExecutionAdapterFailure::Backend(format!(
+                    "a run reports one extra state-match summary per extra target ({} requested, {} reported)",
+                    requested.extra_matching.len(),
+                    outputs.len()
+                )));
+            }
+            outputs
+                .into_iter()
+                .zip(requested.extra_matching)
+                .map(|(output, req)| StateMatches::of(output, req.proof_agreement))
+                .collect()
+        };
         let leaves = result
             .leaves
             .into_iter()
@@ -3491,6 +3562,7 @@ impl ExecutionAdapter {
                 .map(|coverage| RunCoverage::of(coverage, rewrites, requested.depth)),
             facts,
             state_matches,
+            extra_state_matches,
         })
     }
 
@@ -3861,6 +3933,7 @@ fn adapt_marks(
                         ..facts.clone()
                     },
                     state_matches: None,
+                    extra_state_matches: Vec::new(),
                 };
                 Ok(AdaptedMark {
                     index: mark.index,
@@ -3896,7 +3969,9 @@ fn stops_listed(
         Err(ExecutionAdapterFailure::Backend(
             "a run to a later stop than the first needs a backend that counts stops".to_owned(),
         ))
-    } else if requested.matching.is_some() && !capabilities.state_matches {
+    } else if (requested.matching.is_some() || !requested.extra_matching.is_empty())
+        && !capabilities.state_matches
+    {
         Err(ExecutionAdapterFailure::Backend(
             "a run that matches its states needs a backend that reports state matches".to_owned(),
         ))
@@ -4687,6 +4762,7 @@ fn settle(
                 short_circuit_readings: Vec::new(),
                 passed_stops: Vec::new(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
                 // The marks a probe was told of are its own (k-rust `Probe::latched`).
                 marks: Vec::new(),
             },
@@ -5883,6 +5959,7 @@ mod tests {
                         bindings: None,
                         depth: None,
                         matching: None,
+                        extra_matching: &[],
                         prune_telemetry: false,
                     },
                     READING_MODE,
@@ -5953,6 +6030,7 @@ mod tests {
             bindings: None,
             depth: None,
             matching: None,
+            extra_matching: &[],
             prune_telemetry: false,
         };
         assert_eq!(stops_listed(requested(&NO_STOP_RULES, 1), listing), Ok(()));
@@ -6041,6 +6119,7 @@ mod tests {
             bindings: None,
             depth: None,
             matching: None,
+            extra_matching: &[],
             prune_telemetry: false,
         };
         assert_eq!(guards_order_free(requested(Some(&axioms)), listing), Ok(()));
@@ -6117,6 +6196,7 @@ mod tests {
             short_circuit_readings: Vec::new(),
             passed_stops,
             state_matches: None,
+            extra_state_matches: Vec::new(),
             marks: Vec::new(),
         };
         let budget = ExecutionBudget {
@@ -6140,6 +6220,7 @@ mod tests {
                     bindings: None,
                     depth: None,
                     matching: None,
+                    extra_matching: &[],
                     prune_telemetry: false,
                 },
                 vec![LeafFeasibility::Syntactic],
@@ -6473,6 +6554,7 @@ mod tests {
             bindings: None,
             depth: None,
             matching: None,
+            extra_matching: &[],
             prune_telemetry: false,
         };
         for halt in [HaltClass::CutPoint, HaltClass::Stuck] {
@@ -6591,6 +6673,7 @@ mod tests {
             short_circuit_readings: Vec::new(),
             passed_stops: Vec::new(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
             marks: Vec::new(),
         };
         let one = NonZeroUsize::new(1).expect("nonzero");
@@ -7035,6 +7118,7 @@ mod tests {
             bindings: None,
             depth: None,
             matching: None,
+            extra_matching: &[],
             prune_telemetry: false,
         };
         for halt in [HaltClass::ProbeDifference, HaltClass::ProbeDone] {
@@ -7131,6 +7215,7 @@ mod tests {
             coverage: None,
             facts: RunFacts::default(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
         };
         let answer = |halt, depth| ProbeAnswer {
             halt,
@@ -7253,6 +7338,7 @@ mod tests {
                             bindings: None,
                             depth: None,
                             matching: None,
+                            extra_matching: &[],
                             prune_telemetry: false,
                         };
                         assert_eq!(

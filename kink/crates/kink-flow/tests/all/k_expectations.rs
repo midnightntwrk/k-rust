@@ -1362,6 +1362,7 @@ mod kink_tier {
             let queried = command(FlowCommand::Query {
                 patterns: Some(dir.join("PATTERNS.toml")),
                 options: kink_flow::query::QueryOptions::default(),
+                progress: false,
             });
             let obligation = &queried["obligations"][0];
             if refuted {

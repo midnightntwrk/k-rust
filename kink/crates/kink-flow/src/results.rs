@@ -971,7 +971,7 @@ impl<'a> BaselineRunner<'a> {
     /// Drops the live runs this runner's session stores, keeping its counts (kink-campaign
     /// `BaselineSession::forget_runs`), where no later call of the command asks for one
     /// ([`StoredRuns::Dropped`]).
-    fn forget_runs(&self) {
+    pub(crate) fn forget_runs(&self) {
         self.session.borrow_mut().forget_runs();
     }
 
