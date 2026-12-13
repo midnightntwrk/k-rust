@@ -1,0 +1,13 @@
+[]
+module MAIN
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  symbol Lblf{}() : SortN{} [function{}()]
+  axiom{R} \implies{R}(
+    \in{SortM{SortEight{}}, R}(\dv{SortM{SortEight{}}}("7p8"), \dv{SortM{SortEight{}}}("7p8")),
+    \and{R}(
+      \ceil{SortM{SortEight{}}, R}(\dv{SortM{SortEight{}}}("007P8")),
+      \equals{SortN{}, R}(Lblf{}(), \dv{SortN{}}("1")))) [anywhere{}()]
+  axiom{} \rewrites{SortN{}}(\dv{SortN{}}("0"), \dv{SortN{}}("1")) []
+endmodule []

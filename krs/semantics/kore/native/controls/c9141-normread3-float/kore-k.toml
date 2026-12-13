@@ -1,0 +1,18 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9141-normread3-float.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R12A-05 at Float. Both decimals denote exactly one in the same binary64 format (kk:t90).
+#   Membership in itself and the ceil therefore hold (kk:t746).
+#   The conjunctive conclusion gives no rank (kk:t12). Its equality forces f() to denote the integer 1.
+#   The sole rule steps only 0, so 1 is final (kk:t405, kk:t02, kk:t06).
+
+[inputs]
+DEF = { "$file" = "c9141-normread3-float.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\"))))" } }]

@@ -10551,7 +10551,7 @@ misunderstanding = '''KRULES (kore.k section 3, equatedOf; DEEPREVIEW K128, K11-
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => #if hasNamed(As, #token("symbol-overload", "KoreId"))
-           orBool notBool hasBare(As, #token("anywhere", "KoreId"))
+           orBool notBool anywhereMark(As)
        #then .Set #else sameHeadBy(At, P) #fi'''
   replace = '''    => #if hasNamed(As, #token("symbol-overload", "KoreId"))
        #then .Set #else sameHeadBy(At, P) #fi'''
@@ -10599,9 +10599,9 @@ misunderstanding = '''KRULES (kore.k section 3, rule [t818-anywhere-sides-only];
   file = "kore.k"
   find = '''  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
     => anySentence(closedSen(P), true, At) anySidesOf(L, At)
-    requires hasNamed(As, #token("anywhere", "KoreId")) andBool senInTheory(As)'''
+    requires anywhereMark(As) andBool senInTheory(As)'''
   replace = '''  rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
-    => anySentence(closedSen(P), hasNamed(As, #token("anywhere", "KoreId")), At) anySidesOf(L, At)
+    => anySentence(closedSen(P), anywhereMark(As), At) anySidesOf(L, At)
     requires senInTheory(As)'''
 
 [[mutation]]
@@ -10699,7 +10699,7 @@ misunderstanding = '''KRULES (kore.k section 7, inSetsAt, rule [t746-in-same-ter
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t746-in-same-term-defined]: inSetsAt(false, Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => someOf(someIn(Fa, V1))'''
-  replace = '''  rule [t746-in-same-term-defined]: inSetsAt(false, _, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => jHolds'''
+  replace = '''  rule [t746-in-same-term-defined]: inSetsAt(false, Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => jHolds'''
 
 [[mutation]]
 id = "t11-negated-free-variable-bound"

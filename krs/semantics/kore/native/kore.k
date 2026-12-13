@@ -20,7 +20,11 @@
 //                   Ids, a Set of one id or several: where t409's classes all reach no model, the
 //                   union of the ids each class's no model names (NOMODEL, k-rust-a8's ruling of
 //                   2026-12-01; ../SCHEMA.md 2.3, `nomodel`);
-//   refused(Id)    the text is not a valid KORE definition, by the catalogue entry Id;
+//   refused(Id)     the text is invalid or the request cannot be answered (t462, t463).
+//                   In default mode only, an unsettled entry's decided default may leave
+//                   no end the same in every model, where its interpretations give different
+//                   ends and none is fixed by the text. Refuse naming that entry (SCHEMA.md
+//                   2.3, KDRULESITE, t409). The strict end there is open;
 //   unsupported(T)  a construct this definition does not read yet, with its ticket T.
 // Every Id is a full catalogue id (`kk:<id>`), so answers compare by exact string.
 //
@@ -931,21 +935,21 @@ module KORE-NATIVE
   rule appsOf(ListItem(A:KoreApp) L) => `kore'AppList`(A, appsOf(L))
   rule appsOf(ListItem(_) L) => appsOf(L) [owise]   // rebuild gives an application at an application: none reaches it
   // t03 and t05 distinguish a rewrite's written result from its ensures.
-  // Keep the outer meet tree on that side in place for side and ensSplit.
-  // Sorting across the separator could lose a written ensures or invent one
-  // in the reverse order. Read each operand by the ordinary laws below.
+  // Find the separator in written order, through the same units as side.
+  // Inside either operand, and on an ordinary right side, all meet laws
+  // apply. Do not let sorting an ordinary meet create an ensures.
   syntax Exp ::= canonSentence(Map, Map, KorePattern) [function, total, symbol(canonSentence)]
-               | canonResult(Map, Map, KorePattern) [function, total, symbol(canonResult)]
-  syntax Exps ::= canonResults(Map, Map, KorePatterns) [function, total, symbol(canonResults)]
+               | canonResult(Map, Map, KoreSort, EnsSplit) [function, total, symbol(canonResult)]
+               | ordinaryResult(Map, Exp) [function, total, symbol(ordinaryResult)]
   rule canonSentence(At, Th, \rewrites { S:KoreSort } ( L:KorePattern , R:KorePattern ))
-    => rebuild(\rewrites { S } ( L , R ), Th, expCons(canonPat(At, Th, L), expCons(canonResult(At, Th, R), expl(.List))))
+    => rebuild(\rewrites { S } ( L , R ), Th, expCons(canonPat(At, Th, L), expCons(canonResult(At, Th, S, ensSplit(At, topless(R))), expl(.List))))
   rule canonSentence(At, Th, P:KorePattern) => canonPat(At, Th, P) [owise]
-  rule canonResult(At, Th, \and { S:KoreSort } ( Ps:KorePatterns ))
-    => rebuild(\and { S } ( Ps ), Th, canonResults(At, Th, Ps))
-  rule canonResult(At, Th, P:KorePattern) => canonPat(At, Th, P) [owise]
-  rule canonResults(_, _, .KorePatterns) => expl(.List)
-  rule canonResults(At, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
-    => expCons(canonResult(At, Th, P), canonResults(At, Th, Ps))
+  rule canonResult(At, Th, S:KoreSort, ensPart(Q:KorePattern, E:KorePattern))
+    => rebuild(\and { S } ( Q , E ), Th, canonAll(At, Th, ListItem(Q) ListItem(E)))
+  rule canonResult(At, Th, _, ensNone(P:KorePattern)) => ordinaryResult(At, canonPat(At, Th, P))
+  rule ordinaryResult(At, expd(\and { S:KoreSort } ( Q:KorePattern , E:KorePattern )))
+    => expd(\and { S } ( E , Q )) requires ensForm(At, E) andBool notBool isPred(Q)
+  rule ordinaryResult(_, X) => X [owise]
   // NORMREAD. At each valuation \and is intersection and \or union (kk:t745 (2), (3)(a)).
   // Associativity permits flattening each maximal run and rebuilding it right-associated.
   // Commutativity permits sorting its operands after reading them, retaining all occurrences.
@@ -1533,34 +1537,35 @@ module KORE-NATIVE
   syntax Held ::= heldRule(KoreSortVars, KoreSort, KorePattern, KorePattern, List) [symbol(heldRule)]
                 | stated(KoreSortVars, KorePattern, List)                          [symbol(stated)]
 
-  syntax Held ::= classify(KoreSentence) [function, symbol(classify)]
-  rule classify(axiom { Vs:KoreSortVars } \rewrites { S:KoreSort } ( L:KorePattern , R:KorePattern ) `kore'Attrs`(As:KoreAppList))
+  syntax Held ::= classify(Map, KoreSentence) [function, symbol(classify)]
+  rule classify(_, axiom { Vs:KoreSortVars } \rewrites { S:KoreSort } ( L:KorePattern , R:KorePattern ) `kore'Attrs`(As:KoreAppList))
     => heldRule(Vs, S, L, R, attrList(As))
-  rule classify(axiom { Vs:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList))
-    => stated(Vs, anywhereBody(senBody(P), attrList(As)), attrList(As))
+  rule classify(At, axiom { Vs:KoreSortVars } P:KorePattern `kore'Attrs`(As:KoreAppList))
+    => stated(Vs, anywhereBody(At, senBody(P), attrList(As)), attrList(As))
     [owise]
   // For an anywhere equation, X in A in the premise entails ceil(A)
   // by t746. That conjunct of the conclusion is redundant. Retain
   // every other obligation, and never take a claim for an equation.
   // A conjunctive conclusion has no t12 rank as written. Keep that class
   // after discharge too, using the same singleton meet as writtenKind.
-  syntax KorePattern ::= anywhereBody(KorePattern, List) [function, total, symbol(anywhereBody)]
-                       | entailedCeil(KoreSort, KorePattern, KorePattern, List) [function, total, symbol(entailedCeil)]
-  rule anywhereBody(\implies { R:KoreSort } ( P:KorePattern , Q:KorePattern ), As)
-    => entailedCeil(R, P, Q, conjNoTop(Q))
-    requires hasNamed(As, #token("anywhere", "KoreId")) andBool senInTheory(As)
-  rule anywhereBody(P:KorePattern, _) => P [owise]
-  rule entailedCeil(R:KoreSort, P:KorePattern, _, ListItem(Q:KorePattern) ListItem(\ceil { S:KoreSort , R } ( A:KorePattern )))
+  syntax KorePattern ::= anywhereBody(Map, KorePattern, List) [function, total, symbol(anywhereBody)]
+                       | entailedCeil(Map, KoreSort, KorePattern, KorePattern, List) [function, total, symbol(entailedCeil)]
+  rule anywhereBody(At, \implies { R:KoreSort } ( P:KorePattern , Q:KorePattern ), As)
+    => entailedCeil(At, R, P, Q, conjNoTop(Q))
+    requires anywhereMark(As) andBool senInTheory(As)
+  rule anywhereBody(_, P:KorePattern, _) => P [owise]
+  rule entailedCeil(At, R:KoreSort, P:KorePattern, _, ListItem(Q:KorePattern) ListItem(\ceil { S:KoreSort , R } ( A:KorePattern )))
     => \implies { R } ( P , unrankedBody(R, Q) )
-    requires isEquality(Q) andBool hasMember(conjNoTop(P), S, A)
-  rule entailedCeil(R:KoreSort, P:KorePattern, _, ListItem(\ceil { S:KoreSort , R } ( A:KorePattern )) ListItem(Q:KorePattern))
+    requires isEquality(Q) andBool hasMember(At, conjNoTop(P), S, A)
+  rule entailedCeil(At, R:KoreSort, P:KorePattern, _, ListItem(\ceil { S:KoreSort , R } ( A:KorePattern )) ListItem(Q:KorePattern))
     => \implies { R } ( P , unrankedBody(R, Q) )
-    requires isEquality(Q) andBool hasMember(conjNoTop(P), S, A)
-  rule entailedCeil(R:KoreSort, P:KorePattern, Q:KorePattern, _) => \implies { R } ( P , Q ) [owise]
-  syntax Bool ::= hasMember(List, KoreSort, KorePattern) [function, total, symbol(hasMember)]
-  rule hasMember(ListItem(\in { S:KoreSort , _:KoreSort } ( _:KorePattern , A:KorePattern )) _, S, A) => true
-  rule hasMember(ListItem(_) Ps, S:KoreSort, A:KorePattern) => hasMember(Ps, S, A) [owise]
-  rule hasMember(.List, _, _) => false
+    requires isEquality(Q) andBool hasMember(At, conjNoTop(P), S, A)
+  rule entailedCeil(_, R:KoreSort, P:KorePattern, Q:KorePattern, _) => \implies { R } ( P , Q ) [owise]
+  syntax Bool ::= hasMember(Map, List, KoreSort, KorePattern) [function, total, symbol(hasMember)]
+  rule hasMember(At, ListItem(\in { S:KoreSort , _:KoreSort } ( _:KorePattern , B:KorePattern )) Ps, S, A:KorePattern)
+    => sameReadTerm(At, A, B) orElseBool hasMember(At, Ps, S, A)
+  rule hasMember(At, ListItem(_) Ps, S:KoreSort, A:KorePattern) => hasMember(At, Ps, S, A) [owise]
+  rule hasMember(_, .List, _, _) => false
   syntax KorePattern ::= senBody(KorePattern) [function, total, symbol(senBody)]
   syntax Bool ::= isOr(KorePattern) [function, total, symbol(isOr)]
   rule senBody(P:KorePattern) => #if isOr(andTop(P)) #then wtFlat(andTop(P)) #else eqBody(P) #fi
@@ -1682,16 +1687,16 @@ module KORE-NATIVE
   rule disjNoBot(P:KorePattern) => dropBottoms(disjOf(P))
 
   syntax List ::= attrList(KoreAppList) [function, total, symbol(attrList)]
-                | rulesOf(List)         [function, symbol(rulesOf)]   // a List of axiom sentences
-                | statedOf(List)        [function, symbol(statedOf)]
+                | rulesOf(Map, List)    [function, symbol(rulesOf)]   // attributes and a List of axiom sentences
+                | statedOf(Map, List)   [function, symbol(statedOf)]
                 | heldOf(Held)          [function, total, symbol(heldOf)]
                 | notHeldOf(Held)       [function, total, symbol(notHeldOf)]
   rule attrList(.KoreAppList) => .List
   rule attrList(`kore'AppList`(A:KoreApp, As:KoreAppList)) => ListItem(A) attrList(As)
-  rule rulesOf(.List) => .List
-  rule rulesOf(ListItem(S:KoreSentence) L) => heldOf(classify(S)) rulesOf(L)
-  rule statedOf(.List) => .List
-  rule statedOf(ListItem(S:KoreSentence) L) => notHeldOf(classify(S)) statedOf(L)
+  rule rulesOf(_, .List) => .List
+  rule rulesOf(At, ListItem(S:KoreSentence) L) => heldOf(classify(At, S)) rulesOf(At, L)
+  rule statedOf(_, .List) => .List
+  rule statedOf(At, ListItem(S:KoreSentence) L) => notHeldOf(classify(At, S)) statedOf(At, L)
   rule heldOf(H:Held) => ListItem(H) requires isRule(H)
   rule heldOf(H:Held) => .List       requires notBool isRule(H)
   rule notHeldOf(H:Held) => .List       requires isRule(H)
@@ -2333,10 +2338,10 @@ module KORE-NATIVE
        <attrs> At </attrs>
   rule <k> normalTheory(Ax) => stepFrom </k>
        <sorts> So </sorts>
-       <rules> _ => finiteRules(rulesOf(Ax), So, At) </rules>
-       <stated> _ => statedOf(Ax) </stated>
+       <rules> _ => finiteRules(rulesOf(At, Ax), So, At) </rules>
+       <stated> _ => statedOf(At, Ax) </stated>
        <symbols> Sy </symbols>
-       <attrs> At => theoryAttrs(statedOf(Ax), rulesOf(Ax), At, Sy) </attrs>
+       <attrs> At => theoryAttrs(statedOf(At, Ax), rulesOf(At, Ax), At, Sy) </attrs>
   // KEEPS5 (R7B-01, c7860). t399 (4) reads a subsort attribute on any axiom of the
   // theory. Collect the pairs once after theoryIn has removed claims (Q72), before
   // section 3b reads either inverse. A rewrite contributes its attributes even though
@@ -2566,6 +2571,10 @@ module KORE-NATIVE
     => #if senInTheory(attrList(As)) #then ListItem(axiom { Vs } P `kore'Attrs`(As)) #else .List #fi theoryIn(L)
   rule theoryIn(ListItem(S) L) => ListItem(S) theoryIn(L) [owise]
   rule hasBare(.List, _) => false
+  // t818 and t493 require the mark anywhere{}(). A sort parameter
+  // or a payload is allowed by t418 but states no such convention.
+  syntax Bool ::= anywhereMark(List) [function, total, symbol(anywhereMark)]
+  rule anywhereMark(As) => hasBare(As, #token("anywhere", "KoreId"))
   rule hasBare(ListItem(A:KoreApp) L, N:KoreId) => A ==K `kore'App`(N, .KoreSorts, .KorePatterns) orBool hasBare(L, N)
   // A name's attribute facts in the attribute map At (symHas, symHasNamed, hookIs, hookOf) are
   // functions of the List At binds to the name alone, and that List is written once, where At is
@@ -4417,7 +4426,7 @@ module KORE-NATIVE
   rule recordSides(St, Ss, Fa) => identityOnly(anywhereAxioms(St), t818With(Ss, Fa)) requires size(Ss) ==Int 2
   rule recordSides(_, Ss, Fa) => t818With(Ss, Fa) [owise]
   rule anywhereAxioms(ListItem(stated(_, P:KorePattern, As)) St) => ListItem(P) anywhereAxioms(St)
-    requires hasNamed(As, #token("anywhere", "KoreId")) andBool senInTheory(As)
+    requires anywhereMark(As) andBool senInTheory(As)
   rule anywhereAxioms(ListItem(_) St) => anywhereAxioms(St) [owise]
   rule anywhereAxioms(.List) => .List
   rule identityOnly(ListItem(\implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )), Fa)
@@ -4443,7 +4452,7 @@ module KORE-NATIVE
   // Only an equation carrying the axiom attribute anywhere{}() is read (t818 (7), K07-01, above).
   rule [t818-anywhere-sides-only]: anySidesOf(ListItem(stated(_, P:KorePattern, As)) L, At)
     => anySentence(closedSen(P), true, At) anySidesOf(L, At)
-    requires hasNamed(As, #token("anywhere", "KoreId")) andBool senInTheory(As)   // READORD: a claim (simplification{}(), on any axiom; ruling Q65) is no sentence of the theory and supplies no key
+    requires anywhereMark(As) andBool senInTheory(As)   // READORD: a claim (simplification{}(), on any axiom; ruling Q65) is no sentence of the theory and supplies no key
   rule anySidesOf(ListItem(_) L, At) => anySidesOf(L, At) [owise]
   rule anySentence(\implies { _:KoreSort } ( Pr:KorePattern , C:KorePattern ), K:Bool, At) => anyConcl(closedSen(C), K, symsIn(Pr), At)
   rule anySentence(P:KorePattern, K:Bool, At) => anyConcl(P, K, .Set, At) [owise]
@@ -6630,7 +6639,7 @@ module KORE-NATIVE
   // sentence beside the attribute's fact, not pattern (b).
   rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At)
     => #if hasNamed(As, #token("symbol-overload", "KoreId"))
-           orBool notBool hasBare(As, #token("anywhere", "KoreId"))
+           orBool notBool anywhereMark(As)
        #then .Set #else sameHeadBy(At, P) #fi
        |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
@@ -10364,11 +10373,14 @@ module KORE-NATIVE
   // may supply a more specific writing (c4970 and c7672). For an
   // unread sentence take only a partial function with no defining
   // equation, as at the argument of an injection in c4562.
-  rule zeroStepHeld(Cx, .List, `kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), evStop(unsupported(S:String)))
-    => appTerms(Ps, false) andBool cxEqs(Cx, F) ==K .List
+  // For a non-ground constructor term this argument holds separately
+  // at each start valuation, even if an equation premise varies with it.
+  rule zeroStepHeld(Cx, .List, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), evStop(unsupported(S:String)))
+    => (S ==String ticketNonGround() andThenBool ngStart(cxSy(Cx), cxAt(Cx), `kore'App`(F, Ss, Ps)))
+       orElseBool (appTerms(Ps, false) andBool cxEqs(Cx, F) ==K .List
        andBool (S ==String ticketUnstated() orBool S ==String ticketSilent()
          orBool (S ==String ticketOffForm() andBool fnAttr(cxAt(Cx), F) andBool oneValueWhy(cxFa(Cx), F) =/=K noWhy
-                 andBool cxEqualities(Cx, F) ==K .List))
+                 andBool cxEqualities(Cx, F) ==K .List)))
   // A constructor equation can leave a premise undecided even where
   // no rule asks it. Test the written start itself against every left side.
   // An apart verdict excludes the entire image, including an instance
@@ -10439,8 +10451,8 @@ module KORE-NATIVE
     requires T ==String ticketListUnwritten() andBool appTerm(P, false) andBool listIsEmpty(Cx, P)
        andBool rawFunctional(Cx, F) andBool rawFunctional(Cx, G)
   rule startStop(_, _, _, _, _, E) => ended(endOfEv(E)) [owise]
-  // A nullary G in listEqualities comes only from a bare F(X) = G()
-  // or its converse at the rule variable's sort. Thus G() belongs to
+  // A nullary G in listEqualities comes from a bare equality or an
+  // overlap of singletons at the rule variable's sort. Thus G() belongs to
   // the left side at the empty list too. The only successor steps back
   // to itself, so no reachable state is final (t12, t06, COLL-01).
   // In the absence of that equality, only apartness from the whole
@@ -10555,6 +10567,11 @@ module KORE-NATIVE
   rule listConstant(`kore'App`(A:KoreSymbolId, .KoreSorts, .KorePatterns)) => SetItem(`kore'App`(A, .KoreSorts, .KorePatterns))
   rule listConstant(_) => .Set [owise]
   rule listEqualities(_, .List, _, _) => .Set
+  // t746. An intersection of two singletons is inhabited only when
+  // they coincide. Check both counts before using membership as equality.
+  rule listEqualities(Cx, ListItem(stated(_, \in { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ), _)) St, F:KoreSymbolId, S:KoreSort)
+    => listSide(Cx, F, S, P, Q) |Set listSide(Cx, F, S, Q, P) |Set listEqualities(Cx, St, F, S)
+    requires rawSingle(Cx, P) andThenBool rawSingle(Cx, Q)
   rule listEqualities(Cx, ListItem(stated(_, \equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ), .List)) St, F:KoreSymbolId, S:KoreSort)
     => listSide(Cx, F, S, P, Q) |Set listSide(Cx, F, S, Q, P) |Set listEqualities(Cx, St, F, S)
   rule listEqualities(Cx, ListItem(_) St, F:KoreSymbolId, S:KoreSort) => listEqualities(Cx, St, F, S) [owise]
@@ -10871,7 +10888,7 @@ module KORE-NATIVE
         ListItem(rl(_, L:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, .KorePatterns)))), T:KorePattern, F, A, _)
     => ended(singleFinalEnd(condAnd(noKey, resultAt(cxSy(Cx), F),
          ListItem(`kore'App`(F, .KoreSorts, `kore'Patterns`(A, .KorePatterns))) ListItem(\not { resultAt(cxSy(Cx), F) } ( T )))))
-    requires sameReadTerm(cxFa(Cx), L, T) andBool fnAttr(cxAt(Cx), F) andBool fixedTerm(Cx, A)
+    requires sameReadTerm(cxAt(Cx), L, T) andBool fnAttr(cxAt(Cx), F) andBool fixedTerm(Cx, A)
   rule coveredEnd(_, _, _, _, _, _, Next) => Next [owise]
   syntax Bool ::= hasCover(List, KoreSort, List) [function, total, symbol(hasCover)]
                 | emptyCases(List, List) [function, total, symbol(emptyCases)]
@@ -11271,7 +11288,7 @@ module KORE-NATIVE
     => fnSym(cxSy(Cx), cxAt(Cx), F) andBool oneValueWhy(cxFa(Cx), F) ==K noWhy
        andBool notBool cxUnread(Cx, F) andBool cxEqOff(Cx) ==K .Set andBool senInTheory(As)
        andBool notBool isNonExec(eqn(I, F, .KorePatterns, H, Q, As)) andBool notBool numOpen(eqn(I, F, .KorePatterns, H, Q, As))
-       andBool conjNoTop(H) ==K .List andBool sameDecoded(P, Q)
+       andBool conjNoTop(H) ==K .List andBool sameReadTerm(cxAt(Cx), P, Q)
   rule pinsValue(_, _, _, _) => false [owise]
   // heldResult has a single ground rule T => U, reached at T. If the
   // result is one element and the two images are apart, this is the
@@ -11281,8 +11298,7 @@ module KORE-NATIVE
   syntax Bool ::= namedSingle(Ctx, KorePattern) [function, total, symbol(namedSingle)]
                 | namedSingles(Ctx, KorePatterns) [function, total, symbol(namedSingles)]
                 | namesDv(Ctx, List, KoreSort, KoreString) [function, total, symbol(namesDv)]
-                | namesDvEq(List, KoreSort, KoreString) [function, total, symbol(namesDvEq)]
-                | namesDvAt(KorePattern, KoreSort, KoreString) [function, total, symbol(namesDvAt)]
+                | namesDvEq(Map, List, KoreSort, KoreString) [function, total, symbol(namesDvEq)]
   rule namedResult(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), _)
     => finalsEnd(SetItem(`kore'App`(G, .KoreSorts, Ps)), ListItem(`kore'App`(G, .KoreSorts, Ps)))
     requires F =/=K G andBool apartWhy(cxFa(Cx), F, G) ==K noWhy
@@ -11303,14 +11319,11 @@ module KORE-NATIVE
   // decoding on both sides. A mention or another instance is insufficient.
   rule namesDv(_, .List, _, _) => false
   rule namesDv(Cx, ListItem(G:KoreSymbolId) Gs, S:KoreSort, L:KoreString)
-    => (totalFunction(cxSy(Cx), cxAt(Cx), G) andBool namesDvEq(eqsAt(cxEx(Cx), G), S, L)) orElseBool namesDv(Cx, Gs, S, L)
+    => (totalFunction(cxSy(Cx), cxAt(Cx), G) andBool namesDvEq(cxAt(Cx), eqsAt(cxEx(Cx), G), S, L)) orElseBool namesDv(Cx, Gs, S, L)
   rule namesDv(Cx, ListItem(_) Gs, S:KoreSort, L:KoreString) => namesDv(Cx, Gs, S, L) [owise]
-  rule namesDvEq(ListItem(eqn(_, _, .KorePatterns, P:KorePattern, Q:KorePattern, .List)), S:KoreSort, L:KoreString)
-    => conjNoTop(P) ==K .List andBool namesDvAt(Q, S, L)
-  rule namesDvEq(_, _, _) => false [owise]
-  rule namesDvAt(\dv { S:KoreSort } ( M:KoreString ), S, L:KoreString)
-    => decodeLit(unquote(kstring(L))) =/=K decBad andBool decodeLit(unquote(kstring(L))) ==K decodeLit(unquote(kstring(M)))
-  rule namesDvAt(_, _, _) => false [owise]
+  rule namesDvEq(At, ListItem(eqn(_, _, .KorePatterns, P:KorePattern, Q:KorePattern, .List)), S:KoreSort, L:KoreString)
+    => conjNoTop(P) ==K .List andBool sameReadTerm(At, Q, \dv { S } ( L ))
+  rule namesDvEq(_, _, _, _) => false [owise]
   rule noEdges(ListItem(\not { S:KoreSort } ( \next { S } ( `kore'ElemVar`(_:KoreId, S) ) )) _, S) => true
   rule noEdges(ListItem(_) Ps, S:KoreSort) => noEdges(Ps, S) [owise]
   rule noEdges(.List, _) => false
@@ -19941,11 +19954,12 @@ module KORE-NATIVE
   // R9INJ-03. Two values of the same element variable must agree.
   // At two ground singleton terms either direction proves that equality
   // or their apartness. In particular t406 can read the diagonal as the
-  // state whichever membership was visited first. A match that could
-  // bind variables stays directional.
+  // state whichever membership was visited first. Both operands are
+  // values at the current valuation, including a start variable (t750).
   syntax Jd ::= sameBound(Facts, KItem, KItem) [function, total, symbol(sameBound)]
               | sameReverse(Match, Facts, KItem, KItem) [function, total, symbol(sameReverse)]
-  rule sameBound(Fa, P, Q) => sameReverse(match(Fa, P, Q), Fa, P, Q)
+  rule sameBound(Fa, P:KorePattern, Q:KorePattern) => jHolds requires sameReadTerm(cxAtOf(Fa), P, Q)
+  rule sameBound(Fa, P, Q) => sameReverse(match(Fa, P, Q), Fa, P, Q) [owise]
   rule sameReverse(undecided(_), Fa, P:KorePattern, Q:KorePattern) => sameOne(match(Fa, Q, P))
     requires fcPlain(Fa, P) andThenBool fcPlain(Fa, Q)
      andThenBool (valuesIn(Fa, P) ==K noWhy andBool valuesIn(Fa, Q) ==K noWhy
@@ -19954,8 +19968,12 @@ module KORE-NATIVE
   syntax Jd ::= sameOne(Match) [function, total, symbol(sameOne)]
   rule sameOne(apart) => jFails
   rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
-  rule sameOne(matched(_)) => jHolds
-  rule sameOne(matchedAll(_)) => jHolds   // two ground values have no alternatives (collPat): none reaches it
+  // Matching an axiom may choose X = Y. Once instantiated, a premise
+  // Y = c must hold without choosing a value for Y (t746, t750).
+  // Only a match needing no bindings witnesses equality here.
+  rule sameOne(matched(.Map)) => jHolds
+  rule sameOne(matched(_)) => jStop(evStop(unsupported(ticketNonGround()))) [owise]
+  rule sameOne(matchedAll(Ms)) => #if .Map in Ms #then jHolds #else jStop(evStop(unsupported(ticketNonGround()))) #fi
 
   // A premise judged at one valuation where others may hold (EQONEWAY). An equation axiom holds at
   // every valuation of its variables, so it applies at an argument wherever its premise holds at
@@ -20377,41 +20395,26 @@ module KORE-NATIVE
   rule ceilOf(_, vals(.List)) => jFails
   rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(someIn(Fa, V))   // existence only (someIn)
   rule ceilOf(_, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
-  // COLLWRITE2 (COLLWRITE-07): one term, whatever escapes spell its literals. A \dv is one \dv by
-  // its sort and its decoded string (kk:t405-hook-attribute reason (11); sameDv, [t405-dv-decoded-
-  // identity]), so two terms that differ only in a literal's spelling are one pattern and denote
-  // one set in every model, whether or not any sentence names the literal's element: the
-  // reflexive comparison holds of them as it holds of one spelling (sameDecoded). One spelling is
-  // one term at once (==K), and only two terms that differ are compared part by part (sameDecodedBy):
-  // a \dv at one sort by its decoded string, an application by its symbol, its sorts and its
-  // arguments, any other pattern only where it is written alike (false there, since ==K failed).
-  syntax Bool ::= sameDecoded(KorePattern, KorePattern)      [function, total, symbol(sameDecoded)]
-                | sameDecodedBy(KorePattern, KorePattern)    [function, total, symbol(sameDecodedBy)]
-                | sameDecodedAll(KorePatterns, KorePatterns) [function, total, symbol(sameDecodedAll)]
-  rule sameDecoded(V1:KorePattern, V2:KorePattern) => V1 ==K V2 orElseBool sameDecodedBy(V1, V2)
-  rule [collwrite2-same-decoded-dv]: sameDecodedBy(\dv { S:KoreSort } ( L:KoreString ), \dv { S2:KoreSort } ( L2:KoreString )) => S ==K S2 andBool sameDv(\dv { S } ( L ), \dv { S2 } ( L2 ))
-  rule sameDecodedBy(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F2:KoreSymbolId, Ss2:KoreSorts, Ps2:KorePatterns))
-    => F ==K F2 andBool Ss ==K Ss2 andBool sameDecodedAll(Ps, Ps2)
-  rule sameDecodedBy(_, _) => false [owise]
-  rule sameDecodedAll(.KorePatterns, .KorePatterns) => true
-  rule sameDecodedAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)) => sameDecoded(P, Q) andBool sameDecodedAll(Ps, Qs)
-  rule sameDecodedAll(_, _) => false [owise]
-  // Equality of application trees modulo the literal reader (t405, t427).
-  // Use dvMatch only at two literals of the same sort. It also recognizes
-  // equal decoded strings when the domain has no canonical writer (t141).
-  // An application match in general would only prove inclusion.
-  syntax Bool ::= sameReadTerm(Facts, KorePattern, KorePattern) [function, total, symbol(sameReadTerm)]
-                | sameReadArgs(Facts, KorePatterns, KorePatterns) [function, total, symbol(sameReadArgs)]
-  rule sameReadTerm(Fa, \dv { S:KoreSort } ( L:KoreString ), \dv { S } ( M:KoreString ))
-    => dvMatch(Fa, \dv { S } ( L ), \dv { S } ( M )) ==K matched(.Map)
-  rule sameReadTerm(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Qs:KorePatterns))
-    => Ps ==K Qs orElseBool sameReadArgs(Fa, Ps, Qs)
-  rule sameReadTerm(_, P:KorePattern, Q:KorePattern) => P ==K Q [owise]
+  // One comparison before and after evaluation. Equal decoded strings
+  // at the same sort are one pattern even without a literal sentence
+  // (t405 (11)). Otherwise ask the domain, including MInt width and
+  // residue (t427) and Float data and format (t90). Equal arguments
+  // give equal sets at the same symbol instance by pointwise extension.
+  // Failure proves no difference. No variable is bound by this test.
+  syntax Bool ::= sameReadTerm(Map, KorePattern, KorePattern) [function, total, symbol(sameReadTerm)]
+                | sameReadBy(Map, KorePattern, KorePattern) [function, total, symbol(sameReadBy)]
+                | sameReadArgs(Map, KorePatterns, KorePatterns) [function, total, symbol(sameReadArgs)]
+  rule sameReadTerm(At, P:KorePattern, Q:KorePattern) => P ==K Q orElseBool sameReadBy(At, P, Q)
+  rule [collwrite2-same-decoded-dv]: sameReadBy(At, \dv { S:KoreSort } ( L:KoreString ), \dv { S } ( M:KoreString ))
+    => readDvMatch(At, S, L, M) ==K matched(.Map)
+  rule sameReadBy(At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Qs:KorePatterns))
+    => sameReadArgs(At, Ps, Qs)
+  rule sameReadBy(_, _, _) => false [owise]
   rule sameReadArgs(_, .KorePatterns, .KorePatterns) => true
-  rule sameReadArgs(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(Q:KorePattern, Qs:KorePatterns))
-    => sameReadTerm(Fa, P, Q) andThenBool sameReadArgs(Fa, Ps, Qs)
+  rule sameReadArgs(At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), `kore'Patterns`(Q:KorePattern, Qs:KorePatterns))
+    => sameReadTerm(At, P, Q) andThenBool sameReadArgs(At, Ps, Qs)
   rule sameReadArgs(_, _, _) => false [owise]
-  rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires sameDecoded(V1, V2)
+  rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => jHolds requires sameReadTerm(cxAtOf(Fa), V1, V2)
   // \in(P, Q) is \ceil(\and(P, Q)) (kk:t746-definedness-equality-membership (1)): where both sides
   // evaluate to one term V it is \ceil(V), which holds exactly where V denotes an element, so V's
   // existence is read (someIn), as ceilOf reads it, and not V ==K V alone, which is \equals's answer
@@ -20423,10 +20426,10 @@ module KORE-NATIVE
   rule isElemVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
   rule isElemVar(_) => false [owise]
   rule [t746-in-same-term-defined]: inSetsAt(false, Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => someOf(someIn(Fa, V1))
-    requires sameDecoded(V1, V2)
+    requires sameReadTerm(cxAtOf(Fa), V1, V2)
   rule inSetsAt(_, Fa, E1, E2) => inSets(Fa, E1, E2) [owise]
   rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), statedDifference(match(Fa, V1, V2), Fa, V1, V2))
-    requires notBool sameDecoded(V1, V2)
+    requires notBool sameReadTerm(cxAtOf(Fa), V1, V2)
   // t746 (1). A stated negated equality holds at every valuation. Use it only
   // when one substitution reproduces BOTH normalized operands, with the exact
   // symbol instances and every repeated variable checked by substitution.
@@ -20439,17 +20442,17 @@ module KORE-NATIVE
   syntax Jd ::= statedDifference(Match, Facts, KorePattern, KorePattern) [function, total, symbol(statedDifference)]
   rule statedDifference(undecided(_), Fa, U:KorePattern, W:KorePattern) => jFails
     requires differencesKey in_keys(cxAtOf(Fa)) andThenBool fcPlain(Fa, U) andThenBool fcPlain(Fa, W)
-     andThenBool differsAt(differences(cxAtOf(Fa)), U, W)
+     andThenBool differsAt(cxAtOf(Fa), differences(cxAtOf(Fa)), U, W)
   rule statedDifference(M, _, _, _) => sameOne(M) [owise]
-  syntax Bool ::= differsAt(List, KorePattern, KorePattern) [function, total, symbol(differsAt)]
-                | differenceInstance(Map, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(differenceInstance)]
-  rule differsAt(ListItem(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) L, U:KorePattern, W:KorePattern)
-    => differenceInstance(diffBindings(B, W, diffBindings(A, U, .Map)), A, B, U, W)
-       orElseBool differenceInstance(diffBindings(B, U, diffBindings(A, W, .Map)), A, B, W, U)
-       orElseBool differsAt(L, U, W)
-  rule differsAt(_, _, _) => false [owise]
-  rule differenceInstance(Th, A:KorePattern, B:KorePattern, U:KorePattern, W:KorePattern)
-    => sameDecoded(subst(Th, A), U) andBool sameDecoded(subst(Th, B), W)
+  syntax Bool ::= differsAt(Map, List, KorePattern, KorePattern) [function, total, symbol(differsAt)]
+                | differenceInstance(Map, Map, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(differenceInstance)]
+  rule differsAt(At, ListItem(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) L, U:KorePattern, W:KorePattern)
+    => differenceInstance(At, diffBindings(B, W, diffBindings(A, U, .Map)), A, B, U, W)
+       orElseBool differenceInstance(At, diffBindings(B, U, diffBindings(A, W, .Map)), A, B, W, U)
+       orElseBool differsAt(At, L, U, W)
+  rule differsAt(_, _, _, _) => false [owise]
+  rule differenceInstance(At, Th, A:KorePattern, B:KorePattern, U:KorePattern, W:KorePattern)
+    => sameReadTerm(At, subst(Th, A), U) andBool sameReadTerm(At, subst(Th, B), W)
   // Propose bindings by position only. A conflict or a different head cannot
   // pass the subsequent check against the two whole terms.
   syntax Map ::= diffBindings(KorePattern, KorePattern, Map) [function, total, symbol(diffBindings)]
@@ -23408,11 +23411,13 @@ module KORE-NATIVE
   // element), two values apart; a missing fact gives its answer (worse, the lesser ticket). A \dv
   // against anything else stays ticketDvMatch.
   syntax Match ::= dvMatch(Facts, KorePattern, KorePattern) [function, total, symbol(dvMatch)]
+                 | readDvMatch(Map, KoreSort, KoreString, KoreString) [function, total, symbol(readDvMatch)]
                  | dvMatchBy(Bool, DvLit, DvLit)            [function, total, symbol(dvMatchBy)]
                  | litMatch(Why, DvLit, DvLit)              [function, total, symbol(litMatch)]
-  rule dvMatch(facts(_, _, _, At, _), \dv { S1:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
-    => dvMatchBy(sameDv(\dv { S1 } ( L1 ), \dv { S2 } ( L2 )), litOf(At, S1, L1), litOf(At, S2, L2))   // one term by its decoded string (COLLWRITE2, R2C-04)
-    requires S1 ==K S2
+  rule readDvMatch(At, S:KoreSort, L1:KoreString, L2:KoreString)
+    => dvMatchBy(sameDv(\dv { S } ( L1 ), \dv { S } ( L2 )), litOf(At, S, L1), litOf(At, S, L2))
+  rule dvMatch(facts(_, _, _, At, _), \dv { S:KoreSort } ( L1:KoreString ), \dv { S } ( L2:KoreString ))
+    => readDvMatch(At, S, L1, L2)
   rule dvMatch(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns), \dv { S:KoreSort } ( L:KoreString ))
     => dvAppMatch(unnamedSym(facts(Fu, Di, In, At, Sy), G), oneValueWhy(facts(Fu, Di, In, At, Sy), G), facts(Fu, Di, In, At, Sy), `kore'App`(G, Gs, Ps), litOf(At, S, L))
   rule dvMatch(facts(Fu, Di, In, At, Sy), \dv { S:KoreSort } ( L:KoreString ), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Ps:KorePatterns))
@@ -36622,7 +36627,7 @@ module KORE-NATIVE
     => iteCanDrop(Fa, Sg, P, V) andThenBool iteCanDropAll(Fa, Sg, Ps, V)
   // As heldIn, with application identity checked by value at every depth.
   rule iteContains(Fa, P:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
-    => sameReadTerm(Fa, P, `kore'App`(F, Ss, Ps)) orElseBool iteHoldsIn(Fa, P, Ps)
+    => sameReadTerm(cxAtOf(Fa), P, `kore'App`(F, Ss, Ps)) orElseBool iteHoldsIn(Fa, P, Ps)
   rule iteContains(Fa, P:KorePattern, dropMark(V:KorePattern, Ds)) => inDs(P, Ds) orElseBool iteContains(Fa, P, V)
   rule iteContains(_, _, _) => false [owise]
   rule iteHoldsIn(_, _, .KorePatterns) => false

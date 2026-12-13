@@ -1,0 +1,12 @@
+[]
+module MAIN
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblf{}() : SortN{} [function{}()]
+  axiom{R} \implies{R}(
+    \in{SortF{}, R}(\dv{SortF{}}("1.0"), \dv{SortF{}}("1.0")),
+    \and{R}(
+      \ceil{SortF{}, R}(\dv{SortF{}}("1.00")),
+      \equals{SortN{}, R}(Lblf{}(), \dv{SortN{}}("1")))) [anywhere{}()]
+  axiom{} \rewrites{SortN{}}(\dv{SortN{}}("0"), \dv{SortN{}}("1")) []
+endmodule []

@@ -1,0 +1,22 @@
+module = "MAIN"
+argument = '''
+K-DET, R12A-04-B. Intersection with @X restricts b to its elements in @X, in either order and with top as unit (kk:t745).
+The written sentences give disjoint singletons a and b covering S.
+For @X containing b the result restriction is true and forces a step from a to b. Other instances ask nothing (kk:t02).
+Under model-condition the closure allows just this step, so b alone is final (kk:t411, kk:t06).
+Under outside-step the closure denies every step while the instance at {b} still requires one.
+'''
+
+[[end]]
+open = ["kk:t411-rewrite-free-set-variable"]
+
+[default_end]
+defaults = { rewrite-free-set-variable = "model-condition" }
+finals = ["Lblb{}()"]
+
+[[p3]]
+nomodel = ["kk:t02-step-successors", "kk:t411-rewrite-free-set-variable"]
+under = "reading"
+point = "kk:t411-rewrite-free-set-variable"
+reading = "outside-step"
+evidence = "argued"

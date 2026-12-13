@@ -61,10 +61,10 @@
 //     a step writes in a final (a8's joint-bearing ruling; DEEPREVIEW K151, 2026-12-11): an end that
 //     is {} under every reading has no counted term for the count to part. The rule therefore releases
 //     a control whose text has one rewrite axiom, whose [default_end] states finals [], and whose
-//     strict open set names no point besides the count's but kk:t03-applied-rule-blocks. With one
-//     rule, a [default_end] of {} says the rule's right side has no value under the decided
-//     readings, and since no open point but t03 bears, none under any reading (a reading that gave
-//     it one would bear, and be named). The count's readings give it none either: an application at
+//     strict open set names kk:t03-applied-rule-blocks and no other point besides the count's.
+//     t03 must actually bear. An empty final set alone also follows from a loop with an inhabited
+//     right side (c9132, c9133), where removing the count bounds can make another successor final.
+//     In the blocking case an application at
 //     an argument with no value denotes nothing, whatever the counted symbol's element count. t03's
 //     readings decide only whether that rule blocks, giving {} or {go}, the start as written; under
 //     neither does it write. --check fails a released control whose strict open set names a count
@@ -442,7 +442,7 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   let releaseFault = release.fault;
   const released = stepped && strictForm === "open" && rewrites === 1 &&
     Array.isArray(end.default_end?.finals) && end.default_end.finals.length === 0 &&
-    named.every((i) => countIds.includes(i) || i === T03);
+    named.includes(T03) && named.every((i) => countIds.includes(i) || i === T03);
   if (stepped) {
     // Rule 1: a counted term a step writes, in a final that is not the start as written.
     for (const f of finals) {
@@ -615,6 +615,11 @@ export const SELF_CASES: SelfCase[] = [
     name: "rule 1b: a rule the run reaches writes bad under another reading of the open point",
     text: module([`symbol Lblst{}(SortS{}) : SortS{} ${CTOR}`, `symbol Lbla{}() : SortS{} ${CTOR}`, `symbol Lblbad{}() : SortS{} ${CTOR}`, "axiom{} \\rewrites{SortS{}}(Lblst{}(Lbla{}()), Lblbad{}()) []"]),
     start: "Lblst{}(Lbla{}())", end: endOf({ open: "kk:t999-other" }, ["Lblst{}(Lbla{}())"]), kind: "count", required: ALL3, fails: true,
+  },
+  {
+    name: "rule 1b: a loop under the defaults with only count points open still writes its result",
+    text: module(["symbol Lbla{}() : SortS{} []", "symbol Lblb{}() : SortS{} []", "axiom{R} \\in{SortS{}, R}(Lbla{}(), Lblb{}()) []", "axiom{} \\rewrites{SortS{}}(Lbla{}(), Lblb{}()) []"]),
+    start: "Lbla{}()", end: endOf({ open: T400 }, []), kind: "count", required: [T400], fails: false,
   },
   {
     name: "rule 1b released: one rule, {} under the defaults, t03 alone open (K151)",
