@@ -67,6 +67,9 @@ pub enum CapabilityFeature {
     /// (`\p{...}` / `\P{...}`, pinned to Unicode 16.0.0), a `k-rust` extension
     /// over Java K's regex syntax.
     UnicodeRegexProperty,
+    /// A token or layout regex using the byte-0 start-of-input anchor (`\A`),
+    /// a `k-rust` extension over Java K's regex syntax.
+    StartOfInputRegexAnchor,
 }
 
 impl CapabilityFeature {
@@ -85,6 +88,7 @@ impl CapabilityFeature {
         Self::ProjectHook,
         Self::KTokenRegexOtherPrecedence,
         Self::UnicodeRegexProperty,
+        Self::StartOfInputRegexAnchor,
     ];
 
     /// The stable feature name used in sidecars, comments, and route tables.
@@ -104,6 +108,7 @@ impl CapabilityFeature {
             Self::ProjectHook => "ProjectHook",
             Self::KTokenRegexOtherPrecedence => "KTokenRegexOtherPrecedence",
             Self::UnicodeRegexProperty => "UnicodeRegexProperty",
+            Self::StartOfInputRegexAnchor => "StartOfInputRegexAnchor",
         }
     }
 
@@ -129,6 +134,9 @@ impl CapabilityFeature {
             }
             Self::UnicodeRegexProperty => {
                 "token, lexical, or layout regexes using Unicode property escapes (`\\p{...}` / `\\P{...}`)"
+            }
+            Self::StartOfInputRegexAnchor => {
+                "token or layout regexes using the start-of-input anchor (`\\A`)"
             }
         }
     }
@@ -451,15 +459,16 @@ pub fn capability_requirements(definition: &DefinitionIr) -> Vec<CapabilityRequi
     }
     requirements.extend(partial_restrictions(definition, &production_names));
     requirements.extend(k_token_regexes(definition));
-    requirements.extend(unicode_regex_properties(definition));
+    requirements.extend(k_rust_regex_extensions(definition));
     requirements.sort();
     requirements
 }
 
-/// The [`CapabilityFeature::UnicodeRegexProperty`] requirements of a definition:
-/// one per token production, lexical declaration, or layout regex whose regex
-/// uses `\p{...}` or `\P{...}`.
-fn unicode_regex_properties(definition: &DefinitionIr) -> Vec<CapabilityRequirement> {
+/// The [`CapabilityFeature::UnicodeRegexProperty`] and
+/// [`CapabilityFeature::StartOfInputRegexAnchor`] requirements of a definition:
+/// one per token production, lexical declaration, or layout regex using
+/// `\p{...}` / `\P{...}` or the leading byte-0 anchor `\A`.
+fn k_rust_regex_extensions(definition: &DefinitionIr) -> Vec<CapabilityRequirement> {
     let sentences = || {
         definition
             .modules()
@@ -483,63 +492,100 @@ fn unicode_regex_properties(definition: &DefinitionIr) -> Vec<CapabilityRequirem
             let mut chars = regex.chars().peekable();
             let mut found = false;
             while let Some(ch) = chars.next() {
-                if ch == '\\' {
-                    if let Some(escaped) = chars.next()
-                        && matches!(escaped, 'p' | 'P')
-                        && chars.peek() == Some(&'{')
-                    {
-                        found = true;
-                        break;
-                    }
+                if ch == '\\'
+                    && let Some(escaped) = chars.next()
+                    && matches!(escaped, 'p' | 'P')
+                    && chars.peek() == Some(&'{')
+                {
+                    found = true;
+                    break;
                 }
             }
             found
         }
     };
+    let has_start_of_input_anchor = |regex: &str| match k_rust_regex::parse(regex) {
+        Ok(parsed) => parsed.start_of_input,
+        // Defense in depth: if a regex arrives via transport JSON or hand-built IR that
+        // `k_rust_regex::parse` rejects, still detect a leading `\A` so it cannot bypass
+        // Java-route capability gating.
+        Err(_) => regex.starts_with(r"\A"),
+    };
     let mut out = Vec::new();
     for sentence in sentences() {
         match sentence {
             DefinitionSentence::Production(production) => {
-                let uses = production.items().iter().any(|item| match item.kind() {
-                    krs_ir::GrammarProductionItemKind::RegexTerminal {
+                let mut uses_unicode = false;
+                let mut uses_start_of_input = false;
+                for item in production.items() {
+                    if let krs_ir::GrammarProductionItemKind::RegexTerminal {
                         precede_regex,
                         regex,
                         follow_regex,
-                    } => precede_regex
-                        .iter()
-                        .chain([regex])
-                        .chain(follow_regex)
-                        .any(|r| has_unicode_property(r)),
-                    _ => false,
-                });
-                if uses {
+                    } = item.kind()
+                    {
+                        for pattern in precede_regex.iter().chain([regex]).chain(follow_regex) {
+                            uses_unicode |= has_unicode_property(pattern);
+                            uses_start_of_input |= has_start_of_input_anchor(pattern);
+                        }
+                    }
+                }
+                if uses_unicode || uses_start_of_input {
                     let sort = match production.result_sort() {
                         DefinitionSortRef::Declared(id) => sort_names.get(id).copied(),
                         DefinitionSortRef::Builtin(sort) => Some(sort.k_name()),
                         _ => None,
                     };
+                    let symbol = sort
+                        .unwrap_or_else(|| production.symbol().emitted_name())
+                        .to_owned();
+                    if uses_unicode {
+                        out.push(CapabilityRequirement {
+                            feature: CapabilityFeature::UnicodeRegexProperty,
+                            symbol: symbol.clone(),
+                            origin: production.origin().key().clone(),
+                        });
+                    }
+                    if uses_start_of_input {
+                        out.push(CapabilityRequirement {
+                            feature: CapabilityFeature::StartOfInputRegexAnchor,
+                            symbol,
+                            origin: production.origin().key().clone(),
+                        });
+                    }
+                }
+            }
+            DefinitionSentence::Lexical(lexical) => {
+                if has_unicode_property(lexical.regex()) {
                     out.push(CapabilityRequirement {
                         feature: CapabilityFeature::UnicodeRegexProperty,
-                        symbol: sort
-                            .unwrap_or_else(|| production.symbol().emitted_name())
-                            .to_owned(),
-                        origin: production.origin().key().clone(),
+                        symbol: lexical.name().to_owned(),
+                        origin: lexical.origin().key().clone(),
+                    });
+                }
+                if has_start_of_input_anchor(lexical.regex()) {
+                    out.push(CapabilityRequirement {
+                        feature: CapabilityFeature::StartOfInputRegexAnchor,
+                        symbol: lexical.name().to_owned(),
+                        origin: lexical.origin().key().clone(),
                     });
                 }
             }
-            DefinitionSentence::Lexical(lexical) if has_unicode_property(lexical.regex()) => {
-                out.push(CapabilityRequirement {
-                    feature: CapabilityFeature::UnicodeRegexProperty,
-                    symbol: lexical.name().to_owned(),
-                    origin: lexical.origin().key().clone(),
-                });
-            }
-            DefinitionSentence::Layout(layout) if has_unicode_property(layout.regex()) => {
-                out.push(CapabilityRequirement {
-                    feature: CapabilityFeature::UnicodeRegexProperty,
-                    symbol: "#Layout".to_owned(),
-                    origin: layout.origin().key().clone(),
-                });
+            DefinitionSentence::Layout(layout) => {
+                if has_unicode_property(layout.regex()) {
+                    out.push(CapabilityRequirement {
+                        feature: CapabilityFeature::UnicodeRegexProperty,
+                        symbol: "#Layout".to_owned(),
+                        origin: layout.origin().key().clone(),
+                    });
+                }
+                if has_start_of_input_anchor(layout.regex()) {
+                    out.push(CapabilityRequirement {
+                        feature: CapabilityFeature::StartOfInputRegexAnchor,
+                        symbol: "#Layout".to_owned(),
+                        origin: layout.origin().key().clone(),
+                    });
+                }
             }
             _ => {}
         }
@@ -1069,5 +1115,156 @@ mod tests {
             .map(|req| req.symbol().to_owned())
             .collect();
         assert_eq!(reqs, vec!["#Layout", "IdentStart", "PlainId", "UnicodeId"]);
+    }
+
+    #[test]
+    fn start_of_input_regex_anchor_requirements_cover_tokens_and_layout() {
+        use krs_ir::{
+            ConfigurationRoot, FixedCell, FixedConfiguration, FixedInitializerCell, LayoutSentence,
+            ModuleId,
+        };
+        use krs_ir_levels::{
+            DefinitionIr, DefinitionModule, DefinitionProductionAttribute, DefinitionSentence,
+            ProductionItem, ProductionSentence, SymbolId, SymbolIdentity, SymbolKind,
+            SyntaxSortSentence,
+        };
+
+        let sym = |id: &str, name: &str, kind: SymbolKind| {
+            SymbolIdentity::new(SymbolId::new(id).unwrap(), name, kind).unwrap()
+        };
+        let shebang_sort_sym = sym("cap-soi:Shebang", "Shebang", SymbolKind::Sort);
+        let combined_sort_sym = sym("cap-soi:BomIdent", "BomIdent", SymbolKind::Sort);
+        let line_sort_sym = sym("cap-soi:LineStart", "LineStart", SymbolKind::Sort);
+        let shebang_prod_sym = sym("cap-soi:shebang_tok", "shebang_tok", SymbolKind::Production);
+        let combined_prod_sym = sym(
+            "cap-soi:combined_tok",
+            "combined_tok",
+            SymbolKind::Production,
+        );
+        let line_prod_sym = sym("cap-soi:line_tok", "line_tok", SymbolKind::Production);
+
+        let configuration = FixedConfiguration::new(
+            node("config"),
+            krs_ir::SemanticId::new("config".to_owned()).unwrap(),
+            ConfigurationRoot::GeneratedTop,
+            vec![
+                FixedCell::leaf(
+                    node("cell-k"),
+                    SymbolId::new("cap-soi:cell-k").unwrap(),
+                    "k",
+                    Vec::new(),
+                    DefinitionSortRef::Builtin(BuiltinSort::Int),
+                )
+                .unwrap(),
+            ],
+            node("init"),
+            krs_ir::SemanticId::new("init".to_owned()).unwrap(),
+            Vec::new(),
+            vec![FixedInitializerCell::term(
+                node("init-k"),
+                SymbolId::new("cap-soi:cell-k").unwrap(),
+                token(BuiltinSort::Int, "0"),
+            )],
+        )
+        .unwrap();
+
+        let sentences = vec![
+            DefinitionSentence::Configuration(configuration),
+            DefinitionSentence::SyntaxSort(
+                SyntaxSortSentence::new(node("sort-shebang"), shebang_sort_sym.clone()).unwrap(),
+            ),
+            DefinitionSentence::SyntaxSort(
+                SyntaxSortSentence::new(node("sort-combined"), combined_sort_sym.clone()).unwrap(),
+            ),
+            DefinitionSentence::SyntaxSort(
+                SyntaxSortSentence::new(node("sort-line"), line_sort_sym.clone()).unwrap(),
+            ),
+            DefinitionSentence::Production(
+                ProductionSentence::new(
+                    node("prod-shebang"),
+                    shebang_prod_sym,
+                    DefinitionSortRef::Declared(shebang_sort_sym.id().clone()),
+                    vec![
+                        ProductionItem::regex_terminal(
+                            node("regex-shebang"),
+                            None,
+                            r"\A#![^\n]*\n",
+                            None,
+                        )
+                        .unwrap(),
+                    ],
+                    vec![DefinitionProductionAttribute::Token {
+                        origin: node("tok-shebang"),
+                        lexical_precedence: None,
+                    }],
+                )
+                .unwrap(),
+            ),
+            DefinitionSentence::Production(
+                ProductionSentence::new(
+                    node("prod-combined"),
+                    combined_prod_sym,
+                    DefinitionSortRef::Declared(combined_sort_sym.id().clone()),
+                    vec![
+                        ProductionItem::regex_terminal(
+                            node("regex-combined"),
+                            None,
+                            r"\A\p{XID_Start}+",
+                            None,
+                        )
+                        .unwrap(),
+                    ],
+                    vec![DefinitionProductionAttribute::Token {
+                        origin: node("tok-combined"),
+                        lexical_precedence: None,
+                    }],
+                )
+                .unwrap(),
+            ),
+            DefinitionSentence::Production(
+                ProductionSentence::new(
+                    node("prod-line"),
+                    line_prod_sym,
+                    DefinitionSortRef::Declared(line_sort_sym.id().clone()),
+                    vec![
+                        ProductionItem::regex_terminal(node("regex-line"), None, r"^[a-z]+$", None)
+                            .unwrap(),
+                    ],
+                    vec![DefinitionProductionAttribute::Token {
+                        origin: node("tok-line"),
+                        lexical_precedence: None,
+                    }],
+                )
+                .unwrap(),
+            ),
+            DefinitionSentence::Layout(
+                LayoutSentence::new(node("layout-bom"), "\\A\u{FEFF}").unwrap(),
+            ),
+        ];
+
+        let main_module = ModuleId::new("MAIN").unwrap();
+        let module = DefinitionModule::new(
+            node("mod-main"),
+            main_module.clone(),
+            Vec::new(),
+            Vec::new(),
+            sentences,
+        );
+        let definition = DefinitionIr::new(main_module, vec![module]).unwrap();
+
+        let all = super::capability_requirements(&definition);
+        let soi_reqs: Vec<_> = all
+            .iter()
+            .filter(|req| req.feature() == super::CapabilityFeature::StartOfInputRegexAnchor)
+            .map(|req| req.symbol().to_owned())
+            .collect();
+        assert_eq!(soi_reqs, vec!["#Layout", "BomIdent", "Shebang"]);
+
+        let unicode_reqs: Vec<_> = all
+            .iter()
+            .filter(|req| req.feature() == super::CapabilityFeature::UnicodeRegexProperty)
+            .map(|req| req.symbol().to_owned())
+            .collect();
+        assert_eq!(unicode_reqs, vec!["BomIdent"]);
     }
 }

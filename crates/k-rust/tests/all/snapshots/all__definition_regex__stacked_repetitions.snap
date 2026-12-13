@@ -4,6 +4,7 @@ description: "K regex:\n\na?*+{2}{3,}{4,5}"
 ---
 Regex {
     start_line: false,
+    start_of_input: false,
     body: Range {
         body: AtLeast {
             body: Exactly {

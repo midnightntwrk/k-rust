@@ -368,3 +368,100 @@ fn unicode_property_escapes_reject_malformed_and_unknown() {
         );
     }
 }
+
+#[test]
+fn start_of_input_anchor_parses_canonicalizes_and_distinguishes_names() {
+    let input_anchored = parse(r"\Aa").unwrap();
+    assert!(input_anchored.start_of_input);
+    assert!(!input_anchored.start_line);
+    assert!(!input_anchored.end_line);
+    assert_eq!(input_anchored.body, RegexBody::Char('a'));
+    assert_eq!(input_anchored.to_canonical_string(), r"\Aa");
+    assert_eq!(input_anchored.to_string(), r"\Aa");
+    assert_eq!(input_anchored.to_flex_name(), r"\Aa");
+    // Flex has no `\A` anchor syntax (`\A` would match literal `'A'`), so `to_flex_string()` omits it.
+    assert_eq!(input_anchored.to_flex_string(), "a");
+    assert_eq!(parse(&input_anchored.to_canonical_string()).unwrap(), input_anchored);
+
+    let input_and_end = parse(r"\A(a|b)$").unwrap();
+    assert!(input_and_end.start_of_input);
+    assert!(!input_and_end.start_line);
+    assert!(input_and_end.end_line);
+    assert_eq!(input_and_end.to_canonical_string(), r"\Aa|b$");
+    assert_eq!(input_and_end.to_flex_name(), r"\Aa|b$");
+    assert_eq!(parse(&input_and_end.to_canonical_string()).unwrap(), input_and_end);
+
+    let pattern = input_and_end.to_flex_pattern().unwrap();
+    assert!(pattern.start_of_input);
+    assert!(!pattern.start_line);
+    assert!(pattern.end_line);
+    assert_eq!(pattern.body, "(?:a|b)");
+
+    // `\Aa`, `^a`, and `a` (and their `$` variants) have distinct ASTs, canonical strings, and Flex names.
+    let sources = [r"a", r"^a", r"\Aa", r"a$", r"^a$", r"\Aa$"];
+    let parsed: Vec<_> = sources.iter().map(|s| parse(s).unwrap()).collect();
+    let canonicals: std::collections::BTreeSet<_> =
+        parsed.iter().map(|r| r.to_canonical_string()).collect();
+    let flex_names: std::collections::BTreeSet<_> =
+        parsed.iter().map(|r| r.to_flex_name()).collect();
+    let asts: std::collections::BTreeSet<_> = parsed.iter().collect();
+    assert_eq!(canonicals.len(), sources.len());
+    assert_eq!(flex_names.len(), sources.len());
+    assert_eq!(asts.len(), sources.len());
+
+    // Real-world byte-0 patterns: shebang and UTF-8 BOM.
+    let shebang = parse(r"\A#![^\n]*\n").unwrap();
+    assert!(shebang.start_of_input);
+    assert!(!shebang.start_line);
+    assert_eq!(shebang.to_canonical_string(), r"\A#![^\n]*\n");
+    assert_eq!(parse(&shebang.to_canonical_string()).unwrap(), shebang);
+
+    let bom = parse("\\A\u{FEFF}").unwrap();
+    assert!(bom.start_of_input);
+    assert_eq!(bom.body, RegexBody::Char('\u{FEFF}'));
+    assert_eq!(bom.to_canonical_string(), "\\A\u{FEFF}");
+    assert_eq!(parse(&bom.to_canonical_string()).unwrap(), bom);
+
+    // An escaped backslash followed by `A` is literal `\A`, not an anchor.
+    let literal_backslash_a = parse(r"\\Aa").unwrap();
+    assert!(!literal_backslash_a.start_of_input);
+    assert!(!literal_backslash_a.start_line);
+    assert_eq!(literal_backslash_a.to_canonical_string(), r"\\Aa");
+    assert_eq!(
+        literal_backslash_a.body,
+        RegexBody::Concat(vec![
+            RegexBody::Char('\\'),
+            RegexBody::Char('A'),
+            RegexBody::Char('a'),
+        ])
+    );
+}
+
+#[test]
+fn start_of_input_anchor_rejects_invalid_combinations_and_placements() {
+    for (source, expected_index, expected_substr) in [
+        (r"\A", 0, "Cannot consist of only anchors"),
+        (r"\A$", 0, "Cannot consist of only anchors"),
+        (r"\A^", 2, "Cannot combine start-of-input anchor"),
+        (r"\A^a", 2, "Cannot combine start-of-input anchor"),
+        (r"\A^$", 2, "Cannot combine start-of-input anchor"),
+        (r"^\A", 1, "Cannot combine start-of-line anchor"),
+        (r"^\Aa", 1, "Cannot combine start-of-line anchor"),
+        (r"^\A$", 1, "Cannot combine start-of-line anchor"),
+        (r"\A\Aa", 2, "only valid at the start"),
+        (r"a\Ab", 1, "only valid at the start"),
+        (r"(\Aa)", 1, "only valid at the start"),
+        (r"a|\Ab", 2, "only valid at the start"),
+        (r"[\A]", 1, "cannot appear inside a character class"),
+        (r"[a-\A]", 3, "cannot appear inside a character class"),
+        (r"\A|b", 2, "Unexpected token '|'"),
+    ] {
+        let error = parse(source).unwrap_err();
+        assert_eq!(error.index, expected_index, "{source}: {error}");
+        assert!(
+            error.message.contains(expected_substr),
+            "{source}: expected {expected_substr:?} in {:?}",
+            error.message
+        );
+    }
+}

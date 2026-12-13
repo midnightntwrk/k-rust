@@ -334,7 +334,7 @@ const fn no_variant_condition(form: GrammarForm) -> &'static str {
             "a regex that does not parse, or with no repeat, option, union or class to narrow, \
              has none"
         }
-        GrammarForm::DropAnchor => "a regex with no line anchor (`^` or `$`) has none",
+        GrammarForm::DropAnchor => "a regex with no anchor (`^`, `\\A` or `$`) has none",
         GrammarForm::MergePriorityGroups | GrammarForm::SwapPriorityGroups => {
             "a priority declaration of one group has none"
         }
@@ -910,7 +910,7 @@ fn describe(form: GrammarForm, site: &Sentence, variant: &[u32], patch: &Patch) 
             let how = match form {
                 GrammarForm::LoosenRegex => "loosened at one node",
                 GrammarForm::NarrowRegex => "narrowed at one node",
-                _ => "stripped of a line anchor",
+                _ => "stripped of an anchor",
             };
             format!(
                 "the regex of {name} is {how}: r\"{}\" becomes r\"{}\"",

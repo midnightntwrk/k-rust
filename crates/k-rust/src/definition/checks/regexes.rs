@@ -53,6 +53,12 @@ pub fn check_regexes(local: &[&Sentence], visible: &[&Sentence]) -> Vec<Diagnost
                             sentence,
                         ));
                     }
+                    if regex.start_of_input {
+                        diagnostics.push(invalid_regex(
+                            "Named lexical syntax cannot contain start-of-input anchor '\\A'.",
+                            sentence,
+                        ));
+                    }
                     parsed.push(regex);
                 }
                 Err(error) => diagnostics.push(invalid_regex(error.to_string(), sentence)),

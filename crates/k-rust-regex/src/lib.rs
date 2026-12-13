@@ -34,11 +34,12 @@ use std::fmt::{Display, Write};
 
 pub use unicode::{UNICODE_VERSION, UnicodeProperty};
 
-/// A K token regex: a body and two line anchors, which constrain where in the scanned text a token
+/// A K token regex: a body and boundary anchors, which constrain where in the scanned text a token
 /// may be, not what it contains.
 ///
-/// The anchors apply to the whole body, alternation included (`^a|b$` is `^(a|b)$`); the parser
-/// accepts `^` only as the first and `$` only as the last character of the whole regex.
+/// The anchors apply to the whole body, alternation included (`^a|b$` is `^(a|b)$`, `\Aa|b$` is
+/// `\A(a|b)$`); the parser accepts `^` or `\A` only at the start and `$` only as the last
+/// character of the whole regex. `^` and `\A` are mutually exclusive.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Regex {
     /// `^`: the token starts a line, i.e. it starts at the start of the scanned text or right
@@ -47,6 +48,9 @@ pub struct Regex {
     /// terminator, so no line starts or ends between its `\r` and its `\n` (k-rust's `lines`
     /// module holds the table).
     pub start_line: bool,
+    /// `\A`: the token starts at byte offset 0 of the scanned text, never after a line terminator
+    /// or skipped layout. Mutually exclusive with [`Self::start_line`].
+    pub start_of_input: bool,
     pub body: RegexBody,
     /// `$`: the token ends a line, i.e. a line terminator follows it. The terminator is not part
     /// of the token, so it does not count in the longest-match comparison between candidate tokens
@@ -59,6 +63,7 @@ impl Regex {
     pub fn new(body: RegexBody) -> Self {
         Self {
             start_line: false,
+            start_of_input: false,
             body,
             end_line: false,
         }
@@ -69,6 +74,9 @@ impl Regex {
     /// it gives back an equal [`Regex`].
     pub fn to_canonical_string(&self) -> String {
         let mut output = String::new();
+        if self.start_of_input {
+            output.push_str("\\A");
+        }
         if self.start_line {
             output.push('^');
         }
@@ -82,10 +90,12 @@ impl Regex {
     /// Render this regular expression as a deterministic Flex pattern.
     ///
     /// The line anchors are printed as held, as Flex's leading `^` and trailing `$`, which apply
-    /// to the whole rule. Flex reads only `\n` as a line end, though, and its `$` is trailing
-    /// context, whose newline Flex counts when it compares candidate matches, so a scanner that
-    /// must give the anchors their meaning (see [`Regex::start_line`]) prints an anchored rule
-    /// from its body and checks the anchors itself.
+    /// to the whole rule. Flex has no start-of-input anchor syntax (`\A` is read by Flex as literal
+    /// `'A'`), so [`Regex::start_of_input`] is omitted here; Flex also reads only `\n` as a line
+    /// end and treats `$` as trailing context whose newline counts when comparing candidate
+    /// matches, so a scanner that must give the anchors their meaning (see [`Regex::start_line`]
+    /// and [`Regex::start_of_input`]) prints an anchored rule from its body and checks the anchors
+    /// itself.
     /// The body is printed as [`RegexBody::to_flex_string`] prints it, for UTF-8 input.
     /// This is a semantic input to Flex, not a byte-parity contract with K's renderer.
     pub fn to_flex_string(&self) -> String {
@@ -100,12 +110,13 @@ impl Regex {
         print_flex_regex(self, FlexClasses::AsWritten)
     }
 
-    /// Translate K's regex AST to a Rust regex body, keeping the line anchors beside it: Rust
+    /// Translate K's regex AST to a Rust regex body, keeping the anchors beside it: Rust
     /// regex anchors match at different positions, so the matcher applies them itself.
     pub fn to_flex_pattern(&self) -> Result<FlexPattern, UnexpandedLexical> {
         Ok(FlexPattern {
             body: self.body.to_rust_string()?,
             start_line: self.start_line,
+            start_of_input: self.start_of_input,
             end_line: self.end_line,
         })
     }
@@ -289,6 +300,7 @@ impl Display for CharClass {
 pub struct FlexPattern {
     pub body: String,
     pub start_line: bool,
+    pub start_of_input: bool,
     pub end_line: bool,
 }
 
@@ -469,9 +481,30 @@ impl Parser {
                     "Cannot consist of only line anchors. Did you mean '\\^' or '\\$'?",
                 ));
             }
+            r"\A" | r"\A$" => {
+                return Err(self.error_at(0, "Cannot consist of only anchors."));
+            }
             _ => {}
         }
-        let start_line = self.consume('^');
+        let start_of_input = if self.peek() == Some('\\') && self.peek_at(1) == Some('A') {
+            self.cursor += 2;
+            if self.peek() == Some('^') {
+                return Err(self.error_at(
+                    self.cursor,
+                    "Cannot combine start-of-input anchor '\\A' with start-of-line anchor '^'.",
+                ));
+            }
+            true
+        } else {
+            false
+        };
+        let start_line = !start_of_input && self.consume('^');
+        if start_line && self.peek() == Some('\\') && self.peek_at(1) == Some('A') {
+            return Err(self.error_at(
+                self.cursor,
+                "Cannot combine start-of-line anchor '^' with start-of-input anchor '\\A'.",
+            ));
+        }
         let body = self.parse_union()?;
         let end_line = self.consume('$');
         if self.has_remaining() {
@@ -486,6 +519,7 @@ impl Parser {
         }
         Ok(Regex {
             start_line,
+            start_of_input,
             body,
             end_line,
         })
@@ -727,10 +761,18 @@ impl Parser {
                 'n' => Ok('\n'),
                 'r' => Ok('\r'),
                 't' => Ok('\t'),
+                'A' => Err(self.error_at(
+                    self.cursor - 2,
+                    if in_class {
+                        "Start-of-input anchor '\\A' cannot appear inside a character class."
+                    } else {
+                        "Start-of-input anchor '\\A' is only valid at the start of a regular expression."
+                    },
+                )),
                 other if other.is_ascii_alphanumeric() => Err(self.error_at(
                     self.cursor - 2,
                     format!(
-                        "Unknown escape '\\{other}': the only escapes of a letter or digit are '\\n', '\\r', '\\t', '\\p{{Name}}' and '\\P{{Name}}'. Write the character itself, or a class such as '[\\n-\\r]' for a range of control characters."
+                        "Unknown escape '\\{other}': the only escapes of a letter or digit are '\\n', '\\r', '\\t', '\\p{{Name}}', '\\P{{Name}}' and leading '\\A'. Write the character itself, or a class such as '[\\n-\\r]' for a range of control characters."
                     ),
                 )),
                 other => Ok(other),
@@ -819,6 +861,9 @@ enum FlexClasses {
 
 fn print_flex_regex(regex: &Regex, classes: FlexClasses) -> String {
     let mut output = String::new();
+    if regex.start_of_input && matches!(classes, FlexClasses::AsWritten) {
+        output.push_str("\\A");
+    }
     if regex.start_line {
         output.push('^');
     }
