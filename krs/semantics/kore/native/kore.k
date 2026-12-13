@@ -3099,7 +3099,7 @@ module KORE-NATIVE
   rule finiteAt(heldRule(`kore'SortVars`(V:KoreId, .KoreSortVars), S:KoreSort, L:KorePattern, R:KorePattern, As), ListItem(N:KoreId) Ns, At)
     => finiteBuilt(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As),
                    canonPat(At, V |-> `kore'Sort'App`(N, .KoreSorts), L),
-                   canonResult(At, V |-> `kore'Sort'App`(N, .KoreSorts), R))
+                   canonResult(At, V |-> `kore'Sort'App`(N, .KoreSorts), S, ensSplit(At, topless(R))))
        finiteAt(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As), Ns, At)
   rule finiteAt(H, ListItem(_) _, _) => ListItem(H) [owise]
   rule finiteBuilt(heldRule(_, S:KoreSort, A:KorePattern, B:KorePattern, As), expd(L:KorePattern), expd(R:KorePattern))
@@ -14532,7 +14532,7 @@ module KORE-NATIVE
   rule exhaustiveTests(Cx, tested(`kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), dvLitBool(A:Bool)),
                             tested(`kore'App`(G, .KoreSorts, Qs:KorePatterns), dvLitBool(B:Bool)))
     => A =/=Bool B andBool literalArgs(cxAt(Cx), Ps) andBool literalArgs(cxAt(Cx), Qs)
-       andBool (Ps ==K Qs orElseBool sameReadArgs(cxFa(Cx), Ps, Qs)) andBool totalFunction(cxSy(Cx), cxAt(Cx), G)
+       andBool (Ps ==K Qs orElseBool sameReadArgs(cxAt(Cx), Ps, Qs)) andBool totalFunction(cxSy(Cx), cxAt(Cx), G)
        andBool hookOf(cxAt(Cx), G) ==String "" andBool cxEqs(Cx, G) ==K .List andBool cxEqualities(Cx, G) ==K .List
   rule exhaustiveTests(_, _, _) => false [owise]
   rule literalArgs(_, .KorePatterns) => true
