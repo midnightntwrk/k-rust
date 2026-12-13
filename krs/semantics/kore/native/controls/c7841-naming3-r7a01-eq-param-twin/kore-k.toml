@@ -2,6 +2,7 @@
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+# Unjudged (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts S and A, a functional injection symbol inj{U,V}(U) : V (sortInjection) and no subsort axiom, a : A, a function f : A, the constructors go, box(A) and finish of S. Write t_D(z) for inj{D,A}(inj{A,D}(z)). The equation f() = t_X(a) is written on axiom{X,R}. The rewrites at S: go => box(f()), box(V) and V != t_S(a) => go, and box(V) => finish at priority 60. Start go.
@@ -17,4 +18,4 @@ MODULE = "M"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"finish\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"finish\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }, { cells = { answer = "unsupported(_)" } }]

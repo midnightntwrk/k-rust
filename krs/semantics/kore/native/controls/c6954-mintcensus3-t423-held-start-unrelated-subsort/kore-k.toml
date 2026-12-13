@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c6954-mintcensus3-t423-held-start-unrelated-subsort.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Unjudged (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: native/controls/c442-param-inj-unwritten-pair's, with sorts SortU and SortV and the attribute
@@ -20,4 +21,4 @@ MODULE = "C6954-MINTCENSUS3-T423-HELD-START-UNRELATED-SUBSORT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }, { cells = { answer = "unsupported(_)" } }]

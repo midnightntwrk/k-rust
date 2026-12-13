@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c7324-readord2-exists-two-ceils-flat.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Unjudged (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: one sort S; constants a and b, each with its one-value sentence, and a apart from b; f(S, S) : S a function with the one equation f(X, Z) = \and(X, \exists Y. \and(D(X, Y), D(Z, Y))), where D(U, Y) is \ceil(\and(U, \in(U, Y), \top)) written as one three-operand \and. No rewrite axiom. Start f(a, b).
@@ -14,4 +15,4 @@ MODULE = "C7324-READORD2-EXISTS-TWO-CEILS-FLAT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

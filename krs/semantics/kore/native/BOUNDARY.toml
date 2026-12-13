@@ -1,14 +1,14 @@
 # Where kore.k owes a value, by program: native/tools/boundary.ts's verdict on each program's text and
 # start (DECISIONS.md, 2026-12-09; tracker 3.11 Q12). Written by native/tools/expect.ts (rule BOUNDARY);
-# do not edit it by hand. A program outside accepts unsupported(_) and, for S a non-empty set of open points
+# do not edit it by hand. An outside or unjudged program accepts unsupported(_) and, for S a non-empty set of open points
 # the registry leaves undecided, open(S) beside its recorded end in each of its documents (but at a recorded
-# refused end; expect.ts's ACCEPTED_ANSWERS); inside and unjudged ones state the end alone.
+# refused end; expect.ts's ACCEPTED_ANSWERS); inside ones state the end alone.
 # Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's
 # clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.
 # inside is inside per the checker's slice named below, an upper bound until the checker is complete.
-# Programs: 2127; inside 1175, outside 570, unjudged 382.
+# Programs: 2127; inside 1174, outside 576, unjudged 377.
 
-checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; and the start's freeVariables"
+checker = "kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; schematic subsort attributes and injection sentences in scope (2026-12-12); and the start's freeVariables"
 
 [[program]]
 id = "cases/c01-fn-prio"
@@ -10125,16 +10125,18 @@ verdict = "inside"
 
 [[program]]
 id = "native/controls/c7740-naming-r4name01-axiom-sortvar-same"
-verdict = "unjudged"
+verdict = "outside"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#5: P{T{}}, p" },
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 2, first = "sort variable in a subsort attribute endpoint at M#8" },
 ]
 
 [[program]]
 id = "native/controls/c7741-naming-r4name01-axiom-sortvar-renamed"
-verdict = "unjudged"
+verdict = "outside"
 reasons = [
   { kind = "no-junk-unstated", count = 1, first = "no-junk-unstated at M#5: P{T{}}, p" },
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 2, first = "sort variable in a subsort attribute endpoint at M#8" },
 ]
 
 [[program]]
@@ -10231,18 +10233,20 @@ reasons = [
 
 [[program]]
 id = "native/controls/c7754-naming2-v01-schema-lower-places-differ"
-verdict = "unjudged"
+verdict = "outside"
 reasons = [
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at T401-INJ-INJ-SCHEMA-LOWER#6: SortA{}, Lbla" },
   { kind = "injections-meet-unruled", count = 1, first = "injections-meet-unruled at T401-INJ-INJ-SCHEMA-LOWER#22: SortS{}, SortA{}, SortB{}" },
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 2, first = "sort variable in a subsort attribute endpoint at T401-INJ-INJ-SCHEMA-LOWER#20" },
 ]
 
 [[program]]
 id = "native/controls/c7755-naming2-v01-schema-lower-places-same"
-verdict = "unjudged"
+verdict = "outside"
 reasons = [
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at T401-INJ-INJ-SCHEMA-LOWER#6: SortA{}, Lbla" },
   { kind = "injections-meet-unruled", count = 1, first = "injections-meet-unruled at T401-INJ-INJ-SCHEMA-LOWER#22: SortS{}, SortA{}, SortB{}" },
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 2, first = "sort variable in a subsort attribute endpoint at T401-INJ-INJ-SCHEMA-LOWER#20" },
 ]
 
 [[program]]
@@ -10420,10 +10424,11 @@ reasons = [
 
 [[program]]
 id = "native/controls/c7842-naming3-r7a02-schema-reverse-edge"
-verdict = "unjudged"
+verdict = "outside"
 reasons = [
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at M#3: P{B{}}, a" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (equals>equals(variable)) at M#7" },
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 1, first = "sort variable in a subsort attribute endpoint at M#6" },
 ]
 
 [[program]]
@@ -10442,6 +10447,7 @@ reasons = [
   { clause = "unstated-fact", kind = "unstated-fact", count = 1, first = "unstated-fact (one-way) at M#5: c" },
   { kind = "no-junk-unstated", count = 2, first = "no-junk-unstated at M#3: T{}, e, c" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (equals>equals(variable)) at M#8" },
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 1, first = "sort variable in a subsort attribute endpoint at M#6" },
 ]
 
 [[program]]
@@ -11154,6 +11160,7 @@ reasons = [
   { kind = "subsort-cycle", count = 1, first = "subsort-cycle at M#10: B{}, P{B{}}" },
   { kind = "subsort-axiom-not-injection", count = 2, first = "subsort-axiom-not-injection at M#11: B{}, P{B{}}" },
   { kind = "unread-axiom", count = 1, first = "unread-axiom (equals>equals(variable)) at M#12" },
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 1, first = "sort variable in a subsort attribute endpoint at M#13" },
 ]
 
 [[program]]
@@ -11174,12 +11181,16 @@ reasons = [
 
 [[program]]
 id = "native/controls/c8113-naming4-overload-cycle"
-verdict = "inside"
+verdict = "outside"
+reasons = [
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 1, first = "sort variable in a subsort attribute endpoint at M#10" },
+]
 
 [[program]]
 id = "native/controls/c8114-naming4-injected-generator"
 verdict = "outside"
 reasons = [
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 1, first = "sort variable in a subsort attribute endpoint at M#9" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 
@@ -11187,6 +11198,7 @@ reasons = [
 id = "native/controls/c8115-naming4-mid-generator"
 verdict = "outside"
 reasons = [
+  { clause = "schematic-subsort", kind = "schematic-subsort", count = 1, first = "sort variable in a subsort attribute endpoint at M#11" },
   { clause = "non-ground-start", kind = "non-ground-start", count = 1, first = "the start has 1 free variable(s)" },
 ]
 

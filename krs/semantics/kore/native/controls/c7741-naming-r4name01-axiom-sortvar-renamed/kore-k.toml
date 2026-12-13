@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c7741-naming-r4name01-axiom-sortvar-renamed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a parametric sort P{Z}, sorts A, B, T, the injection symbol inj{U,V}(U) : V (sortInjection), the constant p : P{T} (functional), four subsort axioms, A < T, B < T, P{R} < A and P{R} < B, the last two each on an axiom{R} of its own (in the twin the last axiom's variable is S, in its binder, body and key), and the rewrite inj{A,T}(X:A) => inj{A,T}(X:A). Start inj{B,T}(inj{P{T},B}(p)).
@@ -15,4 +16,4 @@ MODULE = "M"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]
