@@ -48,8 +48,13 @@
 //! stale file is rewritten, since a mutation is re-resolved against the K on every command and
 //! refused when the text it replaces changed, so a rewrite can make a mutation stale but never
 //! change what it means;
-//! under `--locked` the command is refused instead (stage `definition`, reason
-//! `definition-stale`), and `krs kink emit --check` is the gate a CI runs.
+//! under `--locked` the command is refused instead when `definition.k` is missing or stale
+//! (stage `definition`, reason `definition-stale`). For KRS-managed corpora that keep generated
+//! `definition.k` out of version control, CI emits it on a clean checkout with `krs kink emit
+//! --corpus DIR` (which writes `definition.k` and leaves `kink.lock` untouched) before running
+//! the `--locked` checks; projects that explicitly track `definition.k` run `krs kink emit
+//! --check` instead (running `emit --check` immediately after `emit` cannot detect drift relative
+//! to the committed revision).
 //!
 //! The corpus keeps one record, `<corpus>/kink.lock` (kink-flow `--lock`), one section per
 //! command. `run` keeps its `[run]` section, the killer record (one recorded killer per killed
@@ -58,8 +63,10 @@
 //! (`--mutations`), since the section describes the corpus with its own list, and one corpus is
 //! also run with other lists. A run of the whole list rewrites the section; under `--locked` the
 //! run leaves it unwritten, kink-flow's `--locked` compares the section it would write with the
-//! file's, and a difference is a finding (exit 1). So a CI runs `krs kink emit --check` and `krs
-//! kink run --locked`.
+//! file's, and a difference is a finding (exit 1). So on a clean checkout without a tracked
+//! `definition.k`, CI runs `krs kink emit --corpus DIR` followed by `krs kink run --corpus DIR
+//! --locked` (and projects that track `definition.k` run `krs kink emit --check` before `run
+//! --locked`).
 //!
 //! `coverage` keeps the `[coverage]` section (one recorded killer per distinguished flip, by the
 //! same rule), unless the command names a lock. A run with the manifest's own settings rewrites
@@ -87,7 +94,8 @@
 //! kept while it still hits) when it reads the corpus's own patterns, unless the command
 //! names a lock or another list (`--patterns`): a query of the whole list rewrites it, `--only`
 //! and `--verify` leave it unwritten, and under krs's `--locked` kink-flow's `--locked` compares
-//! it. Each command keeps the others' sections as they are.
+//! it. So a corpus with patterns also runs `krs kink query --locked` in CI. Each command keeps
+//! the others' sections as they are.
 //!
 //! `prune` reads the corpus's own lists as `run` and `query` do (a family whose list the layout
 //! lacks is skipped; `--mutations` and `--patterns` name others), runs the front end's checks of
@@ -216,9 +224,9 @@ pub struct KinkRequest {
     pub message_format: MessageFormat,
     /// `--corpus DIR`: the corpus directory; default `<root package directory>/kink`.
     pub corpus: Option<PathBuf>,
-    /// `--locked`: refuse a `kink/definition.k` that differs from the emission instead of
-    /// rewriting it, and under `run` and `coverage` with a lock leave `kink.lock` unwritten, a
-    /// run that would change the command's section being a finding.
+    /// `--locked`: refuse a missing or stale `kink/definition.k` instead of rewriting it, and
+    /// under `run`, `coverage`, `compare`, and `query` with a lock leave `kink.lock` unwritten,
+    /// a run that would change the command's section being a finding.
     pub locked: bool,
     /// `--no-reuse`: bypass `DefinitionCache` (`krs-definition.bin`) and re-run the collector and
     /// compiler even on unchanged Rust sources.
@@ -443,9 +451,12 @@ pub fn condition_flips_reading(
     let definition_path = corpus.join(DEFINITION_FILE);
     let shown = emit::shown_path(&definition_path, root.as_deref());
     match emit::freshen(&definition_path, &emitted.definition, !request.locked) {
-        Ok(DefinitionStatus::Stale) => {
+        Ok(emit::FreshenOutcome::Stale(kind)) => {
             let spelling = spelling::KrsSpelling::new(request);
-            return Err(refuse(outcome, stale_detail(&shown, "--locked", &spelling)));
+            return Err(refuse(
+                outcome,
+                stale_detail(&shown, kind, "--locked", &spelling),
+            ));
         }
         Ok(_) => {}
         Err(error) => return Err(refuse(outcome, error.detail(&shown))),
@@ -735,12 +746,12 @@ fn flow_command(
         (None, None) => LoweringSource::None,
     };
     let definition_path = corpus.join(DEFINITION_FILE);
-    let status = measurement.timings.span("kink.definition", |_| {
+    let freshened = measurement.timings.span("kink.definition", |_| {
         emit::freshen(&definition_path, &emitted.definition, !request.locked)
     });
     let shown = emit::shown_path(&definition_path, paths.root);
-    let status = match status {
-        Ok(status) => status,
+    let freshened = match freshened {
+        Ok(freshened) => freshened,
         Err(error) => {
             let document = refused(
                 &command,
@@ -751,12 +762,13 @@ fn flow_command(
             return finish(outcome, document, EXIT_UNASKED, output);
         }
     };
-    if status == DefinitionStatus::Stale {
+    let status = freshened.status();
+    if let emit::FreshenOutcome::Stale(kind) = freshened {
         let mut document = refused(
             &command,
             "definition",
             "definition-stale",
-            &stale_detail(&shown, "--locked", &spelling),
+            &stale_detail(&shown, kind, "--locked", &spelling),
         );
         document["definition"] = emit::definition_value(&shown, status, &name);
         return finish(outcome, document, EXIT_UNASKED, output);
@@ -1983,14 +1995,27 @@ fn build(
     Ok((emitted, kept, hook_modules, lazy))
 }
 
-/// Why a stale `definition.k` at `shown` stops a command run with `flag` (`--locked`, `emit
-/// --check`), and the command that writes it.
-fn stale_detail(shown: &str, flag: &str, spelling: &spelling::KrsSpelling) -> String {
-    format!(
-        "{shown} differs from the K this krs emits for the package's current sources ({flag}); \
-         run `{}`, which rewrites that file and nothing else, and commit it where it is tracked",
-        spelling.emit()
-    )
+/// Why a missing or stale `definition.k` at `shown` stops a command run with `flag` (`--locked`,
+/// `emit --check`), and the command that writes it.
+fn stale_detail(
+    shown: &str,
+    kind: emit::StaleKind,
+    flag: &str,
+    spelling: &spelling::KrsSpelling,
+) -> String {
+    let emit = spelling.emit();
+    match kind {
+        emit::StaleKind::Missing => format!(
+            "{shown} does not exist yet ({flag}); run `{emit}`, which writes that file and \
+             leaves kink.lock untouched, before running locked checks (commit {shown} only where \
+             it is tracked)"
+        ),
+        emit::StaleKind::Differs => format!(
+            "{shown} differs from the K this krs emits for the package's current sources \
+             ({flag}); run `{emit}`, which rewrites that file and nothing else, and commit it \
+             only where it is tracked"
+        ),
+    }
 }
 
 /// Where `krs kink emit` writes: the corpus directory, the root package's directory, and the
@@ -2045,15 +2070,17 @@ fn emit_command(
             return outcome.json(&document, EXIT_UNASKED);
         }
     };
-    let status = measurement.timings.span("kink.definition", |_| {
+    let freshened = measurement.timings.span("kink.definition", |_| {
         emit::freshen(&definition_path, &emitted.definition, !check)
     });
-    match status {
-        Ok(status) => {
-            // A stale file is an input to regenerate, as `--locked` refuses it: no answer about
-            // the package or its corpus, and the refusal names the command that regenerates it.
-            if status == DefinitionStatus::Stale {
-                let detail = stale_detail(&shown, "emit --check", spelling);
+    match freshened {
+        Ok(freshened) => {
+            let status = freshened.status();
+            // A missing or stale file is an input to regenerate, as `--locked` refuses it: no
+            // answer about the package or its corpus, and the refusal names the command that
+            // writes it.
+            if let emit::FreshenOutcome::Stale(kind) = freshened {
+                let detail = stale_detail(&shown, kind, "emit --check", spelling);
                 let document = emit::emit_document(&shown, Some(status), check, Some(&detail));
                 return outcome.json(&document, EXIT_UNASKED);
             }

@@ -173,7 +173,7 @@ A literal that is a part of a constant's value, the `65295` of a constant `RESET
 The emitted K keeps arithmetic over a constant as the author wrote it, unevaluated, so `IF + 1` is `65295 /* IF */ +Int 1`.
 
 No comment holds a line, a column or a byte offset: the exact Rust line is the source map's, in `sources.json`.
-An edit that only moves Rust lines, such as a blank line or a `//` comment above an item, therefore leaves both files byte-identical, so a committed `definition.k`, and every digest of it, changes only when an item is added, removed, renamed or moved, or when its K changes.
+An edit that only moves Rust lines, such as a blank line or a `//` comment above an item, therefore leaves both files byte-identical, so a regenerated or committed `definition.k`, and every digest of it, changes only when an item is added, removed, renamed or moved, or when its K changes.
 A rustdoc comment is different: a production's rustdoc is emitted above the production, so a new `///` line on one changes `definition.k`.
 The `// KRS` lines are K comments outside the generated range of every sentence, and a constant's name is a K comment inside its sentence's range but outside its literal's: they change no sentence K reads, no KORE and no node's own text, and only the ranges `sources.json` records after them, and the source locations K's own front end reads from `definition.k`, move with them.
 

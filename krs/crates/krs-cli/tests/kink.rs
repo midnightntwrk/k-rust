@@ -8398,7 +8398,7 @@ fn a_recorded_killer_runs_alone_from_a_fresh_checkout() {
     let project = locked_story("story-plus-lock-fresh");
     let lock = story_lock("story-plus-lock-fresh", ["t4", "t4", "t4"]);
     project.write("kink/kink.lock", &lock);
-    // A checkout commits definition.k beside the lock.
+    // Emit definition.k on the fresh checkout before running --locked (without a cache).
     assert_status(&project.kink("emit", &[]), 0);
     assert!(!project.path().join("kink/.kink-flow").exists());
     let ran = project.kink("run", &["--locked"]);
@@ -8785,4 +8785,140 @@ fn krs_kink_admit_reports_candidates_and_writes_nothing() {
         "{}",
         stderr(&output)
     );
+}
+
+/// Fixture files for [`clean_checkout_workflow_without_tracked_definition_k`]: the `plus`
+/// specification with case `t4`, mutation `plus/a` (on `plus_zero`) and pattern `three`.
+fn clean_checkout_story_files() -> Vec<(String, Vec<u8>)> {
+    vec![
+        ("src/lib.rs".to_owned(), STORY.as_bytes().to_vec()),
+        (
+            "kink/FLOW.toml".to_owned(),
+            b"[spec]\nkrs = { package = \"story-plus\", definition = \"main\" }\n\n\
+              [[program]]\nid = \"t4\"\nfile = \"cases/t4.nat\"\n"
+                .to_vec(),
+        ),
+        (
+            "kink/cases/t4.nat".to_owned(),
+            STORY_CASES[3].1.as_bytes().to_vec(),
+        ),
+        (
+            "kink/mutations/plus.toml".to_owned(),
+            b"[[mutation]]\nid = \"a\"\n\
+              misunderstanding = \"forgets what the base case returns\"\n\n  \
+              [[mutation.edit]]\n  rule = \"plus_zero\"\n  find = \"=> N:Nat\"\n  \
+              replace = \"=> zero\"\n"
+                .to_vec(),
+        ),
+        (
+            "kink/PATTERNS.toml".to_owned(),
+            b"[[pattern]]\nid = \"three\"\n\
+              pattern = \"<k> s ( s ( s ( zero ) ) ) </k>\"\n\
+              programs = [\"t4\"]\n"
+                .to_vec(),
+        ),
+    ]
+}
+
+/// Prompt 42: clean-checkout workflow for a KRS-managed corpus that keeps generated `definition.k`
+/// out of version control, using `--corpus DIR` without `--package` or `--definition`:
+/// (a) missing `definition.k` -> `--locked` exits 2 without writing `kink.lock`, `emit` writes
+///     `definition.k` leaving `kink.lock` untouched, then `--locked` exits 0;
+/// (b) stale local `definition.k` -> `--locked` exits 2, `emit` regenerates it without touching
+///     `kink.lock`, then `--locked` exits 0;
+/// (c) source edit changing a verdict -> `emit` regenerates `definition.k` without touching
+///     `kink.lock`, then `--locked` exits 1 without rewriting `kink.lock`.
+#[test]
+fn clean_checkout_workflow_without_tracked_definition_k() {
+    let project = project_of(
+        "story-plus-clean-checkout",
+        "NAT",
+        &clean_checkout_story_files(),
+    );
+    assert_status(&kink_selecting(&project, &["run", "--corpus", "kink"]), 0);
+    assert_status(&kink_selecting(&project, &["query", "--corpus", "kink"]), 0);
+    let lock = project.read("kink/kink.lock");
+    let expected_definition = project.read("kink/definition.k");
+    assert!(lock.contains("[run]") && lock.contains("[query]"), "{lock}");
+
+    let definition_path = project.path().join("kink/definition.k");
+    fs::remove_file(&definition_path).unwrap();
+    fs::remove_dir_all(project.path().join("kink/.kink-flow")).unwrap();
+
+    // (a) Missing `definition.k`.
+    for verb in ["run", "query"] {
+        let missing = kink_selecting(&project, &[verb, "--corpus", "kink", "--locked"]);
+        assert_status(&missing, 2);
+        let document = json(&missing);
+        assert_eq!(document["spec"]["stage"], "definition", "{document:#}");
+        assert_eq!(document["spec"]["reason"], "definition-stale", "{document:#}");
+        assert_eq!(document["definition"]["status"], "stale", "{document:#}");
+        let detail = document["spec"]["detail"].as_str().unwrap();
+        assert!(
+            detail.contains("does not exist yet") && detail.contains("krs kink emit"),
+            "{verb}: {detail}"
+        );
+        assert!(!definition_path.exists());
+        assert_eq!(project.read("kink/kink.lock"), lock);
+    }
+    let emitted = kink_selecting(&project, &["emit", "--corpus", "kink"]);
+    assert_status(&emitted, 0);
+    assert_eq!(json(&emitted)["definition"]["status"], "written");
+    assert_eq!(project.read("kink/definition.k"), expected_definition);
+    assert_eq!(project.read("kink/kink.lock"), lock);
+    for verb in ["run", "query"] {
+        let locked = kink_selecting(&project, &[verb, "--corpus", "kink", "--locked"]);
+        assert_status(&locked, 0);
+        let document = json(&locked);
+        assert_eq!(document["definition"]["status"], "unchanged", "{document:#}");
+        assert_eq!(document["lock"]["status"], "unchanged", "{document:#}");
+        assert_eq!(project.read("kink/kink.lock"), lock);
+    }
+
+    // (b) Stale local `definition.k`.
+    let stale_copy = format!("{expected_definition}// stale local copy\n");
+    project.write("kink/definition.k", &stale_copy);
+    let stale = kink_selecting(&project, &["query", "--corpus", "kink", "--locked"]);
+    assert_status(&stale, 2);
+    let document = json(&stale);
+    assert_eq!(document["spec"]["reason"], "definition-stale", "{document:#}");
+    assert!(
+        document["spec"]["detail"]
+            .as_str()
+            .unwrap()
+            .contains("differs from the K"),
+        "{document:#}"
+    );
+    assert_eq!(project.read("kink/definition.k"), stale_copy);
+    assert_eq!(project.read("kink/kink.lock"), lock);
+    let reemitted = kink_selecting(&project, &["emit", "--corpus", "kink"]);
+    assert_status(&reemitted, 0);
+    assert_eq!(json(&reemitted)["definition"]["status"], "written");
+    assert_eq!(project.read("kink/definition.k"), expected_definition);
+    assert_eq!(project.read("kink/kink.lock"), lock);
+    for verb in ["run", "query"] {
+        let locked = kink_selecting(&project, &[verb, "--corpus", "kink", "--locked"]);
+        assert_status(&locked, 0);
+        assert_eq!(json(&locked)["lock"]["status"], "unchanged");
+        assert_eq!(project.read("kink/kink.lock"), lock);
+    }
+
+    // (c) Changed verdict: `plus_succ` now reduces `t4` to `zero`, so `plus/a` survives and
+    // pattern `three` no longer hits.
+    let edited = STORY.replace("NatSyntax::Succ(Plus(m, n))", "Plus(m, NatSyntax::Zero())");
+    assert_ne!(edited, STORY);
+    project.write("src/lib.rs", &edited);
+    let changed_emit = kink_selecting(&project, &["emit", "--corpus", "kink"]);
+    assert_status(&changed_emit, 0);
+    assert_eq!(json(&changed_emit)["definition"]["status"], "written");
+    assert_ne!(project.read("kink/definition.k"), expected_definition);
+    assert_eq!(project.read("kink/kink.lock"), lock);
+    for verb in ["run", "query"] {
+        let locked = kink_selecting(&project, &[verb, "--corpus", "kink", "--locked"]);
+        assert_status(&locked, 1);
+        let document = json(&locked);
+        assert_eq!(document["definition"]["status"], "unchanged");
+        assert_eq!(document["lock"]["status"], "stale");
+        assert_eq!(project.read("kink/kink.lock"), lock);
+    }
 }
