@@ -417,15 +417,15 @@ pub fn lock_text(document: &Value) -> Result<String, String> {
 /// `[run]` or `[coverage]` line, ending with one newline. The error names what the document is
 /// when it is neither a run nor a coverage document.
 pub fn lock_section(document: &Value) -> Result<String, String> {
-    lock_section_with(document, &[], &[])
+    lock_section_with(document, &[], &[], &[])
 }
 
 /// The key of a lock section's `[<command>.spec]` table that states the identities of the hook
 /// modules the definition was run with ([`lock_section_with`]).
 pub const HOOK_MODULES: &str = "hook_modules";
 
-/// The name of the table of a lock section that states the definition's assumed totalities
-/// ([`lock_section_with`]).
+/// The name of the table of a lock section that states the definition's reachable assumed
+/// totalities ([`lock_section_with`]).
 pub const ASSUMED_TOTALS: &str = "assumed_totals";
 
 /// The comment of a lock section's [`ASSUMED_TOTALS`] table.
@@ -434,15 +434,29 @@ pub const ASSUMED_TOTALS_PREAMBLE: &[&str] = &[
     "by its symbol, with the reason as written: every verdict above may rest on each.",
 ];
 
-/// [`lock_section`] of a definition whose functions `assumed` (each a symbol and its reason) are
-/// total on its author's word ([`crate::lock::Lock::with_assumed_totals`]), run with the hook
-/// modules whose identities are `hook_modules` ([`crate::lock::Lock::with_hook_modules`]): the
-/// section, with, where `assumed` is not empty, a table `[<command>.assumed_totals]` after the
-/// section's header tables and before its rows, one `"<symbol>" = "<reason>"` line per function,
-/// in the given order; and, where `hook_modules` is not empty and the section has a `spec` table,
-/// that table's last key [`HOOK_MODULES`], the identities as given (sorted by the caller), one
-/// per line. The verdicts rendering (`--output verdicts`) never holds either: both are the
-/// record's, to tell a section written on another list or other modules.
+/// The name of the table of a lock section that states the definition's reachable underspecified
+/// functions ([`lock_section_with`]).
+pub const UNDERSPECIFIED: &str = "underspecified";
+
+/// The comment of a lock section's [`UNDERSPECIFIED`] table.
+pub const UNDERSPECIFIED_PREAMBLE: &[&str] = &[
+    "The reachable functions the definition explicitly marks underspecified, each by its",
+    "symbol, with the reason as written: an application outside their defined domain is",
+    "intentionally left unreduced.",
+];
+
+/// [`lock_section`] of a definition whose reachable functions `assumed` (each a symbol and its
+/// reason) are total on its author's word ([`crate::lock::Lock::with_assumed_totals`]), whose
+/// reachable functions `underspecified` are explicitly marked underspecified
+/// ([`crate::lock::Lock::with_underspecified`]), run with the hook modules whose identities are
+/// `hook_modules` ([`crate::lock::Lock::with_hook_modules`]): the section, with, where `assumed`
+/// is not empty, a table `[<command>.assumed_totals]` after the section's header tables and before
+/// its rows, one `"<symbol>" = "<reason>"` line per function, in the given order; where
+/// `underspecified` is not empty, a table `[<command>.underspecified]` right after it in the same
+/// form; and, where `hook_modules` is not empty and the section has a `spec` table, that table's
+/// last key [`HOOK_MODULES`], the identities as given (sorted by the caller), one per line. The
+/// verdicts rendering (`--output verdicts`) never holds any of these: they are the record's, to
+/// tell a section written on another list or other modules.
 ///
 /// # Errors
 ///
@@ -450,6 +464,7 @@ pub const ASSUMED_TOTALS_PREAMBLE: &[&str] = &[
 pub fn lock_section_with(
     document: &Value,
     assumed: &[(String, String)],
+    underspecified: &[(String, String)],
     hook_modules: &[String],
 ) -> Result<String, String> {
     let schema = &document["schema"];
@@ -463,7 +478,14 @@ pub fn lock_section_with(
         );
     }
     let kind = section_name(document)?;
-    Ok(section(document, kind, true, assumed, hook_modules))
+    Ok(section(
+        document,
+        kind,
+        true,
+        assumed,
+        underspecified,
+        hook_modules,
+    ))
 }
 
 /// The header of a record, before its first section: [`RECORD_PREAMBLE`], `schema`, and
@@ -494,7 +516,7 @@ fn render(document: &Value, lock: bool) -> Result<String, String> {
     Ok(format!(
         "{}\n{}",
         record_header(definition_of(document)),
-        section(document, kind, lock, &[], &[])
+        section(document, kind, lock, &[], &[], &[])
     ))
 }
 
@@ -530,6 +552,7 @@ fn section(
     kind: &str,
     lock: bool,
     assumed: &[(String, String)],
+    underspecified: &[(String, String)],
     hook_modules: &[String],
 ) -> String {
     let mut text = format!("[{kind}]\n");
@@ -598,6 +621,13 @@ fn section(
         let _ = write!(text, "\n[{kind}.{ASSUMED_TOTALS}]\n");
         comment(&mut text, ASSUMED_TOTALS_PREAMBLE);
         for (symbol, reason) in assumed {
+            line(&mut text, &string(symbol), &string(reason));
+        }
+    }
+    if !underspecified.is_empty() {
+        let _ = write!(text, "\n[{kind}.{UNDERSPECIFIED}]\n");
+        comment(&mut text, UNDERSPECIFIED_PREAMBLE);
+        for (symbol, reason) in underspecified {
             line(&mut text, &string(symbol), &string(reason));
         }
     }
@@ -714,6 +744,18 @@ fn coverage(text: &mut String, document: &Value) {
         }
         if settings["parser_productions"] == true {
             line(text, "parser_productions", "true");
+        }
+        for key in ["delegate_packages", "delegate_modules"] {
+            let delegated = settings[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            if !delegated.is_empty() {
+                line(text, key, &strings(&delegated));
+            }
         }
         // Each deep family the document computed: its depth and scope decide its universe, and
         // its bound which open items its `open` lists, so a lock names all three.

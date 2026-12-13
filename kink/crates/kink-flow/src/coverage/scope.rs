@@ -78,7 +78,8 @@
 //! ([`crate::flips::scoped`]).
 
 use super::{
-    CLAIM_HELPER, DECLARED_END, INVARIANT, InvariantResolver, NO_COVERAGE_SIGNAL, OUT_OF_SCOPE,
+    CLAIM_HELPER, DECLARED_END, DELEGATED_DEPENDENCY, INVARIANT, InvariantResolver,
+    NO_COVERAGE_SIGNAL, OUT_OF_SCOPE,
 };
 use crate::{admit::AdmittedSpec, manifest::FlowManifest, results::no_coverage_signal};
 use k_rust::{
@@ -104,6 +105,10 @@ pub(crate) enum Excluded {
     Invariant,
     /// An equation of a function only the definition's declared ends reach ([`DECLARED_END`]).
     DeclaredEnd,
+    /// A rule, context, or strict/seqstrict production whose owning package or module is
+    /// delegated via `[coverage] delegate_packages` or `[coverage] delegate_modules`
+    /// ([`DELEGATED_DEPENDENCY`]).
+    DelegatedDependency,
 }
 
 impl Excluded {
@@ -116,6 +121,7 @@ impl Excluded {
             Self::ClaimHelper => CLAIM_HELPER,
             Self::Invariant => INVARIANT,
             Self::DeclaredEnd => DECLARED_END,
+            Self::DelegatedDependency => DELEGATED_DEPENDENCY,
         }
     }
 
@@ -142,6 +148,11 @@ impl Excluded {
                  end's function is applied to a run's last state to read its class, never by a \
                  step, and the slots compare final configurations, so no program can tell an \
                  edit of it apart"
+            }
+            Self::DelegatedDependency => {
+                "authored by a dependency package or K module delegated via [coverage] \
+                 delegate_packages or delegate_modules: its coverage obligations are verified by \
+                 the delegated package's or module's own corpus"
             }
         }
     }
@@ -207,33 +218,64 @@ impl<'m> Scope<'m> {
     }
 
     /// Why the authored `sentence` at `at` is outside the scope, in the order out-of-scope,
-    /// no-coverage-signal, claim-helper, invariant; `None` where it is in scope. Only a rule can
-    /// be excluded.
+    /// no-coverage-signal, claim-helper, invariant, declared-end, delegated-dependency; `None`
+    /// where it is in scope. Strict/seqstrict productions and `context` sentences may be excluded
+    /// as [`Excluded::DelegatedDependency`].
     pub(crate) fn excludes(&self, at: &SentenceRef, sentence: &Sentence) -> Option<Excluded> {
-        let Sentence::Rule {
-            body, attributes, ..
-        } = sentence
-        else {
-            return None;
-        };
-        if attributes.has(AttributeKey::Simplification)
-            || attributes.has(AttributeKey::Symbolic)
-            || ceil_left_side(body)
-        {
-            Some(Excluded::OutOfScope)
-        } else if let Some(reason) = self.no_signal.get(at) {
-            Some(Excluded::NoCoverageSignal(reason))
-        } else if attributes
-            .string(AttributeKey::Label)
-            .is_some_and(|label| self.manifest.is_claim_helper(&at.module, label))
-        {
-            Some(Excluded::ClaimHelper)
-        } else if self.invariant_only.contains(at) {
-            Some(Excluded::Invariant)
-        } else if self.end_only.contains(at) {
-            Some(Excluded::DeclaredEnd)
-        } else {
-            None
+        match sentence {
+            Sentence::Rule {
+                body, attributes, ..
+            } => {
+                if attributes.has(AttributeKey::Simplification)
+                    || attributes.has(AttributeKey::Symbolic)
+                    || ceil_left_side(body)
+                {
+                    Some(Excluded::OutOfScope)
+                } else if let Some(reason) = self.no_signal.get(at) {
+                    Some(Excluded::NoCoverageSignal(reason))
+                } else if attributes
+                    .string(AttributeKey::Label)
+                    .is_some_and(|label| self.manifest.is_claim_helper(&at.module, label))
+                {
+                    Some(Excluded::ClaimHelper)
+                } else if self.invariant_only.contains(at) {
+                    Some(Excluded::Invariant)
+                } else if self.end_only.contains(at) {
+                    Some(Excluded::DeclaredEnd)
+                } else if self.manifest.is_delegated_module(&at.module)
+                    || attributes
+                        .string(AttributeKey::Label)
+                        .is_some_and(|label| self.manifest.is_delegated_rule(&at.module, label))
+                {
+                    Some(Excluded::DelegatedDependency)
+                } else {
+                    None
+                }
+            }
+            Sentence::Production { label, .. } => {
+                if self.manifest.is_delegated_module(&at.module)
+                    || label.as_ref().is_some_and(|label| {
+                        self.manifest
+                            .is_delegated_strict_production(&at.module, &label.name)
+                    })
+                {
+                    Some(Excluded::DelegatedDependency)
+                } else {
+                    None
+                }
+            }
+            Sentence::Context { attributes, .. } => {
+                if self.manifest.is_delegated_module(&at.module)
+                    || attributes
+                        .string(AttributeKey::Label)
+                        .is_some_and(|label| self.manifest.is_delegated_rule(&at.module, label))
+                {
+                    Some(Excluded::DelegatedDependency)
+                } else {
+                    None
+                }
+            }
+            _ => None,
         }
     }
 

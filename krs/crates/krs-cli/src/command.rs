@@ -213,6 +213,9 @@ pub enum Command {
         backend: Option<Backend>,
         /// Print each package's program-syntax partition instead of the summary.
         partition: bool,
+        /// Fail with exit 1 when the definition has any reachable `assumed` totality
+        /// (`--deny-assumed`); ignores `underspecified` functions.
+        deny_assumed: bool,
     },
     /// Print the deterministic layer-2 Rust reference surface: the one module file expansion
     /// changes on stdout, or every changed file under `output`.
@@ -667,10 +670,15 @@ fn lower_and_execute(
         .map_err(|error| error.warned(warnings.clone()))?;
 
     let mut outcome = match &request.command {
-        Command::Check { backend, partition } => check(
+        Command::Check {
+            backend,
+            partition,
+            deny_assumed,
+        } => check(
             &prepared,
             *backend,
             *partition,
+            *deny_assumed,
             &hook_modules,
             sources,
             measurement,
@@ -693,25 +701,7 @@ fn lower_and_execute(
         | Command::Session(_)
         | Command::Bundle { .. } => unreachable!("an executing command returned above"),
     };
-    // `KRS_CHECK_EXPANDS=1`: a package `krs check` accepts has a printed form (S6 defines a
-    // readable rule as the rule `krs expand` prints).
-    if let Command::Check { .. } = &request.command
-        && outcome.is_ok()
-        && check_expands()
-        && let Err(error) = expansion(&prepared, plan)
-    {
-        outcome = Err(CommandError::CheckDisagreement(format!(
-            "KRS_CHECK_EXPANDS: krs check passed, but krs expand refuses the package: {error}"
-        )));
-    }
-    if let Command::Check { backend, .. } = &request.command
-        && agreement::enabled()
-    {
-        let checked = outcome.as_ref().map(drop).map_err(ToString::to_string);
-        if let Err(disagreement) = agreement::verify(&prepared, *backend, &hook_modules, checked) {
-            outcome = Err(disagreement);
-        }
-    }
+    verify_check_sidecars(&request.command, &prepared, plan, &hook_modules, &mut outcome);
     measurement.timings.span("release", |_| drop(prepared));
     if let Ok(ref value) = outcome
         && request.command.kind().reuses_results()
@@ -729,6 +719,51 @@ fn lower_and_execute(
     outcome
         .map(|value| value.outcome)
         .map_err(|error| error.warned(warnings))
+}
+
+fn verify_check_sidecars(
+    command: &Command,
+    prepared: &PreparedDefinition,
+    plan: &CollectorPlan,
+    hook_modules: &[krs_exec::HookModule],
+    outcome: &mut Result<CommandExecution, CommandError>,
+) {
+    let Command::Check { backend, .. } = command else {
+        return;
+    };
+    // `KRS_CHECK_EXPANDS=1`: a package `krs check` accepts has a printed form (S6 defines a
+    // readable rule as the rule `krs expand` prints).
+    if outcome.is_ok()
+        && check_expands()
+        && let Err(error) = expansion(prepared, plan)
+    {
+        *outcome = Err(CommandError::CheckDisagreement(format!(
+            "KRS_CHECK_EXPANDS: krs check passed, but krs expand refuses the package: {error}"
+        )));
+    }
+    if agreement::enabled() {
+        // `--deny-assumed` is a policy gate enforced only after `check_verdict` succeeds;
+        // downstream commands do not reject assumed totalities, so agreement checks the
+        // underlying `check_verdict` while preserving `AssumedTotalsDenied` when they agree.
+        let checked = match outcome {
+            Ok(_) => Ok(()),
+            Err(error) if is_assumed_totals_denied(error) => Ok(()),
+            Err(error) => Err(error.to_string()),
+        };
+        if let Err(disagreement) = agreement::verify(prepared, *backend, hook_modules, checked) {
+            *outcome = Err(disagreement);
+        }
+    }
+}
+
+fn is_assumed_totals_denied(error: &CommandError) -> bool {
+    match error {
+        CommandError::AssumedTotalsDenied(_) => true,
+        CommandError::Warned { source, .. } | CommandError::Attributed { source, .. } => {
+            is_assumed_totals_denied(source)
+        }
+        _ => false,
+    }
 }
 
 /// The modules that compute the project hooks of `prepared`, which `request`'s check loads:
@@ -1683,6 +1718,7 @@ fn composed_facet(
         command: Command::Check {
             backend: None,
             partition: false,
+            deny_assumed: false,
         },
         root: selector,
         dependencies,
@@ -2146,6 +2182,40 @@ fn lower_definition(
     lower_semantic_theory(semantic).map_err(CommandError::Lowering)
 }
 
+/// Format an assumption's source location (` (file:line)` or ` (file)`), caching line indices.
+fn format_assumption_location(
+    sources: &crate::DiagnosticSources,
+    line_indices: &mut BTreeMap<krs_ir::SourceFileId, Option<krs_ir::LineIndex>>,
+    origin: Option<&(String, u32, u32)>,
+    range: Option<&krs_ir::SourceRange>,
+) -> String {
+    if let Some(range) = range {
+        let line = line_indices
+            .entry(range.file.clone())
+            .or_insert_with(|| {
+                sources
+                    .source_text(&range.file)
+                    .map(|text| krs_ir::LineIndex::new(&text))
+            })
+            .as_ref()
+            .and_then(|index| {
+                index
+                    .byte_to_position(range.start_byte as usize)
+                    .ok()
+                    .map(krs_ir::Position::line)
+            });
+        let file = range.file.package_relative_path();
+        return match line {
+            Some(line) => format!(" ({file}:{line})"),
+            None => format!(" ({file})"),
+        };
+    }
+    match origin {
+        Some((file, _, _)) => format!(" ({file})"),
+        None => String::new(),
+    }
+}
+
 /// `krs check`: the verdict of every command behind it that needs no
 /// external K toolchain ([`check_verdict`]), without writing artifacts, and
 /// on a pass the summary or the program-syntax partition.
@@ -2153,11 +2223,46 @@ fn check(
     prepared: &PreparedDefinition,
     backend: Option<Backend>,
     partition: bool,
+    deny_assumed: bool,
     hook_modules: &[krs_exec::HookModule],
     sources: &crate::DiagnosticSources,
     measurement: &mut Measurement,
 ) -> Result<CommandOutcome, CommandError> {
     let warnings = check_verdict(prepared, backend, hook_modules, None, measurement)?;
+    let definition = prepared.lowered.definition();
+    let assumed = krs_compiler::assumed_totals(definition)
+        .into_iter()
+        .filter(|entry| entry.reachable)
+        .collect::<Vec<_>>();
+    let underspecified = krs_compiler::underspecified_functions(definition)
+        .into_iter()
+        .filter(|entry| entry.reachable)
+        .collect::<Vec<_>>();
+    let mut line_indices = BTreeMap::new();
+    if deny_assumed && !assumed.is_empty() {
+        let noun = if assumed.len() == 1 {
+            "totality"
+        } else {
+            "totalities"
+        };
+        let mut message = format!(
+            "--deny-assumed: {} reachable assumed {noun} found:\n",
+            assumed.len()
+        );
+        for entry in &assumed {
+            let location = format_assumption_location(
+                sources,
+                &mut line_indices,
+                entry.origin.as_ref(),
+                entry.source_range(),
+            );
+            message.push_str(&format!("  {}{location}: {}\n", entry.item, entry.reason));
+        }
+        return Err(
+            CommandError::AssumedTotalsDenied(message.trim_end_matches('\n').to_owned())
+                .warned(warnings),
+        );
+    }
     let stdout = if partition {
         prepared.lowered.partition().render()
     } else {
@@ -2166,48 +2271,15 @@ fn check(
             prepared.bundle.descriptors().len(),
             prepared.semantic.modules().len()
         );
-        let definition = prepared.lowered.definition();
-        let assumed = krs_compiler::assumed_totals(definition)
-            .into_iter()
-            .filter(|entry| entry.reachable)
-            .collect::<Vec<_>>();
-        let underspecified = krs_compiler::underspecified_functions(definition)
-            .into_iter()
-            .filter(|entry| entry.reachable)
-            .collect::<Vec<_>>();
-        let mut line_indices = BTreeMap::<krs_ir::SourceFileId, Option<krs_ir::LineIndex>>::new();
-        let mut format_location =
-            |origin: Option<&(String, u32, u32)>, range: Option<&krs_ir::SourceRange>| {
-                if let Some(range) = range {
-                    let line = line_indices
-                        .entry(range.file.clone())
-                        .or_insert_with(|| {
-                            sources
-                                .source_text(&range.file)
-                                .map(|text| krs_ir::LineIndex::new(&text))
-                        })
-                        .as_ref()
-                        .and_then(|index| {
-                            index
-                                .byte_to_position(range.start_byte as usize)
-                                .ok()
-                                .map(krs_ir::Position::line)
-                        });
-                    let file = range.file.package_relative_path();
-                    return match line {
-                        Some(line) => format!(" ({file}:{line})"),
-                        None => format!(" ({file})"),
-                    };
-                }
-                match origin {
-                    Some((file, _, _)) => format!(" ({file})"),
-                    None => String::new(),
-                }
-            };
         if !assumed.is_empty() {
             out.push_str(&format!("Assumed totals ({}):\n", assumed.len()));
             for entry in &assumed {
-                let location = format_location(entry.origin.as_ref(), entry.source_range());
+                let location = format_assumption_location(
+                    sources,
+                    &mut line_indices,
+                    entry.origin.as_ref(),
+                    entry.source_range(),
+                );
                 out.push_str(&format!("  {}{location}: {}\n", entry.item, entry.reason));
             }
         }
@@ -2217,7 +2289,12 @@ fn check(
                 underspecified.len()
             ));
             for entry in &underspecified {
-                let location = format_location(entry.origin.as_ref(), entry.source_range());
+                let location = format_assumption_location(
+                    sources,
+                    &mut line_indices,
+                    entry.origin.as_ref(),
+                    entry.source_range(),
+                );
                 out.push_str(&format!("  {}{location}: {}\n", entry.item, entry.reason));
             }
         }
@@ -3236,6 +3313,8 @@ pub enum CommandError {
         /// The refusal.
         source: Box<CommandError>,
     },
+    /// `krs check --deny-assumed`: one or more reachable `assumed` totalities are present.
+    AssumedTotalsDenied(String),
     /// `KRS_CHECK_AGREEMENT=1`: the verdict of `krs check` differs from the
     /// verdicts of the commands it judges; `KRS_CHECK_EXPANDS=1`: `krs expand`
     /// refuses a package `krs check` accepts.
@@ -3260,6 +3339,7 @@ impl fmt::Display for CommandError {
             Self::InvalidRequest(message)
             | Self::InvalidMetadata(message)
             | Self::Usage(message)
+            | Self::AssumedTotalsDenied(message)
             | Self::CheckDisagreement(message)
             | Self::PrintCheck(message) => formatter.write_str(message),
             Self::Metadata(error) => error.fmt(formatter),
@@ -3356,6 +3436,7 @@ impl Error for CommandError {
             Self::Exec(error) => Some(error),
             Self::Attributed { source, .. } | Self::Warned { source, .. } => Some(source.as_ref()),
             Self::Usage(_)
+            | Self::AssumedTotalsDenied(_)
             | Self::CheckDisagreement(_)
             | Self::PrintCheck(_)
             | Self::InvalidRequest(_)
@@ -3884,6 +3965,7 @@ mod tests {
             command: Command::Check {
                 backend: None,
                 partition: false,
+                deny_assumed: false,
             },
             manifest_path: PathBuf::from("Cargo.toml"),
             root: FacetSelector {

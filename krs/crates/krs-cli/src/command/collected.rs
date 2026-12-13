@@ -219,6 +219,17 @@ impl PlannedCollection {
             .map(|facet| facet.package_name.clone())
     }
 
+    /// Cargo package names of non-root facets in the active definition's dependency graph.
+    #[cfg(feature = "kink")]
+    pub(crate) fn dependency_package_names(&self) -> std::collections::BTreeSet<String> {
+        self.plan
+            .facets()
+            .iter()
+            .filter(|facet| !facet.is_root)
+            .map(|facet| facet.package_name.clone())
+            .collect()
+    }
+
     /// Build and run the planned collector and decode its descriptors, recording the stages'
     /// timings and counters in `measurement`.
     pub(crate) fn collect(

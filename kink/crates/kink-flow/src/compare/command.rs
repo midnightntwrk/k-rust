@@ -162,6 +162,7 @@ pub fn command_with_progress(
         {
             Ok(lock) => Some(
                 lock.with_assumed_totals(&manifest.assumed_totals)
+                    .with_underspecified(&manifest.underspecified_functions)
                     .with_hook_modules(&manifest.hook_modules),
             ),
             Err(detail) => return named(manifest, lock_refused(manifest, path, &detail)),

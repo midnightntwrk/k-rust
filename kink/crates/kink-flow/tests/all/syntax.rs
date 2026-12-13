@@ -311,6 +311,7 @@ mod kink_tier {
                 .iter()
                 .map(|(axiom, cap)| ((*axiom).to_owned(), "VarV".to_owned(), *cap))
                 .collect::<BTreeSet<_>>(),
+            ..SyntaxSelection::default()
         };
         let manifest = || FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
         let refused = manifest()
@@ -595,5 +596,158 @@ expect = { rejected = \"parse\" }
     assert_eq!(
         waived_doc["summary"]["per_family"]["parser_productions"],
         json!({"obligations": 6, "covered": 5, "waived": 1, "open": 0})
+    );
+}
+
+/// `[coverage] delegate_modules` excludes a delegated K module's rules, strictness heating items,
+/// and syntax productions while letting fired delegated rules credit own-module productions,
+/// persists `delegate_modules` in `kink.lock`, and rejects invalid delegation configs fail-closed.
+#[test]
+fn delegate_modules_excludes_delegated_module_obligations_and_persists_in_lock() {
+    use kink_flow::{FlowManifest, FrontEnd, coverage::{DELEGATED_DEPENDENCY, Tier, command}};
+
+    const LAYERED_K: &str = r#"module BASE-SYNTAX
+  imports INT-SYNTAX
+  syntax Val ::= num(Int) [symbol(num)]
+  syntax Expr ::= Val
+                | push(Val) [symbol(push)]
+                | dead() [symbol(dead)]
+                | strictOp(Expr) [symbol(strictOp), strict]
+  syntax KResult ::= Val
+endmodule
+
+module BASE
+  imports BASE-SYNTAX
+  imports INT
+  configuration <k> $PGM:Expr </k> <acc> .K </acc>
+  rule [base-push]: <k> push(V:Val) => .K ... </k> <acc> _ => V </acc>
+  rule [base-dead]: <k> dead() => .K ... </k>
+  rule [base-strict]: <k> strictOp(V:Val) => V ... </k>
+endmodule
+
+module EXT-SYNTAX
+  imports BASE-SYNTAX
+  syntax Val ::= extVal(Int) [symbol(extVal)]
+               | extOperand(Int) [symbol(extOperand)]
+  syntax Expr ::= extCmd(Int) [symbol(extCmd)]
+endmodule
+
+module EXT
+  imports EXT-SYNTAX
+  imports BASE
+  rule [ext-cmd]: <k> extCmd(N:Int) => push(extVal(N)) ... </k>
+endmodule
+"#;
+
+    // Fail-closed validation: `delegate_packages` is rejected on raw K flows, and empty /
+    // duplicate entries in `delegate_modules` are rejected at decode.
+    for (snippet, expected_key) in [
+        ("delegate_packages = [\"base\"]", "coverage.delegate_packages"),
+        ("delegate_modules = [\"\"]", "coverage.delegate_modules"),
+        ("delegate_modules = [\"BASE\", \"BASE\"]", "coverage.delegate_modules"),
+    ] {
+        let bad = format!(
+            "[spec]\nentry = \"layered.k\"\nmain_module = \"EXT\"\n\n[coverage]\n{snippet}\n\n\
+             [[program]]\nid = \"p\"\ntext = \"extCmd(1)\"\n"
+        );
+        let err = FlowManifest::decode(&bad, Path::new("corpus"))
+            .expect_err(&format!("expected refusal for {snippet}"));
+        assert_eq!(err.key, expected_key, "{err}");
+    }
+
+    let dir = scratch("delegate-modules");
+    fs::write(dir.join("layered.k"), LAYERED_K).unwrap();
+    let flow_path = dir.join("FLOW.toml");
+    let lock_path = dir.join("kink.lock");
+    fs::write(
+        &flow_path,
+        "[spec]\nentry = \"layered.k\"\nmain_module = \"EXT\"\nsyntax_module = \"EXT-SYNTAX\"\n\n\
+         [budget]\ntime_ms = 600000\n\n\
+         [coverage]\ndelegate_modules = [\"BASE\", \"BASE-SYNTAX\"]\n\n\
+         [[program]]\nid = \"cmd\"\ntext = \"extCmd(7)\"\n\n\
+         [[program]]\nid = \"via-base\"\ntext = \"push(extOperand(3))\"\n",
+    )
+    .unwrap();
+
+    let manifest = FlowManifest::read(&flow_path).unwrap();
+    let (doc, ok) = command(
+        &manifest,
+        &CoverageOptions {
+            tier: Tier::Two,
+            lock: Some(lock_path.clone()),
+            ..CoverageOptions::default()
+        },
+        &FrontEnd::default(),
+    );
+    assert!(ok, "{doc:#}");
+    assert_eq!(
+        doc["settings"]["delegate_modules"],
+        json!(["BASE", "BASE-SYNTAX"])
+    );
+
+    // Rules: only `EXT.ext-cmd` is an obligation (fired); all `BASE` rules and `strictOp` heating
+    // items have status `delegated-dependency` and do not create open obligations.
+    let rules = doc["families"]["rules"]["items"].as_array().unwrap();
+    assert_eq!(doc["families"]["rules"]["obligations"], 1, "{doc:#}");
+    assert_eq!(doc["families"]["rules"]["covered"], 1, "{doc:#}");
+    assert_eq!(
+        doc["families"]["rules"]["counts"]["delegated_dependency"], 4,
+        "expected 3 BASE rules + 1 strictOp heating item delegated: {rules:#?}"
+    );
+    for item in rules {
+        if item["module"] == "BASE" || item["module"] == "BASE-SYNTAX" {
+            assert_eq!(item["status"], DELEGATED_DEPENDENCY, "{item:#}");
+            assert_eq!(item["obligation"], false, "{item:#}");
+            assert!(item["reason"].is_string(), "{item:#}");
+        } else {
+            assert_eq!(item["status"], "fired", "{item:#}");
+        }
+    }
+
+    // Syntax: `BASE-SYNTAX` productions are omitted; `EXT-SYNTAX` productions stay in scope, and
+    // `extOperand` (only ever touched by delegated `base-push`) IS credited as `reached`.
+    let syntax_items = doc["families"]["syntax"]["items"].as_array().unwrap();
+    let syntax_ids: Vec<&str> = syntax_items
+        .iter()
+        .map(|item| item["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        syntax_ids,
+        vec!["syntax:extVal", "syntax:extOperand", "syntax:extCmd"],
+        "{syntax_items:#?}"
+    );
+    for item in syntax_items {
+        assert_eq!(item["status"], "reached", "{item:#}");
+    }
+    assert_eq!(doc["summary"]["open"], 0, "{doc:#}");
+
+    // `kink.lock` persists `delegate_modules` under `[coverage.settings]`.
+    let lock_text = fs::read_to_string(&lock_path).unwrap();
+    assert!(
+        lock_text.contains("delegate_modules = [\n  \"BASE\",\n  \"BASE-SYNTAX\",\n]\n"),
+        "{lock_text}"
+    );
+
+    // `--output summary-json` omits all covered and `delegated-dependency` items cleanly.
+    let mut summary_doc = doc.clone();
+    kink_flow::coverage::compact(&mut summary_doc);
+    assert!(
+        summary_doc["families"]["rules"]["items"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(summary_doc["families"]["rules"]["omitted_items"], 5);
+    assert!(
+        summary_doc["families"]["syntax"]["items"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(summary_doc["families"]["syntax"]["omitted_items"], 3);
+    assert!(summary_doc["programs"].as_array().unwrap().is_empty());
+    assert_eq!(
+        summary_doc["programs_summary"],
+        json!({"total": 2, "comparable": 2, "omitted": 2})
     );
 }

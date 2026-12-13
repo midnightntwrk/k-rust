@@ -128,8 +128,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "coverage"
-meaning = "What coverage reads: the depth of its deep families (the shorthand for each), MC/DC guards, whether it computes the tier-1 parser productions family (a boolean, false by default: the authored grammar productions each accepted parse used; `--parser-productions` computes it for one run and leaves the lock unwritten), the bound of a deep family's listing, invariants, pending condition flips, and each deep family's own settings."
-keys = ["depth", "mcdc", "parser_productions", "max_obligations", "invariant", "pending", "rule_windows", "syntax_paths", "equation_windows"]
+meaning = "What coverage reads: the depth of its deep families (the shorthand for each), MC/DC guards, whether it computes the tier-1 parser productions family (a boolean, false by default: the authored grammar productions each accepted parse used; `--parser-productions` computes it for one run and leaves the lock unwritten), the bound of a deep family's listing, delegated dependency packages (for KRS flows) and K modules whose obligations are delegated, invariants, pending condition flips, and each deep family's own settings."
+keys = ["depth", "mcdc", "parser_productions", "max_obligations", "delegate_packages", "delegate_modules", "invariant", "pending", "rule_windows", "syntax_paths", "equation_windows"]
 refused_at = "coverage.zz_unknown"
 probe = '''
 [spec]

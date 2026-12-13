@@ -681,10 +681,7 @@ fn program_evidence(
                 manifest.budget,
                 Some(build),
                 manifest.program_stop(program),
-                manifest
-                    .syntax
-                    .as_ref()
-                    .map(crate::manifest::SyntaxSelection::key_value),
+                manifest.syntax_key_value(),
                 manifest.observe_value(),
             );
             memo::evidence_key(&result, identity, labels)

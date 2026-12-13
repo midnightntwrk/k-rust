@@ -317,6 +317,7 @@ pub(crate) fn run_session(
         )
         .map(|lock| {
             lock.with_assumed_totals(&manifest.assumed_totals)
+                .with_underspecified(&manifest.underspecified_functions)
                 .with_hook_modules(&manifest.hook_modules)
         })
     };

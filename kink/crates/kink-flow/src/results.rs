@@ -4511,10 +4511,7 @@ fn stored_record(
         manifest.budget,
         context.build,
         manifest.program_stop(program),
-        manifest
-            .syntax
-            .as_ref()
-            .map(crate::manifest::SyntaxSelection::key_value),
+        manifest.syntax_key_value(),
         manifest.observe_value(),
     );
     let path = context.directory.join(format!("{digest}.json"));
@@ -4941,10 +4938,7 @@ pub fn current_record(
         manifest.budget,
         Some(build),
         manifest.program_stop(program),
-        manifest
-            .syntax
-            .as_ref()
-            .map(crate::manifest::SyntaxSelection::key_value),
+        manifest.syntax_key_value(),
         manifest.observe_value(),
     );
     let path = cache
