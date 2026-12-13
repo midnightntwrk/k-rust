@@ -1,13 +1,16 @@
+#[allow(dead_code)]
 pub enum Boolean {
     True,
     False,
     Tagged { value: Term<dyn ExprSort> },
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_type_01bc3d1b6dad6040() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<Boolean>()
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_family_sort_01bc3d1b6dad6040() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<Value>()
 }
@@ -29,6 +32,7 @@ struct __KrsEnumVariant_01bc3d1b6dad6040_2;
 fn __krs_enum_variant_01bc3d1b6dad6040_2() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<__KrsEnumVariant_01bc3d1b6dad6040_2>()
 }
+#[allow(dead_code)]
 impl Boolean {
     #[doc(hidden)]
     #[allow(non_snake_case)]

@@ -1,9 +1,11 @@
+#[allow(dead_code)]
 pub struct Machine {
     pub k: instrumented::KCell<k::builtin::KSequence>,
     pub env: k::configuration::Cell<
         k::builtin::Map<k::builtin::Id, Term<dyn ValueSort>>,
     >,
 }
+#[allow(dead_code)]
 impl Machine {
     #[doc(hidden)]
     pub fn __krs_configuration_type_key() -> ::core::any::TypeId {

@@ -1,12 +1,15 @@
+#[allow(dead_code)]
 pub enum StmtSyntax {
     IfThen { condition: Bool, body: Stmt },
     IfThenElse { condition: Bool, then_branch: Stmt, else_branch: Stmt },
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_type_94d3f1541e6d535f() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<StmtSyntax>()
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_family_sort_94d3f1541e6d535f() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<Stmt>()
 }
@@ -22,6 +25,7 @@ struct __KrsEnumVariant_94d3f1541e6d535f_1;
 fn __krs_enum_variant_94d3f1541e6d535f_1() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<__KrsEnumVariant_94d3f1541e6d535f_1>()
 }
+#[allow(dead_code)]
 impl StmtSyntax {
     #[doc(hidden)]
     #[allow(non_snake_case)]

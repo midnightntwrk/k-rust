@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub struct Identifier(pub String);
 #[doc(hidden)]
 fn __krs_token_type_71a45e755f9d1649() -> ::core::any::TypeId {

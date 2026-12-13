@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub struct R8 {
     pub index: Term<k::builtin::int::Int>,
 }

@@ -203,11 +203,13 @@ fn syntax_list_inner(
     );
 
     Ok(quote! {
+        #[allow(dead_code)]
         #item
 
         #(#cfg)*
         #[doc = #marker_doc]
         #membership
+        #[allow(dead_code)]
         pub trait #marker: #facade::KItemSort {}
 
         #(#cfg)*
@@ -222,6 +224,7 @@ fn syntax_list_inner(
         #(#marker_types)*
 
         #(#cfg)*
+        #[allow(dead_code)]
         impl #enum_ident {
             #(#associated_keys)*
         }

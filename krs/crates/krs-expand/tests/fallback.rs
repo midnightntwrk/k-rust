@@ -275,11 +275,14 @@ fn a_failed_syntax_list_leaves_its_sort_marker() {
         "pub enum Objects { Cons { head: Int, tail: Objects }, Nil() }",
     );
     let rendered = items.iter().map(tokens).collect::<Vec<_>>();
-    assert_eq!(rendered[0], "pub enum Objects { Cons { } , Nil () , }");
+    assert_eq!(
+        rendered[0],
+        "# [allow (dead_code)] pub enum Objects { Cons { } , Nil () , }"
+    );
     assert_eq!(rendered.len(), 6, "{rendered:?}");
-    assert!(
-        rendered[4].ends_with("pub trait ObjectsSort : :: k :: KItemSort { }"),
-        "{rendered:?}"
+    assert_eq!(
+        rendered[4],
+        "# [doc (hidden)] # [allow (dead_code)] pub trait ObjectsSort : :: k :: KItemSort { }"
     );
     assert_eq!(rendered[5], "impl :: k :: KItemSort for Objects { }");
 }

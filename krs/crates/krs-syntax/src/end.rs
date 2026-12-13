@@ -257,7 +257,6 @@ impl EndDeclaration {
                 #(#documentation)*
                 #(#cfg)*
                 #[doc(hidden)]
-                #[allow(dead_code)]
                 #vis struct #holds {}
             })?,
             marker(krs_ir::EndRole::Holds),
@@ -295,7 +294,6 @@ impl EndDeclaration {
                 syn::parse2(quote_spanned! {reason.span()=>
                     #(#cfg)*
                     #[doc(hidden)]
-                    #[allow(dead_code)]
                     #vis struct #reason {}
                 })?,
                 marker(krs_ir::EndRole::Reason),
@@ -379,7 +377,6 @@ impl EndDeclaration {
             syn::parse2(quote_spanned! {holds.span()=>
                 #(#cfg)*
                 #[doc(hidden)]
-                #[allow(dead_code)]
                 #vis struct #holds {
                     #vis head: #sort_type,
                 }
@@ -415,7 +412,6 @@ impl EndDeclaration {
                 syn::parse2(quote_spanned! {reason.span()=>
                     #(#cfg)*
                     #[doc(hidden)]
-                    #[allow(dead_code)]
                     #vis struct #reason {
                         #vis head: #sort_type,
                     }

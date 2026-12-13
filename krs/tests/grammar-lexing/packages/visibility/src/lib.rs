@@ -26,7 +26,6 @@ k::sorts! {
 pub struct Label(pub String);
 
 /// Targets only this package's rules may use.
-#[allow(dead_code)]
 #[k::token(regex = r"#[a-z]+")]
 type Hidden = Label;
 
@@ -41,7 +40,7 @@ pub enum ExpSyntax {
 }
 
 /// Rule machinery private to this package. Only K rules construct it; the
-/// macro allows rustc's `dead_code` lint on a family that is not `pub`.
+/// macro allows rustc's `dead_code` lint unconditionally on constructor families.
 #[k::constructors(sort = Exp, result = KResult)]
 #[k::precedence((Wrap))]
 #[rustfmt::skip]

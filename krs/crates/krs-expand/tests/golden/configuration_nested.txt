@@ -1,7 +1,9 @@
+#[allow(dead_code)]
 pub struct NestedMachine {
     pub k: k::configuration::KCell<k::builtin::KSequence>,
     pub store: Store,
 }
+#[allow(dead_code)]
 impl NestedMachine {
     #[doc(hidden)]
     pub fn __krs_configuration_type_key() -> ::core::any::TypeId {

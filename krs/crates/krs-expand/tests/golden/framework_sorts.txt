@@ -4,8 +4,10 @@
     label = "`{Self}` is not declared below the K sort `KItem`",
     note = "a `k::sorts!` membership line (`impl KItem for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait KItemSort {}
 #[doc = concat!("Symbolic term type generated for the `", "KItem", "` K sort.")]
+#[allow(dead_code)]
 pub type KItem = ::k::Term<dyn KItemSort>;
 #[doc(hidden)]
 fn __krs_sort_type_01e0b0fa3b2b0c81() -> ::core::any::TypeId {
@@ -84,8 +86,10 @@ fn __krs_sort_descriptor_01e0b0fa3b2b0c81() -> ::core::result::Result<
     label = "`{Self}` is not declared below the K sort `KResult`",
     note = "a `k::sorts!` membership line (`impl KResult for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait KResultSort: ::k::KItemSort {}
 #[doc = concat!("Symbolic term type generated for the `", "KResult", "` K sort.")]
+#[allow(dead_code)]
 pub type KResult = ::k::Term<dyn KResultSort>;
 #[doc(hidden)]
 fn __krs_sort_type_0e2453058f695f49() -> ::core::any::TypeId {

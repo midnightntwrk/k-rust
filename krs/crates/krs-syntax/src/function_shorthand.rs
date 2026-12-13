@@ -242,13 +242,8 @@ impl FunctionShorthand {
             arguments.push(name);
         }
         let name = &sig.ident;
-        // Only K rules apply a function, so a struct that is not `pub` has
-        // fields Rust never reads.
-        let dead_code =
-            (!matches!(vis, syn::Visibility::Public(_))).then(|| quote!(#[allow(dead_code)]));
         let structure: ItemStruct = syn::parse2(quote! {
             #(#struct_attrs)*
-            #dead_code
             #vis struct #name {
                 #(#fields,)*
             }

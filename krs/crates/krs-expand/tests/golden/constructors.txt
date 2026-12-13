@@ -1,12 +1,15 @@
+#[allow(dead_code)]
 pub enum Object {
     Foo(),
     Bar(),
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_type_b069f7e9deaef2f1() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<Object>()
 }
 #[doc(hidden)]
+#[allow(dead_code)]
 fn __krs_enum_family_sort_b069f7e9deaef2f1() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<ObjectTerm>()
 }
@@ -22,6 +25,7 @@ struct __KrsEnumVariant_b069f7e9deaef2f1_1;
 fn __krs_enum_variant_b069f7e9deaef2f1_1() -> ::core::any::TypeId {
     ::core::any::TypeId::of::<__KrsEnumVariant_b069f7e9deaef2f1_1>()
 }
+#[allow(dead_code)]
 impl Object {
     #[doc(hidden)]
     #[allow(non_snake_case)]

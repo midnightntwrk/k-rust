@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub struct ClampSub {
     pub low: Term<k::builtin::int::Int>,
     pub value: Term<k::builtin::int::Int>,

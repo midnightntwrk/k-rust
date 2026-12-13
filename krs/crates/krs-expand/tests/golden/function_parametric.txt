@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub struct Choose<S: ?Sized = dyn ::core::any::Any> {
     pub cond: Term<k::builtin::Bool>,
     pub then_branch: Term<S>,

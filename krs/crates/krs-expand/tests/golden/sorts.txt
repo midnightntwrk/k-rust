@@ -4,8 +4,10 @@
     label = "`{Self}` is not declared below the K sort `ObjectTerm`",
     note = "a `k::sorts!` membership line (`impl ObjectTerm for T;`) places a type below the sort it names and that sort's parents in the same block; a sort another block or the framework declares takes a line of its own"
 )]
+#[allow(dead_code)]
 pub trait ObjectTermSort: ::k::KResultSort {}
 #[doc = concat!("Symbolic term type generated for the `", "ObjectTerm", "` K sort.")]
+#[allow(dead_code)]
 pub type ObjectTerm = ::k::Term<dyn ObjectTermSort>;
 #[doc(hidden)]
 fn __krs_sort_type_091e1ed27225c74b() -> ::core::any::TypeId {

@@ -875,6 +875,7 @@ fn constructor_like(
         .transpose()?;
 
     Ok(quote! {
+        #[allow(dead_code)]
         #item
 
         #sort_check
@@ -1283,6 +1284,7 @@ pub(crate) fn token(
     };
 
     Ok(quote! {
+        #[allow(dead_code)]
         #item
 
         #(#cfg)*

@@ -203,7 +203,7 @@ fn init_inner(
     }
     inject_inferred_initializer_wrappers(&mut method, &initializer, &facade, &bindings)?;
     method.attrs.push(parse_quote!(
-        #[allow(clippy::must_use_candidate, clippy::needless_pass_by_value)]
+        #[allow(dead_code, clippy::must_use_candidate, clippy::needless_pass_by_value)]
     ));
 
     Ok(quote! {
@@ -216,6 +216,7 @@ fn init_inner(
         // compute here, which live only as long as this body's expression.
         #(#cfg)*
         #[doc(hidden)]
+        #[allow(dead_code)]
         pub(crate) fn __krs_initializer_payload<R>(
             __krs_configuration: impl ::core::ops::FnOnce(&'static str, #facade::__KrsSlots<'_>) -> R,
         ) -> ::core::result::Result<(R, #facade::HostProvenance), #facade::HostProvenanceError> {

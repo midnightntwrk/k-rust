@@ -135,6 +135,7 @@ pub(crate) fn sort(
     .render();
 
     Ok(quote! {
+        #[allow(dead_code)]
         #item
 
         #(#cfg)*
@@ -429,6 +430,7 @@ fn expand_readable_sort(
     let tokens = quote! {
         #marker_trait
         #[doc = concat!("Symbolic term type generated for the `", #name, "` K sort.")]
+        #[allow(dead_code)]
         pub type #alias = #facade::Term<dyn #marker>;
 
         #[doc(hidden)]
@@ -582,6 +584,7 @@ fn readable_sort_marker(name: &str, marker: &Ident, parent_markers: &[Path]) -> 
     quote! {
         #[doc = concat!("Membership marker generated for the `", #name, "` K sort.")]
         #membership
+        #[allow(dead_code)]
         pub trait #marker: #(#parent_markers)+* {}
     }
 }
@@ -718,6 +721,7 @@ pub(crate) fn subsort(
     .render();
 
     Ok(quote! {
+        #[allow(dead_code)]
         #item
 
         #(#cfg)*

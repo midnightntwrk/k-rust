@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 /// The low 8 bits.
 pub struct Byte {
     pub value: Term<k::builtin::int::Int>,

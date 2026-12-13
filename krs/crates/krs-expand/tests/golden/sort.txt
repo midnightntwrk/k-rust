@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 pub trait ValueSort: ExprSort + KResultSort {}
 #[doc(hidden)]
 fn __krs_sort_type_c413fb444b0ca766() -> ::core::any::TypeId {

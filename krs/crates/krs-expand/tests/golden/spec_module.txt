@@ -1,5 +1,6 @@
 mod lemmas {
     use super::*;
+    #[allow(dead_code)]
     pub type MainName = crate::Name;
     #[doc(hidden)]
     fn __krs_token_type_02da2af9c006cec2() -> ::core::any::TypeId {
