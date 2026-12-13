@@ -203,7 +203,12 @@ pub(super) fn retain_state_result(
     owed: Option<&OwedCount>,
     by_bound: bool,
     max_results: Option<usize>,
-    pattern_bound_reached: &mut impl FnMut(&SearchState) -> bool,
+    pattern_bound_reached: &mut impl FnMut(
+        &SearchState,
+        usize,
+        &[SearchState],
+        &[IncompleteSearch],
+    ) -> bool,
 ) -> (StateRetention, Option<usize>) {
     let key = request.state_key(&state.pattern);
     if let Some(&index) = retained.get(&key) {
@@ -222,7 +227,7 @@ pub(super) fn retain_state_result(
     }
     let index = states.len();
     retained.insert(key, index);
-    let pattern_bound_reached = pattern_bound_reached(&state);
+    let pattern_bound_reached = pattern_bound_reached(&state, index, states, incomplete);
     states.push(state);
     let retention = if pattern_bound_reached {
         StateRetention::PatternBound

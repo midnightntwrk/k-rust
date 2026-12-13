@@ -610,6 +610,19 @@ pub fn deserialize_kore_pattern<'de, D: serde::Deserializer<'de>>(
         .map_err(|error| serde::de::Error::custom(format!("invalid KORE JSON: {error}")))
 }
 
+/// Deserializes a list of KORE JSON envelopes ([`deserialize_kore_pattern`]).
+pub fn deserialize_kore_patterns<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<KorePattern>, D::Error> {
+    let raw = Vec::<Box<RawValue>>::deserialize(deserializer)?;
+    raw.iter()
+        .map(|raw| {
+            kore_json::from_str(raw.get())
+                .map_err(|error| serde::de::Error::custom(format!("invalid KORE JSON: {error}")))
+        })
+        .collect()
+}
+
 /// Deserializes a list of element variables, each a KORE JSON envelope of the variable
 /// ([`deserialize_kore_pattern`]).
 pub fn deserialize_kore_variables<'de, D: serde::Deserializer<'de>>(
@@ -755,6 +768,67 @@ impl SearchPatternRequest {
         Self {
             state: search.state,
             pattern,
+            module_name: search.module_name,
+            search_type: search.search_type,
+            max_depth: search.max_depth,
+            max_breadth: search.max_breadth,
+            max_results: search.max_results,
+            max_simplification_iterations: search.max_simplification_iterations,
+            reading_mode: search.reading_mode,
+            readings: search.readings,
+            start_readings: search.start_readings,
+            schema_version: search.schema_version,
+        }
+    }
+
+    pub fn validate_schema(&self) -> Result<(), BackendError> {
+        validate_schema_version(self.schema_version)
+    }
+}
+
+/// Multi-target pattern search request ([`super::Backend::search_patterns_kore`]).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SearchPatternsRequest {
+    /// A KORE JSON envelope on the wire ([`deserialize_kore_pattern`]).
+    #[serde(deserialize_with = "deserialize_kore_pattern")]
+    pub state: KorePattern,
+    /// Target patterns to match against selected states, in order.
+    #[serde(deserialize_with = "deserialize_kore_patterns")]
+    pub targets: Vec<KorePattern>,
+    #[serde(default)]
+    pub module_name: Option<String>,
+    #[serde(default)]
+    pub search_type: SearchTypeArg,
+    #[serde(default)]
+    pub max_depth: Option<u64>,
+    #[serde(default)]
+    pub max_breadth: Option<usize>,
+    #[serde(default)]
+    pub max_results: Option<usize>,
+    #[serde(default = "default_max_simplification_iterations")]
+    pub max_simplification_iterations: usize,
+    /// How the search reads the parameters of KCore's registry ([`ReadingModeArg`]).
+    #[serde(default)]
+    pub reading_mode: ReadingModeArg,
+    /// The named readings the search runs under, as [`SearchRequest::readings`] states them.
+    #[serde(default)]
+    pub readings: Vec<String>,
+    /// The readings the search's start state rests on (wire `startReadings`), as
+    /// [`SearchRequest::start_readings`] states them.
+    #[serde(default)]
+    pub start_readings: Vec<StartReadingArg>,
+    #[serde(default = "super::default_backend_schema_version")]
+    pub schema_version: u32,
+}
+
+impl SearchPatternsRequest {
+    /// A request from `state` and `targets` with every other field at its wire default.
+    pub fn new(state: KorePattern, targets: Vec<KorePattern>) -> Self {
+        let search = SearchRequest::new(state);
+        Self {
+            state: search.state,
+            targets,
             module_name: search.module_name,
             search_type: search.search_type,
             max_depth: search.max_depth,
@@ -1978,6 +2052,26 @@ pub struct PatternSearchResponse<K = Value> {
     /// none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub picks: Vec<PickOutput>,
+}
+
+/// One target's outcome from [`super::Backend::search_patterns_kore`], with its isolated
+/// undecided solver query count (`smt_unknowns`).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[serde(bound(deserialize = "K: Deserialize<'de>"))]
+pub struct SearchPatternItem<K = Value> {
+    pub response: PatternSearchResponse<K>,
+    #[serde(default, skip_serializing_if = "super::is_zero")]
+    pub smt_unknowns: usize,
+}
+
+/// Response from [`super::Backend::search_patterns_kore`]: one [`SearchPatternItem`] per
+/// requested target in input order.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[serde(bound(deserialize = "K: Deserialize<'de>"))]
+pub struct SearchPatternsResult<K = Value> {
+    pub results: Vec<SearchPatternItem<K>>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -3258,6 +3352,11 @@ pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
             .state_matches
             .map(|found| state_matches_output(marking, found))
             .transpose()?,
+        extra_state_matches: result
+            .extra_state_matches
+            .into_iter()
+            .map(|found| state_matches_output(marking, found))
+            .collect::<Result<Vec<_>, BackendError>>()?,
         marks: result
             .marks
             .into_iter()

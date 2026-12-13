@@ -1957,6 +1957,7 @@ fn execute_request(state: Pattern, max_depth: u64) -> ExecuteRequest {
         trace: false,
         cancelled_result: CancelledResultOutput::Error,
         match_states: None,
+        extra_match_states: Vec::new(),
         collect_committed: false,
         collect_prune_telemetry: false,
         collect_windows: None,

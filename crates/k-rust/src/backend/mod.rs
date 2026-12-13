@@ -198,6 +198,7 @@ use k_rust_backend::{
         search_paths_observed_with_solver, search_paths_with_solver,
         search_pattern_observed_with_solver, search_pattern_paths_observed_with_solver,
         search_pattern_paths_with_solver, search_pattern_with_solver,
+        search_patterns_with_target_names_and_solver,
     },
     session::{BackendSession, SessionError},
     simplify::{DEFAULT_MAX_SIMPLIFICATION_ITERATIONS, SimplificationError},
@@ -1011,6 +1012,11 @@ pub struct ExecuteRequest {
     /// chain, and a work budget may then end it sooner (docs/compatibility.md, "Chains").
     #[serde(default)]
     pub match_states: Option<StateMatchRequest>,
+    /// Additional patterns matched against every reached state alongside [`Self::match_states`]
+    /// (wire `extraMatchStates`, default empty), each isolated in its own matcher and reported in
+    /// order in [`ExecutionResult::extra_state_matches`]. None may set [`StateMatchRequest::chain`].
+    #[serde(default)]
+    pub extra_match_states: Vec<StateMatchRequest>,
     /// With [`Self::collect_coverage`], also report [`RunCoverageOutput::committed`] (wire
     /// `collectCommitted`): the rewrite rules whose successor the run committed to. Off by
     /// default; a request that sets it without `collect_coverage` is refused. Asking changes no
@@ -1191,6 +1197,7 @@ impl ExecuteRequest {
             trace: true,
             cancelled_result: CancelledResultOutput::Partial,
             match_states: None,
+            extra_match_states: Vec::new(),
             collect_committed: false,
             collect_prune_telemetry: false,
             collect_windows: None,
@@ -1304,6 +1311,9 @@ pub type KoreSearchResponse = SearchResponse<KorePattern>;
 pub type KorePathSearchResponse = PathSearchResponse<KorePattern>;
 /// A pattern search response whose KORE is held as patterns ([`Backend::search_pattern_kore`]).
 pub type KorePatternSearchResponse = PatternSearchResponse<KorePattern>;
+/// A multi-pattern search result whose KORE is held as patterns
+/// ([`Backend::search_patterns_kore`]).
+pub type KoreSearchPatternsResult = SearchPatternsResult<KorePattern>;
 /// A pattern path search response whose KORE is held as patterns
 /// ([`Backend::search_pattern_paths_kore`]).
 pub type KorePathPatternSearchResponse = PathPatternSearchResponse<KorePattern>;
@@ -1436,6 +1446,10 @@ pub struct ExecutionResult<K, S = K> {
     /// matches").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state_matches: Option<StateMatchesOutput<K>>,
+    /// The summaries of the run's [`ExecuteRequest::extra_match_states`], in request order (wire
+    /// `extraStateMatches`); absent when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_state_matches: Vec<StateMatchesOutput<K>>,
     /// The marks the request's in-process probe made, one per [`ProbeDecision::Latch`] answer, in
     /// the order of the answers ([`Backend::execute_kore_with_probe`],
     /// `k_rust_backend::rewrite::ExecutionResult::marks`); absent when empty, and always empty
@@ -4476,6 +4490,15 @@ impl Backend {
                 "collectWindows requires collectCoverage: the rule windows are part of the run's coverage",
             ));
         }
+        if request
+            .extra_match_states
+            .iter()
+            .any(|extra| extra.chain.is_some())
+        {
+            return Err(BackendError::new(
+                "extraMatchStates does not support chain: chains alter state-set merge keys",
+            ));
+        }
         #[cfg(target_arch = "wasm32")]
         if request.step_timeout_ms.is_some() || request.moving_average_timeout {
             return Err(BackendError::new(
@@ -4494,15 +4517,22 @@ impl Backend {
         let mut syntax = request.state;
         let module = request.module_name.as_deref();
         let mut match_request = request.match_states;
+        let mut extra_match_requests = request.extra_match_states;
         // The run reads the state and the target only as associated: it validates and
         // internalizes them and names the state's variables, and echoes neither.
         let definition = self.associate_request(
             module,
-            std::iter::once(&mut syntax).chain(
-                match_request
-                    .iter_mut()
-                    .flat_map(StateMatchRequest::patterns_mut),
-            ),
+            std::iter::once(&mut syntax)
+                .chain(
+                    match_request
+                        .iter_mut()
+                        .flat_map(StateMatchRequest::patterns_mut),
+                )
+                .chain(
+                    extra_match_requests
+                        .iter_mut()
+                        .flat_map(StateMatchRequest::patterns_mut),
+                ),
         )?;
         // A binder is a variable of one axiom, which a selection names by its `UNIQUE_ID` or
         // its label: two selections of one binder under its two names are one selected twice.
@@ -4517,6 +4547,11 @@ impl Backend {
         }
         let mut patterns = vec![&syntax];
         patterns.extend(match_request.iter().flat_map(StateMatchRequest::patterns));
+        patterns.extend(
+            extra_match_requests
+                .iter()
+                .flat_map(StateMatchRequest::patterns),
+        );
         #[cfg(feature = "z3-inference")]
         {
             self.prune_telemetry_solver =
@@ -4573,6 +4608,34 @@ impl Backend {
                     })
                 })
                 .transpose()?;
+            let base_literals = literals.to_vec();
+            let extra_match_states = extra_match_requests
+                .iter()
+                .enumerate()
+                .map(|(index, matching)| {
+                    let scratch = k_rust_backend::definition::RequestLiterals::new();
+                    let target = definition
+                        .admit_unverified(&matching.pattern, &[])
+                        .for_execution(&scratch)
+                        .as_match_target()
+                        .internalize_pattern()
+                        .map_err(error("could not internalize an extra state-match pattern"))?;
+                    if let Some(literal) = scratch
+                        .to_vec()
+                        .into_iter()
+                        .find(|literal| !base_literals.contains(literal))
+                    {
+                        return Err(BackendError::new(format!(
+                            "extraMatchStates[{index}] introduces out-of-range MInt literal `{literal}` not present in the request; run this pattern individually"
+                        )));
+                    }
+                    Ok::<_, BackendError>(StateMatchOptions {
+                        target,
+                        proof_agreement: matching.proof_agreement,
+                        chain: None,
+                    })
+                })
+                .collect::<Result<Vec<_>, BackendError>>()?;
             let options = ExecutionOptions {
                 max_depth: request.max_depth.unwrap_or(u64::MAX),
                 max_breadth: request.max_breadth,
@@ -4612,6 +4675,7 @@ impl Backend {
                 max_polls: request.max_polls,
                 discard_stopped: request.cancelled_result == CancelledResultOutput::Error,
                 match_states,
+                extra_match_states,
                 collect_committed: request.collect_committed,
                 collect_prune_telemetry: request.collect_prune_telemetry,
                 collect_windows: request.collect_windows,
@@ -5016,6 +5080,180 @@ impl Backend {
                 },
             )?;
             wire::pattern_search_response(definition, result, schema_version)
+        })
+    }
+
+    /// Match selected reachable states against multiple target patterns in one shared graph
+    /// traversal, producing per-target responses equivalent to individual
+    /// [`Self::search_pattern_kore`] calls with isolated `path_facts` and per-target
+    /// `smt_unknowns` counts.
+    ///
+    /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
+    pub fn search_patterns_kore(
+        &mut self,
+        request: SearchPatternsRequest,
+    ) -> Result<KoreSearchPatternsResult, BackendError> {
+        request.validate_schema()?;
+        let schema_version = request.schema_version;
+        let mut options = bounded_search_options(
+            request.search_type,
+            request.max_depth,
+            request.max_breadth,
+            request.max_results,
+            request.max_simplification_iterations,
+            request.reading_mode,
+            &request.readings,
+            &request.start_readings,
+        )?;
+        let watch = self.run_watch(
+            request.module_name.as_deref(),
+            &request.state,
+            options.reading_mode,
+            &options.named_readings,
+        );
+        let mut initial_syntax = request.state;
+        let mut target_syntaxes = request.targets;
+        options.request_names = RequestNames::of_received(&[&initial_syntax]);
+        let target_received_names: Vec<RequestNames> = target_syntaxes
+            .iter()
+            .map(|target| RequestNames::of_received(&[target]))
+            .collect();
+        let module = request.module_name.as_deref();
+        let definition = self.associate_request(
+            module,
+            std::iter::once(&mut initial_syntax).chain(target_syntaxes.iter_mut()),
+        )?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
+        let mut patterns = Vec::with_capacity(1 + target_syntaxes.len());
+        patterns.push(&initial_syntax);
+        patterns.extend(target_syntaxes.iter());
+        self.with_solver_on(definition, &patterns, |definition, solver| {
+            let watch = watch?;
+            definition
+                .validate_executable_pattern(&initial_syntax)
+                .map_err(kinded(
+                    "invalid executable state",
+                    BackendErrorKind::InvalidState,
+                ))?;
+            let initial_literals = k_rust_backend::definition::RequestLiterals::new();
+            let initial = definition
+                .admit_unverified(&initial_syntax, &[])
+                .for_execution(&initial_literals)
+                .internalize_pattern()
+                .map_err(state_not_internalized(
+                    "could not internalize pattern-search state",
+                ))?;
+            let initial_lits = initial_literals.to_vec();
+
+            // Partition targets: any target introducing an out-of-range MInt literal not in
+            // `initial_lits` runs individually so its literal readings do not taint the shared
+            // graph traversal.
+            let mut shared_indices = Vec::new();
+            let mut shared_targets = Vec::new();
+            let mut shared_received = Vec::new();
+            let mut individual: Vec<(usize, k_rust_backend::rewrite::Pattern, Vec<Arc<str>>)> =
+                Vec::new();
+            for (i, target_syntax) in target_syntaxes.iter().enumerate() {
+                let scratch = k_rust_backend::definition::RequestLiterals::new();
+                let target = definition
+                    .admit_unverified(target_syntax, &[])
+                    .for_execution(&scratch)
+                    .as_match_target()
+                    .internalize_pattern()
+                    .map_err(error("could not internalize search pattern"))?;
+                let target_lits = scratch.to_vec();
+                let has_extra_literal = target_lits
+                    .iter()
+                    .any(|literal| !initial_lits.contains(literal));
+                if has_extra_literal {
+                    let mut merged_lits = initial_lits.clone();
+                    for literal in target_lits {
+                        if !merged_lits.contains(&literal) {
+                            merged_lits.push(literal);
+                        }
+                    }
+                    individual.push((i, target, merged_lits));
+                } else {
+                    shared_indices.push(i);
+                    shared_targets.push(target);
+                    shared_received.push(target_received_names[i].clone());
+                }
+            }
+
+            let total = target_syntaxes.len();
+            let items = watch.run(
+                || {
+                    let mut assembled: Vec<Option<k_rust_backend::search::PatternSearchItem>> =
+                        vec![None; total];
+                    if !shared_targets.is_empty() {
+                        let shared_options = SearchOptions {
+                            request_literals: initial_lits.clone(),
+                            ..options.clone()
+                        };
+                        let output = search_patterns_with_target_names_and_solver(
+                            definition,
+                            initial.clone(),
+                            &shared_targets,
+                            &shared_received,
+                            shared_options,
+                            solver,
+                        );
+                        for (idx, item) in shared_indices.into_iter().zip(output.items) {
+                            assembled[idx] = Some(item);
+                        }
+                    }
+                    for (idx, target, merged_lits) in individual {
+                        let mut individual_options = SearchOptions {
+                            request_literals: merged_lits,
+                            ..options.clone()
+                        };
+                        individual_options
+                            .request_names
+                            .extend(&target_received_names[idx]);
+                        let counting = k_rust_backend::smt::UndecidedCounting::new(solver);
+                        let result = search_pattern_with_solver(
+                            definition,
+                            initial.clone(),
+                            &target,
+                            individual_options,
+                            &counting,
+                        );
+                        assembled[idx] = Some(k_rust_backend::search::PatternSearchItem {
+                            result,
+                            smt_unknowns: counting.undecided(),
+                        });
+                    }
+                    assembled
+                        .into_iter()
+                        .map(|item| item.expect("every target produced a search result"))
+                        .collect::<Vec<_>>()
+                },
+                |items| {
+                    items
+                        .iter()
+                        .flat_map(|item| {
+                            item.result
+                                .matches
+                                .iter()
+                                .map(|found| &found.state.pattern)
+                        })
+                        .collect()
+                },
+            )?;
+            let results = items
+                .into_iter()
+                .map(|item| {
+                    Ok(SearchPatternItem {
+                        response: wire::pattern_search_response(
+                            definition,
+                            item.result,
+                            schema_version,
+                        )?,
+                        smt_unknowns: item.smt_unknowns,
+                    })
+                })
+                .collect::<Result<Vec<_>, BackendError>>()?;
+            Ok(SearchPatternsResult { results })
         })
     }
 

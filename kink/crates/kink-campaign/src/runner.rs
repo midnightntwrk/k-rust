@@ -9792,6 +9792,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    extra_state_matches: Vec::new(),
                     marks: Vec::new(),
                 };
                 let executed = |result: k_rust::backend::KoreExecutionResult| {
@@ -10100,6 +10101,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    extra_state_matches: Vec::new(),
                     marks: Vec::new(),
                 };
                 let reading = |rule: Option<&str>, observed_in| ShortCircuitReadingOutput {
@@ -10525,6 +10527,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    extra_state_matches: Vec::new(),
                     marks: Vec::new(),
                 };
                 let feasibility = execution

@@ -1602,6 +1602,7 @@ impl AlphaComparable for ExecutionResult {
             passed_stops: self.passed_stops.clone(),
             // Its states are compared by the tests of `state_match`, not up to renaming here.
             state_matches: self.state_matches.clone(),
+            extra_state_matches: self.extra_state_matches.clone(),
             marks: self
                 .marks
                 .iter()
@@ -1670,6 +1671,7 @@ fn result_with_transition(name: &str) -> ExecutionResult {
         short_circuit_readings: Vec::new(),
         passed_stops: Vec::new(),
         state_matches: None,
+        extra_state_matches: Vec::new(),
         marks: Vec::new(),
         modality: crate::search::ResultModality::StateSet,
         leaves: vec![ExecutionLeaf {

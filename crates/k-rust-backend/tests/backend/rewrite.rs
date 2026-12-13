@@ -173,6 +173,7 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                     line.trim(),
                     "hookless_literal: false,"
                         | "state_matches: None,"
+                        | "extra_state_matches: [],"
                         | "stops: 0,"
                         | "stops: 1,"
                         | "arrivals: 0,"

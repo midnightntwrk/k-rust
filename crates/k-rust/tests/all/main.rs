@@ -126,6 +126,7 @@ mod run_coverage;
 mod scoped_binders;
 #[cfg(feature = "z3-inference")]
 mod search_pattern_compilation;
+mod search_patterns;
 mod semantic_cast_sorts;
 mod sentence_typing;
 mod short_circuit_readings;

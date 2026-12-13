@@ -2469,6 +2469,7 @@ fn request(
         trace: false,
         cancelled_result: CancelledResultOutput::Error,
         match_states: matching.cloned(),
+        extra_match_states: Vec::new(),
         collect_committed: true,
         // Agreement pruning's telemetry, on a baseline's run that records coverage for a flow
         // that prunes ([`DefinitionTables::with_prune_telemetry`]); off, the run is the run
@@ -4687,6 +4688,7 @@ fn settle(
                 short_circuit_readings: Vec::new(),
                 passed_stops: Vec::new(),
                 state_matches: None,
+                extra_state_matches: Vec::new(),
                 // The marks a probe was told of are its own (k-rust `Probe::latched`).
                 marks: Vec::new(),
             },
@@ -6117,6 +6119,7 @@ mod tests {
             short_circuit_readings: Vec::new(),
             passed_stops,
             state_matches: None,
+            extra_state_matches: Vec::new(),
             marks: Vec::new(),
         };
         let budget = ExecutionBudget {
@@ -6591,6 +6594,7 @@ mod tests {
             short_circuit_readings: Vec::new(),
             passed_stops: Vec::new(),
             state_matches: None,
+            extra_state_matches: Vec::new(),
             marks: Vec::new(),
         };
         let one = NonZeroUsize::new(1).expect("nonzero");

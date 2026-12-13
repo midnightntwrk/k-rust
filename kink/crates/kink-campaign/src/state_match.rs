@@ -894,6 +894,7 @@ mod tests {
                 stack_stops: 0,
                 chain: None,
             }),
+            extra_state_matches: Vec::new(),
             marks: Vec::new(),
         }
     }
