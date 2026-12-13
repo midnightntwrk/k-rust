@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9270-boundary3-claim.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   R13A-05. The simplification axiom is a claim (kk:t217 (4), Q65).
+#   Its attribute therefore contributes no pair to the theory (kk:t399 (4), Q72).
+#   The ground start is inside and owes the same end as c9134.
+#   The ensures holds by reflexivity, and intersecting 1 with the whole carrier leaves 1 (kk:t05, kk:t746, kk:t745).
+#   The sole rule takes 0 to 1, a distinct integer to which no rule applies (kk:t405, kk:t02, kk:t06).
+
+[inputs]
+DEF = { "$file" = "c9270-boundary3-claim.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\"))))" } }]

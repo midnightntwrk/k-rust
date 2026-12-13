@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+R13A-07. The subsort convention requires an empty argument list (kk:t399 (4)).
+The annotation carries a string, and the axiom states only top at each sort (kk:t745, Q71).
+No injection occurs in the step. The ground start is inside and owes the same end as c9134.
+True equals true, so the ensures holds and the result is 1 intersected with the whole carrier (kk:t746, kk:t05, kk:t745).
+Only 0 can step and it steps exactly to 1, hence 1 alone is final from 0 (kk:t405, kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']

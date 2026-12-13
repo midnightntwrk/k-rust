@@ -1,0 +1,10 @@
+[]
+module MAIN
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{X} \top{X}() [subsort{X, SortN{}}("note")]
+  axiom{} \rewrites{SortN{}}(\dv{SortN{}}("0"),
+    \and{SortN{}}(\and{SortN{}}(\dv{SortN{}}("1"), \top{SortN{}}()),
+      \equals{SortB{}, SortN{}}(\dv{SortB{}}("true"), \dv{SortB{}}("true")))) []
+endmodule []

@@ -1,8 +1,8 @@
 # The programs of FLOW.toml that owe a value (OWED; DECISIONS.md, "Mutation kills on owed values" and
 # "Argued value end"): inside per native/BOUNDARY.toml, with a finals end in the no-hypothesis document.
-# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 982.
+# Written by native/tools/expect.ts (rule OWED); do not edit it by hand. Programs: 984.
 
-source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; schematic subsort attributes and injection sentences in scope (2026-12-12); and the start's freeVariables"
+source = "native/tools/expect.ts, rule OWED: the default run's argued end is finals, the verdict inside per kompileBoundary slice 3 (k-rust-kore kore::boundary) as BOUNDALIAS2 reads: errata and t207 (3)'s held-open sentence matched as their aliases expand them, t100 (4)'s errata at no (2) (i) unit shape, t100 (2)'s other shapes open, t833's variant read as its fact, no t396 facts at overload members, t396's facts at evaluated anywhere constructors, t493 (b) at a bare-variable right side, t493 (b) at a function+anywhere symbol (K225), t831 (2) at a function's values, a \\top overload axiom read as stating nothing, every overload member's unwritten facts that t407's overload-equal states stated at a family its policy's closure test reads as closed under meets and unjudged elsewhere (K233, K233B), the overload equation up to its variables' names; inside is an upper bound until the checker is complete; subsort{A,B}() only on theory axioms (t399, Q72), bare top read as true (t745), schematic subsort attributes and injection sentences in scope (2026-12-12); and the start's freeVariables"
 programs = [
   "native/controls/c10-t211-owise-premise/kore-k.toml",
   "native/controls/c100-kerr-t100-no-unit/kore-k.toml",
@@ -969,6 +969,8 @@ programs = [
   "native/controls/c9139-normread3-mint/kore-k.toml",
   "native/controls/c9140-normread3-mint-reprint/kore-k.toml",
   "native/controls/c9141-normread3-float/kore-k.toml",
+  "native/controls/c9270-boundary3-claim/kore-k.toml",
+  "native/controls/c9271-boundary3-payload/kore-k.toml",
   "native/controls/c933-kdnank-t143-nan-neg-rest/kore-k.toml",
   "native/controls/c94-alias-capture-read/kore-k.toml",
   "native/controls/c95-alias-validity-undecided/kore-k.toml",
