@@ -389,7 +389,7 @@ use k_rust::{
     backend::{
         BACKEND_SCHEMA_VERSION, Backend, BackendError, IncompleteSearchOutput,
         KorePatternSearchResponse, SearchFailureOutput, SearchMatchOutput, SearchPatternRequest,
-        SearchStateOutput, SearchTypeArg,
+        SearchPatternsRequest, SearchStateOutput, SearchTypeArg,
     },
     definition::{
         AttributeKey, Attributes, Definition, FlatImport, FlatModule, ResolvedDefinition,
@@ -416,10 +416,10 @@ use kink_native::{
     coverage::{Authorship, RuleAuthors},
     exclusion::{DefinitionExclusions, Exclusion, state_references_implementation_chosen},
     execution::{
-        DefinitionTables, ExecutionAdapter, HaltClass, MatchedState, READING_MODE, ReadingOutput,
-        ResultRun, RunFacts, RunStart, SolverProfile, StateMatchRequest,
-        UndecidedMatchReasonOutput, reading_id, start_reading_args, start_readings,
-        undecided_reading,
+        AdaptedExecution, DefinitionTables, ExecutionAdapter, HaltClass, MatchedState,
+        READING_MODE, ReadingOutput, ResultRun, RunFacts, RunStart, SolverProfile,
+        StateMatchRequest, UndecidedMatchReasonOutput, reading_id, start_reading_args,
+        start_readings, undecided_reading,
     },
 };
 use kink_patch::{Sha256Digest, canonical_json, payload_digest};
@@ -1781,6 +1781,7 @@ pub fn judge(outcome: &SearchOutcome, facts: &Facts<'_>) -> Answer {
 /// The searches of one command: one baseline backend, the definition it selected and that
 /// definition's exclusions, read on this backend (as kink-campaign reads them for every run).
 pub struct Searcher {
+    kore: Arc<KoreDefinition>,
     backend: Backend,
     definition: Arc<BackendDefinition>,
     exclusions: DefinitionExclusions,
@@ -1797,6 +1798,69 @@ pub struct Searcher {
     laws: CollectionLaws,
     /// The compiled definition's cells ([`Cells`]).
     cells: Cells,
+}
+
+/// Immutable, `Send + Sync` template extracted from a [`Searcher`] to construct per-worker
+/// [`Searcher`] instances on worker threads without sharing `&Searcher` (`Backend` is `!Sync`).
+#[derive(Clone)]
+pub(crate) struct SearcherTemplate {
+    kore: Arc<KoreDefinition>,
+    budget: Budget,
+    rule_names: BTreeMap<String, String>,
+    laws: CollectionLaws,
+    cells: Cells,
+}
+
+impl SearcherTemplate {
+    /// Build a fresh worker-owned [`Searcher`] reusing this template's parsed KORE definition,
+    /// rule names, collection laws, and cells, with its own [`Backend`] and [`DefinitionTables`].
+    pub(crate) fn build(
+        &self,
+        spec: &AdmittedSpec,
+        main_module: &str,
+    ) -> Result<Searcher, String> {
+        let mut backend = spec
+            .compiled
+            .backend(
+                (*self.kore).clone(),
+                k_rust::kast::identifier::encode(main_module),
+                self.budget.backend_options(),
+            )
+            .map_err(|e| format!("cannot build the search backend: {e}"))?;
+        let definition = backend
+            .select_definition(None)
+            .map_err(|e| format!("cannot select the main module: {e}"))?;
+        let exclusions = DefinitionExclusions::of(
+            &self.kore,
+            &definition,
+            &spec.compiled.compile_options().builtin_source_prefixes,
+        );
+        Ok(Searcher {
+            kore: Arc::clone(&self.kore),
+            backend,
+            definition,
+            exclusions,
+            budget: self.budget,
+            rule_names: self.rule_names.clone(),
+            tables: DefinitionTables::new(),
+            laws: self.laws.clone(),
+            cells: self.cells.clone(),
+        })
+    }
+}
+
+/// Result of evaluating one pattern on one program in a batched or worker call.
+#[derive(Clone, Debug)]
+pub(crate) struct PatternEval {
+    pub outcome: SearchOutcome,
+    /// On `Route::StoppedRun` and `Route::ChainRun`, the initial state's exclusion read with the
+    /// run's lists; `None` on `Route::Search`.
+    pub state_exclusion: Option<Exclusion>,
+    pub wall_ms: u64,
+    /// True when the evaluation hit a concurrency-determinism hazard (stack stop, load stack
+    /// stop, memory allowance refusal, infrastructure failure, or batch timeout) and must be
+    /// re-run individually on the calling thread.
+    pub retry_individually: bool,
 }
 
 /// The cells of a compiled definition: the symbols declared with the `cell` attribute, and the
@@ -1885,16 +1949,30 @@ impl Searcher {
             &definition,
             &spec.compiled.compile_options().builtin_source_prefixes,
         );
+        let laws = CollectionLaws::of(&kore);
+        let cells = Cells::of(&kore);
         Ok(Self {
+            kore: Arc::new(kore),
             backend,
             definition,
             exclusions,
             budget,
             rule_names: rule_names(spec),
             tables: DefinitionTables::new(),
-            laws: CollectionLaws::of(&kore),
-            cells: Cells::of(&kore),
+            laws,
+            cells,
         })
+    }
+
+    /// Extract a `Send + Sync` template for building worker-owned [`Searcher`] instances.
+    pub(crate) fn template(&self) -> SearcherTemplate {
+        SearcherTemplate {
+            kore: Arc::clone(&self.kore),
+            budget: self.budget,
+            rule_names: self.rule_names.clone(),
+            laws: self.laws.clone(),
+            cells: self.cells.clone(),
+        }
     }
 
     /// The compiled definition's cells.
@@ -2104,6 +2182,231 @@ impl Searcher {
         (outcome, wall_ms())
     }
 
+    /// Single-pattern [`Self::search`], tracking concurrency-determinism hazards when `on_worker`
+    /// is true so the caller can re-run any affected item on the calling thread.
+    fn search_checked<'s>(
+        &mut self,
+        initial: RunStart<'s>,
+        lowered: &LoweredPattern,
+        on_worker: bool,
+    ) -> PatternEval {
+        if on_worker && self.exclusions.load_stack_stops > 0 {
+            return PatternEval {
+                outcome: SearchOutcome::Incomplete(
+                    "worker load met a stack stop; retrying on calling thread".to_owned(),
+                ),
+                state_exclusion: None,
+                wall_ms: 0,
+                retry_individually: true,
+            };
+        }
+        let started = Instant::now();
+        let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let (state, content) = match self.start(initial) {
+            Ok(start) => start,
+            Err(error) => {
+                return PatternEval {
+                    outcome: not_admitted(&error),
+                    state_exclusion: None,
+                    wall_ms: wall_ms(),
+                    retry_individually: on_worker,
+                };
+            }
+        };
+        let request = SearchPatternRequest {
+            state,
+            pattern: lowered.target.clone(),
+            module_name: None,
+            search_type: SearchTypeArg::All,
+            max_depth: Some(self.budget.max_depth),
+            max_breadth: None,
+            max_results: Some(1),
+            max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
+            reading_mode: READING_MODE,
+            readings: Vec::new(),
+            start_readings: start_reading_args(&content),
+            schema_version: BACKEND_SCHEMA_VERSION,
+        };
+        let time = Duration::from_millis(self.budget.time_ms);
+        let listed = self.backend.capabilities().short_circuit_readings;
+        let ground = initial.state.free_variables().is_empty();
+        let ((result, record), fired) = watchdog(time, || {
+            with_operation_record(|| self.backend.search_pattern_kore(request))
+        });
+        let response_hazard = result.as_ref().is_ok_and(search_response_worker_hazard);
+        let definition = &self.definition;
+        let exclusions = &self.exclusions;
+        let out = outcome(
+            result,
+            record.unknown_answers,
+            fired,
+            self.budget,
+            lowered,
+            &self.rule_names,
+            &|state| defined_state(definition, state),
+            &|readings| {
+                readings_cause(exclusions, readings, listed, ground, &|| {
+                    exclusions.state_depends_on_short_circuit(definition, initial.state)
+                })
+            },
+        );
+        let retry_individually = on_worker
+            && (record.stack_stops > 0
+                || response_hazard
+                || matches!(out, SearchOutcome::Failed(_)));
+        PatternEval {
+            outcome: out,
+            state_exclusion: None,
+            wall_ms: wall_ms(),
+            retry_individually,
+        }
+    }
+
+    /// Multi-pattern [`Self::search`]: evaluates all `lowered` single patterns on `initial` in
+    /// one `Backend::search_patterns_kore` traversal.
+    ///
+    /// Any batch-level or per-pattern hazard (batch timeout, stack stop, allowance refusal,
+    /// load stack stop, or backend failure) falls back to individual [`Self::search`] inline on
+    /// the calling thread (`!on_worker`), or flags `retry_individually` for calling-thread retry
+    /// when `on_worker` is true.
+    pub(crate) fn search_many<'s>(
+        &mut self,
+        initial: impl Into<RunStart<'s>>,
+        lowered: &[&LoweredPattern],
+        on_worker: bool,
+    ) -> Vec<PatternEval> {
+        let initial = initial.into();
+        if lowered.is_empty() {
+            return Vec::new();
+        }
+        if let [only] = lowered {
+            return vec![self.search_checked(initial, only, on_worker)];
+        }
+        let retry_all = |reason: &str| {
+            vec![
+                PatternEval {
+                    outcome: SearchOutcome::Incomplete(reason.to_owned()),
+                    state_exclusion: None,
+                    wall_ms: 0,
+                    retry_individually: true,
+                };
+                lowered.len()
+            ]
+        };
+        if on_worker && self.exclusions.load_stack_stops > 0 {
+            return retry_all("worker load met a stack stop; retrying on calling thread");
+        }
+        let started = Instant::now();
+        let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let (state, content) = match self.start(initial) {
+            Ok(start) => start,
+            Err(error) => {
+                let elapsed = wall_ms();
+                return vec![
+                    PatternEval {
+                        outcome: not_admitted(&error),
+                        state_exclusion: None,
+                        wall_ms: elapsed,
+                        retry_individually: on_worker,
+                    };
+                    lowered.len()
+                ];
+            }
+        };
+        let request = SearchPatternsRequest {
+            state,
+            targets: lowered.iter().map(|pat| pat.target.clone()).collect(),
+            module_name: None,
+            search_type: SearchTypeArg::All,
+            max_depth: Some(self.budget.max_depth),
+            max_breadth: None,
+            max_results: Some(1),
+            max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
+            reading_mode: READING_MODE,
+            readings: Vec::new(),
+            start_readings: start_reading_args(&content),
+            schema_version: BACKEND_SCHEMA_VERSION,
+        };
+        let time = Duration::from_millis(self.budget.time_ms);
+        let listed = self.backend.capabilities().short_circuit_readings;
+        let ground = initial.state.free_variables().is_empty();
+        let ((result, record), fired) = watchdog(time, || {
+            with_operation_record(|| self.backend.search_patterns_kore(request))
+        });
+        let elapsed = wall_ms();
+        let items = match result {
+            Ok(res) if !fired && record.stack_stops == 0 && res.results.len() == lowered.len() => {
+                res.results
+            }
+            _ => {
+                if on_worker {
+                    return retry_all(
+                        "batched search hit a timeout, stack stop, or failure; retrying \
+                         individually on calling thread",
+                    );
+                }
+                return lowered
+                    .iter()
+                    .map(|pat| {
+                        let (outcome, wall_ms) = self.search(initial, pat);
+                        PatternEval {
+                            outcome,
+                            state_exclusion: None,
+                            wall_ms,
+                            retry_individually: false,
+                        }
+                    })
+                    .collect();
+            }
+        };
+        let mut results = Vec::with_capacity(lowered.len());
+        let mut retry_indices = Vec::new();
+        {
+            let definition = &self.definition;
+            let exclusions = &self.exclusions;
+            for (slot, (item, pat)) in items.into_iter().zip(lowered).enumerate() {
+                let item_hazard = search_response_batch_hazard(&item.response);
+                let out = outcome(
+                    Ok(item.response),
+                    item.smt_unknowns,
+                    false,
+                    self.budget,
+                    pat,
+                    &self.rule_names,
+                    &|state| defined_state(definition, state),
+                    &|readings| {
+                        readings_cause(exclusions, readings, listed, ground, &|| {
+                            exclusions.state_depends_on_short_circuit(definition, initial.state)
+                        })
+                    },
+                );
+                let needs_fallback = item_hazard
+                    || matches!(out, SearchOutcome::ClockStopped(_) | SearchOutcome::Failed(_));
+                if needs_fallback {
+                    retry_indices.push(slot);
+                }
+                results.push(PatternEval {
+                    outcome: out,
+                    state_exclusion: None,
+                    wall_ms: elapsed,
+                    retry_individually: on_worker && needs_fallback,
+                });
+            }
+        }
+        if !on_worker {
+            for slot in retry_indices {
+                let (outcome, wall_ms) = self.search(initial, lowered[slot]);
+                results[slot] = PatternEval {
+                    outcome,
+                    state_exclusion: None,
+                    wall_ms,
+                    retry_individually: false,
+                };
+            }
+        }
+        results
+    }
+
     /// Whether `end`, an end of a program's baseline run, matches `lowered` (`crate::expect`,
     /// "Expectations of a K flow"): a search of depth 0 from `end`, read by [`end_outcome`].
     /// `left_out` names the element variables that stand in `end` for content the end does not
@@ -2228,7 +2531,8 @@ impl Searcher {
                     // The reach rests on the readings its path and match took; the start's are
                     // added with the start's verdict ([`run_rests_on_start`]).
                     MatchAnswer::Hit(reach) => {
-                        resting_on(self.stopped_witness(reach, lowered), &reach.readings)
+                        let (witness, _) = self.stopped_witness(reach, lowered);
+                        resting_on(witness, &reach.readings)
                     }
                     MatchAnswer::No => SearchOutcome::Complete { smt_unknowns: 0 },
                     MatchAnswer::Unknown(unknown) => {
@@ -2257,20 +2561,311 @@ impl Searcher {
         (run_rests_on_start(outcome, &start), state, wall_ms())
     }
 
+    /// Single-pattern [`Self::run_stopped`], tracking concurrency-determinism hazards when
+    /// `on_worker` is true so the caller can re-run any affected item on the calling thread.
+    fn run_stopped_checked<'s>(
+        &mut self,
+        stop: kink_campaign::Stop,
+        test_id: &str,
+        initial: RunStart<'s>,
+        lowered: &LoweredPattern,
+        exclusions: &DefinitionExclusions,
+        on_worker: bool,
+    ) -> PatternEval {
+        if on_worker && (self.exclusions.load_stack_stops > 0 || exclusions.load_stack_stops > 0) {
+            return PatternEval {
+                outcome: SearchOutcome::Incomplete(
+                    "worker load met a stack stop; retrying on calling thread".to_owned(),
+                ),
+                state_exclusion: None,
+                wall_ms: 0,
+                retry_individually: true,
+            };
+        }
+        let started = Instant::now();
+        let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let start = match self.start(initial) {
+            Ok((_, content)) => start_readings(&content),
+            Err(error) => {
+                return PatternEval {
+                    outcome: not_admitted(&error),
+                    state_exclusion: None,
+                    wall_ms: wall_ms(),
+                    retry_individually: on_worker,
+                };
+            }
+        };
+        let (matched, record) = with_operation_record(|| {
+            stop.execute_result_matching(
+                &ExecutionAdapter::with_profile(SolverProfile::BUILD),
+                &mut self.backend,
+                &mut self.tables,
+                test_id,
+                initial,
+                execution_budget(self.budget),
+                ResultRun {
+                    max_work: self.budget.baseline_max_work,
+                    max_polls: self.budget.baseline_max_polls,
+                    ..ResultRun::default()
+                },
+                &StateMatchRequest {
+                    proof_agreement: true,
+                    ..StateMatchRequest::new(lowered.target.clone())
+                },
+                exclusions,
+            )
+        });
+        let (outcome, state, hazard) = match matched {
+            Err(failure) => (
+                SearchOutcome::Failed(format!("k-rust refused the stopped run: {failure:?}")),
+                None,
+                true,
+            ),
+            Ok(matched) => {
+                let exec_hazard = matched.execution.as_ref().is_none_or(execution_worker_hazard);
+                let answer_hazard = match_answer_worker_hazard(&matched.answer);
+                let state = matched.execution.as_ref().and_then(|execution| {
+                    exclusions.state_exclusion(&self.definition, initial.state, execution.facts())
+                });
+                let (outcome, witness_stack_stop) = self.stopped_answer_outcome(
+                    &matched.answer,
+                    matched.execution.as_ref(),
+                    lowered,
+                );
+                (
+                    outcome,
+                    state,
+                    exec_hazard || answer_hazard || witness_stack_stop,
+                )
+            }
+        };
+        let retry_individually = on_worker && (hazard || record.stack_stops > 0);
+        PatternEval {
+            outcome: run_rests_on_start(outcome, &start),
+            state_exclusion: state,
+            wall_ms: wall_ms(),
+            retry_individually,
+        }
+    }
+
+    /// Multi-pattern [`Self::run_stopped`]: evaluates all `lowered` single patterns on `initial`
+    /// in one `Stop::execute_result_matching_many` (`match_states` + `extra_match_states`) run.
+    ///
+    /// If the batched execution fails (e.g., an extra target introduces an out-of-range MInt
+    /// literal), times out, or hits a stack stop / allowance refusal, affected patterns fall back
+    /// cleanly to individual [`Self::run_stopped`] (inline on the calling thread, or flagged
+    /// `retry_individually` on a worker thread).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn run_stopped_many<'s>(
+        &mut self,
+        stop: kink_campaign::Stop,
+        test_id: &str,
+        initial: impl Into<RunStart<'s>>,
+        lowered: &[&LoweredPattern],
+        exclusions: &DefinitionExclusions,
+        on_worker: bool,
+    ) -> Vec<PatternEval> {
+        let initial = initial.into();
+        if lowered.is_empty() {
+            return Vec::new();
+        }
+        if let [only] = lowered {
+            return vec![self.run_stopped_checked(
+                stop,
+                test_id,
+                initial,
+                only,
+                exclusions,
+                on_worker,
+            )];
+        }
+        let retry_all = |reason: &str| {
+            vec![
+                PatternEval {
+                    outcome: SearchOutcome::Incomplete(reason.to_owned()),
+                    state_exclusion: None,
+                    wall_ms: 0,
+                    retry_individually: true,
+                };
+                lowered.len()
+            ]
+        };
+        if on_worker && (self.exclusions.load_stack_stops > 0 || exclusions.load_stack_stops > 0) {
+            return retry_all("worker load met a stack stop; retrying on calling thread");
+        }
+        let started = Instant::now();
+        let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let start = match self.start(initial) {
+            Ok((_, content)) => start_readings(&content),
+            Err(error) => {
+                let elapsed = wall_ms();
+                return vec![
+                    PatternEval {
+                        outcome: not_admitted(&error),
+                        state_exclusion: None,
+                        wall_ms: elapsed,
+                        retry_individually: on_worker,
+                    };
+                    lowered.len()
+                ];
+            }
+        };
+        let targets = lowered
+            .iter()
+            .map(|pat| StateMatchRequest {
+                proof_agreement: true,
+                ..StateMatchRequest::new(pat.target.clone())
+            })
+            .collect::<Vec<_>>();
+        let (matched, record) = with_operation_record(|| {
+            stop.execute_result_matching_many(
+                &ExecutionAdapter::with_profile(SolverProfile::BUILD),
+                &mut self.backend,
+                &mut self.tables,
+                test_id,
+                initial,
+                execution_budget(self.budget),
+                ResultRun {
+                    max_work: self.budget.baseline_max_work,
+                    max_polls: self.budget.baseline_max_polls,
+                    ..ResultRun::default()
+                },
+                &targets,
+                exclusions,
+            )
+        });
+        let elapsed = wall_ms();
+        let matched = match matched {
+            Ok(matched)
+                if record.stack_stops == 0
+                    && matched.answers.len() == lowered.len()
+                    && matched.execution.as_ref().is_some_and(|exec| {
+                        !exec.timed_out() && !execution_worker_hazard(exec)
+                    }) =>
+            {
+                matched
+            }
+            _ => {
+                if on_worker {
+                    return retry_all(
+                        "batched stopped run hit a timeout, stack stop, or failure; retrying \
+                         individually on calling thread",
+                    );
+                }
+                return lowered
+                    .iter()
+                    .map(|pat| {
+                        let (outcome, state, wall_ms) =
+                            self.run_stopped(stop, test_id, initial, pat, exclusions);
+                        PatternEval {
+                            outcome,
+                            state_exclusion: state,
+                            wall_ms,
+                            retry_individually: false,
+                        }
+                    })
+                    .collect();
+            }
+        };
+        let state = matched.execution.as_ref().and_then(|execution| {
+            exclusions.state_exclusion(&self.definition, initial.state, execution.facts())
+        });
+        let mut results = Vec::with_capacity(lowered.len());
+        let mut retry_indices = Vec::new();
+        for (slot, (answer, pat)) in matched.answers.iter().zip(lowered).enumerate() {
+            let answer_hazard = match_answer_batch_hazard(answer);
+            let (outcome, witness_stack_stop) = if answer_hazard {
+                (
+                    SearchOutcome::Incomplete(
+                        "batched stopped-run match hit a hazard; retrying individually".to_owned(),
+                    ),
+                    false,
+                )
+            } else {
+                self.stopped_answer_outcome(answer, matched.execution.as_ref(), pat)
+            };
+            let needs_fallback = answer_hazard || witness_stack_stop;
+            if needs_fallback {
+                retry_indices.push(slot);
+            }
+            results.push(PatternEval {
+                outcome: run_rests_on_start(outcome, &start),
+                state_exclusion: state,
+                wall_ms: elapsed,
+                retry_individually: on_worker && needs_fallback,
+            });
+        }
+        if !on_worker {
+            for slot in retry_indices {
+                let (outcome, state, wall_ms) =
+                    self.run_stopped(stop, test_id, initial, lowered[slot], exclusions);
+                results[slot] = PatternEval {
+                    outcome,
+                    state_exclusion: state,
+                    wall_ms,
+                    retry_individually: false,
+                };
+            }
+        }
+        results
+    }
+
+    fn stopped_answer_outcome(
+        &mut self,
+        answer: &MatchAnswer,
+        execution: Option<&AdaptedExecution>,
+        lowered: &LoweredPattern,
+    ) -> (SearchOutcome, bool) {
+        match answer {
+            MatchAnswer::Hit(reach) => {
+                let ((witness, bindings_hazard), record) =
+                    with_operation_record(|| self.stopped_witness(reach, lowered));
+                (
+                    resting_on(witness, &reach.readings),
+                    bindings_hazard || record.stack_stops > 0,
+                )
+            }
+            MatchAnswer::No => (SearchOutcome::Complete { smt_unknowns: 0 }, false),
+            MatchAnswer::Unknown(unknown) => {
+                let clause = self.budget.baseline_max_polls.map(stopped_poll_clause);
+                let words = RunWords {
+                    poll: clause.as_deref(),
+                    ..STOPPED_WORDS
+                };
+                let cause = run_cause(
+                    unknown,
+                    execution,
+                    self.budget,
+                    &words,
+                    &|_| lowered.requires_only_note(),
+                );
+                let out = if matches!(unknown, MatchUnknown::Clock) {
+                    SearchOutcome::ClockStopped(cause)
+                } else {
+                    SearchOutcome::Incomplete(cause)
+                };
+                (out, false)
+            }
+        }
+    }
+
     /// The facts of a stopped run's witness (module docs, the stopped route; [`witness`]): its
     /// depth and state as the run reported them, `rules` null, and the bindings of an unconditional match
     /// of the pattern against the reached state ([`Self::stopped_bindings`]).
-    fn stopped_witness(&mut self, reach: &MatchedState, lowered: &LoweredPattern) -> Value {
+    fn stopped_witness(&mut self, reach: &MatchedState, lowered: &LoweredPattern) -> (Value, bool) {
         // A hit is never a reach k-rust marks `unwritable` (kink-campaign `MatchUnknown::
         // Unwritable`), so the state printed and matched again here is the state.
         debug_assert!(reach.unwritable.is_none(), "a marked reach is no hit");
-        let bindings = self.stopped_bindings(&reach.state, lowered);
-        json!({
-            "depth": reach.depth,
-            "state": reach.state.to_string(),
-            "bindings": bindings,
-            "rules": null,
-        })
+        let (bindings, hazard) = self.stopped_bindings(&reach.state, lowered);
+        (
+            json!({
+                "depth": reach.depth,
+                "state": reach.state.to_string(),
+                "bindings": bindings,
+                "rules": null,
+            }),
+            hazard,
+        )
     }
 
     /// One check of a chain (module docs, the chain route): the run of the test `test_id` from
@@ -2372,6 +2967,121 @@ impl Searcher {
         (run_rests_on_start(outcome, &start), state, wall_ms())
     }
 
+    /// [`Self::run_chain`], tracking concurrency-determinism hazards when `on_worker` is true so
+    /// the caller can re-run any affected chain on the calling thread.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn run_chain_checked<'s>(
+        &mut self,
+        stop: kink_campaign::Stop,
+        test_id: &str,
+        initial: impl Into<RunStart<'s>>,
+        chain: &LoweredChain,
+        partial_cap: usize,
+        work: ChainWork,
+        exclusions: &DefinitionExclusions,
+        on_worker: bool,
+    ) -> PatternEval {
+        if on_worker && (self.exclusions.load_stack_stops > 0 || exclusions.load_stack_stops > 0) {
+            return PatternEval {
+                outcome: SearchOutcome::Incomplete(
+                    "worker load met a stack stop; retrying on calling thread".to_owned(),
+                ),
+                state_exclusion: None,
+                wall_ms: 0,
+                retry_individually: true,
+            };
+        }
+        let started = Instant::now();
+        let wall_ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let initial = initial.into();
+        let start = match self.start(initial) {
+            Ok((_, content)) => start_readings(&content),
+            Err(error) => {
+                return PatternEval {
+                    outcome: not_admitted(&error),
+                    state_exclusion: None,
+                    wall_ms: wall_ms(),
+                    retry_individually: on_worker,
+                };
+            }
+        };
+        let (matched, record) = with_operation_record(|| {
+            stop.execute_result_chain_matching(
+                &ExecutionAdapter::with_profile(SolverProfile::BUILD),
+                &mut self.backend,
+                &mut self.tables,
+                test_id,
+                initial,
+                execution_budget(self.budget),
+                ResultRun {
+                    max_work: self.budget.baseline_max_work,
+                    max_polls: Some(work.bound),
+                    ..ResultRun::default()
+                },
+                chain.request(partial_cap),
+                true,
+                exclusions,
+            )
+        });
+        let (outcome, state, hazard) = match matched {
+            Err(failure) => (
+                SearchOutcome::Failed(format!("k-rust refused the chain run: {failure:?}")),
+                None,
+                true,
+            ),
+            Ok(matched) => {
+                let exec_hazard = matched.execution.as_ref().is_none_or(execution_worker_hazard);
+                let answer_hazard = match_answer_worker_hazard(&matched.answer);
+                let state = matched.execution.as_ref().and_then(|execution| {
+                    exclusions.state_exclusion(&self.definition, initial.state, execution.facts())
+                });
+                let outcome = match &matched.answer {
+                    MatchAnswer::Hit(completion) => {
+                        resting_on(chain_witness(completion, chain), &completion.readings)
+                    }
+                    MatchAnswer::No => SearchOutcome::Complete { smt_unknowns: 0 },
+                    MatchAnswer::Unknown(unknown) => {
+                        let clause = work.clause();
+                        let words = RunWords {
+                            system: if stop.is_none() {
+                                "the system without a stop"
+                            } else {
+                                "the truncated system"
+                            },
+                            cap: Some(partial_cap),
+                            poll: Some(&clause),
+                            ..CHAIN_WORDS
+                        };
+                        let cause = run_cause(
+                            unknown,
+                            matched.execution.as_ref(),
+                            self.budget,
+                            &words,
+                            &|undecided| chain_notes(chain, undecided),
+                        );
+                        if matches!(unknown, MatchUnknown::Clock) {
+                            SearchOutcome::ClockStopped(cause)
+                        } else if matches!(unknown, MatchUnknown::Incomplete { .. })
+                            && matched.execution.as_ref().is_some_and(poll_cut)
+                        {
+                            SearchOutcome::WorkCut(cause)
+                        } else {
+                            SearchOutcome::Incomplete(cause)
+                        }
+                    }
+                };
+                (outcome, state, exec_hazard || answer_hazard)
+            }
+        };
+        let retry_individually = on_worker && (hazard || record.stack_stops > 0);
+        PatternEval {
+            outcome: run_rests_on_start(outcome, &start),
+            state_exclusion: state,
+            wall_ms: wall_ms(),
+            retry_individually,
+        }
+    }
+
     /// The bindings of the author's variables in a match of `lowered` against `state`, a state
     /// the stopped run reached: a search of depth 0 from `state`, every match it gives, and the
     /// first of them without a condition, which is the kind of match the run's matcher reached
@@ -2385,14 +3095,17 @@ impl Searcher {
     /// reader only: no answer reads them. The request passes the readings its start rests on
     /// ([`Self::start`]; none for a reached state, which admission leaves as given), as every
     /// search's does, so it states its start truly; in default mode they change no binding.
-    fn stopped_bindings(&mut self, state: &Pattern, lowered: &LoweredPattern) -> Value {
+    fn stopped_bindings(&mut self, state: &Pattern, lowered: &LoweredPattern) -> (Value, bool) {
         let absent = |reason: String| json!({ "absent": reason });
         let (state, content) = match self.start(state.into()) {
             Ok(start) => start,
             Err(error) => {
-                return absent(format!(
-                    "the reached state is not admitted as a search's start: {error}"
-                ));
+                return (
+                    absent(format!(
+                        "the reached state is not admitted as a search's start: {error}"
+                    )),
+                    false,
+                );
             }
         };
         let request = SearchPatternRequest {
@@ -2414,38 +3127,100 @@ impl Searcher {
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         match self.backend.search_pattern_kore(request) {
-            Err(error) => absent(format!(
-                "matching the reached state against the pattern again failed: {error}"
-            )),
-            Ok(response) => response
-                .matches
-                .iter()
-                .find(|found| found.constraints.is_empty())
-                .map_or_else(
-                    || {
-                        absent(
-                            "matching the reached state against the pattern again gave no match \
-                             without a condition"
-                                .to_owned(),
-                        )
-                    },
-                    // A binding is written with the matched state's symbols, so where the
-                    // state's KORE is not its writing ([`unwritable`]) the bindings are refused.
-                    // The converse does not hold: a match may bind a value the state does not
-                    // hold as such (a list's rest), which may have no writing in a state that
-                    // has one, and k-rust's search matches carry no mark of their bindings
-                    // (k-rust `SearchMatchOutput`), so such a binding is printed unmarked here.
-                    // The bindings are for the reader only (no answer reads them).
-                    |found| match unwritable(&found.state) {
-                        Some(why) => absent(format!(
-                            "matching the reached state against the pattern again gave a match \
-                             whose state has no writing: {why}"
-                        )),
-                        None => witness(found, lowered, &self.rule_names)["bindings"].take(),
-                    },
-                ),
+            Err(error) => (
+                absent(format!(
+                    "matching the reached state against the pattern again failed: {error}"
+                )),
+                true,
+            ),
+            Ok(response) => {
+                let hazard = search_response_worker_hazard(&response);
+                let value = response
+                    .matches
+                    .iter()
+                    .find(|found| found.constraints.is_empty())
+                    .map_or_else(
+                        || {
+                            absent(
+                                "matching the reached state against the pattern again gave no match \
+                                 without a condition"
+                                    .to_owned(),
+                            )
+                        },
+                        // A binding is written with the matched state's symbols, so where the
+                        // state's KORE is not its writing ([`unwritable`]) the bindings are refused.
+                        // The converse does not hold: a match may bind a value the state does not
+                        // hold as such (a list's rest), which may have no writing in a state that
+                        // has one, and k-rust's search matches carry no mark of their bindings
+                        // (k-rust `SearchMatchOutput`), so such a binding is printed unmarked here.
+                        // The bindings are for the reader only (no answer reads them).
+                        |found| match unwritable(&found.state) {
+                            Some(why) => absent(format!(
+                                "matching the reached state against the pattern again gave a match \
+                                 whose state has no writing: {why}"
+                            )),
+                            None => witness(found, lowered, &self.rule_names)["bindings"].take(),
+                        },
+                    );
+                (value, hazard)
+            }
         }
     }
+}
+
+/// Whether a single-pattern search response on a worker thread falls outside k-rust's
+/// concurrency-determinism promise (allowance refusal or stack exhaustion).
+fn search_response_worker_hazard(response: &KorePatternSearchResponse) -> bool {
+    !response.allowance_refusals.is_empty()
+        || response.incomplete.iter().any(|entry| {
+            matches!(
+                entry,
+                IncompleteSearchOutput::Indeterminate {
+                    reason: SearchFailureOutput::StackExhausted,
+                    ..
+                } | IncompleteSearchOutput::Simplification {
+                    error: SearchFailureOutput::StackExhausted,
+                    ..
+                }
+            )
+        })
+}
+
+/// Whether a batched multi-pattern search response item requires individual fallback (worker
+/// hazards plus batch-induced cancellation).
+fn search_response_batch_hazard(response: &KorePatternSearchResponse) -> bool {
+    search_response_worker_hazard(response)
+        || response
+            .incomplete
+            .iter()
+            .any(|entry| matches!(entry, IncompleteSearchOutput::Cancelled { .. }))
+}
+
+/// Whether a stopped/chain execution on a worker thread falls outside k-rust's concurrency
+/// determinism promise (stack stop or memory allowance refusal).
+fn execution_worker_hazard(execution: &AdaptedExecution) -> bool {
+    execution.stack_stops() > 0 || !execution.facts().allowance_refusals.is_empty()
+}
+
+/// Whether a single-target [`MatchAnswer`] on a worker thread falls outside the concurrency
+/// determinism promise.
+fn match_answer_worker_hazard<R>(answer: &MatchAnswer<R>) -> bool {
+    matches!(
+        answer,
+        MatchAnswer::Unknown(
+            MatchUnknown::MatcherStackStop(_)
+                | MatchUnknown::StopConditionRefused(_)
+                | MatchUnknown::Exclusion(
+                    Exclusion::StackStop | Exclusion::LoadStackStop | Exclusion::AllowanceRefusal
+                )
+        )
+    )
+}
+
+/// Whether a batched multi-target [`MatchAnswer`] requires individual fallback (worker hazards
+/// plus batch-induced clock stop).
+fn match_answer_batch_hazard<R>(answer: &MatchAnswer<R>) -> bool {
+    match_answer_worker_hazard(answer) || matches!(answer, MatchAnswer::Unknown(MatchUnknown::Clock))
 }
 
 /// The note of a witness on the search route ([`rendered_witness`]).
@@ -5429,7 +6204,7 @@ mod tests {
     /// The searcher of [`PLAIN`], built from its KORE as [`Searcher::new`] builds one from a
     /// compiled specification's.
     fn plain_searcher() -> Searcher {
-        let kore = parse_definition(PLAIN).expect("KORE");
+        let kore = Arc::new(parse_definition(PLAIN).expect("KORE"));
         let budget = Budget::default();
         let mut backend =
             Backend::new(PLAIN, "MAIN", budget.backend_options()).expect("the backend loads");
@@ -5445,6 +6220,7 @@ mod tests {
             tables: DefinitionTables::new(),
             laws: CollectionLaws::of(&kore),
             cells: Cells::of(&kore),
+            kore,
         }
     }
 

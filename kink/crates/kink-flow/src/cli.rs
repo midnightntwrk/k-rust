@@ -78,7 +78,8 @@ macro_rules! usage_line {
          [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] | kink-flow run \
          FLOW.toml MUTATIONS --from DOCUMENT... --lock FILE [--locked] [--cache DIR] | kink-flow report \
          FLOW.toml [--cache DIR] [--output json|verdicts] | kink-flow query FLOW.toml [PATTERNS.toml] \
-         [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--no-explain] [--cache DIR] | kink-flow fuzz FLOW.toml \
+         [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--no-explain] \
+         [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] | kink-flow fuzz FLOW.toml \
          TEMPLATES.toml --template ID (--kill MUTATION --mutations MUTATIONS \
          | --matched RULE | --fired RULE | --refuted RULE | --cover ITEM | --pattern ID \
          [--patterns PATTERNS.toml]) [--cases N | --work W] [--seed S] [--max-work N] [--time-limit-ms T] \
@@ -94,7 +95,8 @@ macro_rules! usage_line {
          [--progress] [--cache DIR] [--output json|text] | \
          kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
-         [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
+         [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] \
+         [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
          [--compare] [--progress] | kink-flow accept FLOW.toml --projection NAME [--only \
          CASE]... [--cache DIR] [--output json|text]; --help (or -h), anywhere, prints the loop, \
@@ -885,6 +887,24 @@ const QUERY_OPTIONS: &[VerbOption] = &[
         "--no-explain",
         "explain no refuted claim and no open obligation by the parts of its pattern",
     ),
+    option(
+        "--jobs N|auto",
+        "run up to N baseline result runs or program pattern batches at once (auto: the host's \
+         available parallelism; default: 1), each on its own thread and starting only when the \
+         host's memory holds [budget] memory_mb beside the runs in flight and the reserve; a run \
+         that met a stack stop is made again alone, and the document, the records and the lock \
+         are those of one run at a time",
+    ),
+    option(
+        "--memory-reserve GIB",
+        "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
+         (default: a tenth of the host's total)",
+    ),
+    option(
+        "--progress",
+        "print a line on stderr as each phase starts and as program batches complete (also \
+         without the flag when stderr is a terminal)",
+    ),
     CACHE,
 ];
 
@@ -1135,6 +1155,18 @@ const PRUNE_OPTIONS: &[VerbOption] = &[
         "compile mutants ahead of their turn on up to N threads (default: 4)",
     ),
     option(
+        "--jobs N|auto",
+        "run up to N baseline, coverage, mutant or pattern jobs at once in each stage (auto: the \
+         host's available parallelism; default: 1), starting only when the host's memory holds \
+         [budget] memory_mb beside the runs in flight and the reserve; the decisions and \
+         accounting are those of one run at a time",
+    ),
+    option(
+        "--memory-reserve GIB",
+        "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
+         (default: a tenth of the host's total)",
+    ),
+    option(
         "--progress",
         "print a line on stderr as each phase starts and as each row of its run is decided \
          (also without the flag when stderr is a terminal)",
@@ -1277,7 +1309,8 @@ impl Verb {
             Self::Report => "report FLOW.toml [--cache DIR] [--output json|verdicts]",
             Self::Query => {
                 "query FLOW.toml [PATTERNS.toml] [--only ID]... [--verify] [--full] [--lock FILE \
-                 [--locked]] [--no-explain] [--cache DIR]"
+                 [--locked]] [--no-explain] [--jobs N|auto [--memory-reserve GIB]] [--progress] \
+                 [--cache DIR]"
             }
             Self::Fuzz => {
                 "fuzz FLOW.toml TEMPLATES.toml --template ID (--kill MUTATION --mutations \
@@ -1298,7 +1331,8 @@ impl Verb {
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
-                 FILE] [--compile-workers N] [--progress] [--cache DIR] [--output json|text]"
+                 FILE] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] [--progress] \
+                 [--cache DIR] [--output json|text]"
             }
             Self::Admit => {
                 "admit FLOW.toml FILE... [--found-by TEXT] [--reason TEXT] [--cache DIR] \
@@ -1653,6 +1687,8 @@ pub enum FlowCommand {
         /// declares; `None` asks those ([`crate::pattern::declared_patterns`]).
         patterns: Option<PathBuf>,
         options: QueryOptions,
+        /// `--progress`, as `run`'s.
+        progress: bool,
     },
     Fuzz {
         templates: PathBuf,
@@ -1751,7 +1787,7 @@ impl FlowCommand {
                 if let Some(path) = patterns.as_ref().filter(|path| !path.is_file()) {
                     return Err(not_file(path));
                 }
-                let options = query_options(options)?;
+                let (options, progress) = query_options(options)?;
                 // The manifest's patterns are read when the command runs, which checks `--only`
                 // against them ([`only_refused`]).
                 if let Some(patterns) = &patterns
@@ -1767,7 +1803,11 @@ impl FlowCommand {
                         ids(list.patterns.iter().map(|p| p.id.as_str()))
                     ));
                 }
-                Ok(Self::Query { patterns, options })
+                Ok(Self::Query {
+                    patterns,
+                    options,
+                    progress,
+                })
             }
             Verb::Fuzz => {
                 let templates = files
@@ -1975,7 +2015,7 @@ impl FlowCommand {
     }
 
     /// Whether a command line prints the command's progress on stderr ([`FrontEnd::progress`]):
-    /// a `coverage`, `run`, `compare` (without `--summary`), `prune` or `admit` given
+    /// a `coverage`, `run`, `query`, `compare` (without `--summary`), `prune` or `admit` given
     /// `--progress`, or one whose stderr is a terminal, where someone watches a run that can take
     /// minutes. A run whose stderr is read by a program (a CI step, an agent, a recorded output)
     /// reports progress only when asked, so what it reads stays the refusals and notes alone.
@@ -1984,6 +2024,7 @@ impl FlowCommand {
         match self {
             Self::Coverage { progress, .. }
             | Self::Run { progress, .. }
+            | Self::Query { progress, .. }
             | Self::Prune { progress, .. } => *progress || std::io::stderr().is_terminal(),
             Self::Compare {
                 options, progress, ..
@@ -2168,11 +2209,15 @@ pub fn run_command(
     let resolved = match command.domain_cache() {
         Some(cache) => {
             let result = match command {
-                FlowCommand::Prune { .. } => crate::domain::resolve_for_verification(
-                    manifest,
-                    front.pattern_sources(),
-                    cache,
-                ),
+                FlowCommand::Prune { options, .. } => {
+                    crate::domain::resolve_for_verification_with(
+                        manifest,
+                        front.pattern_sources(),
+                        cache,
+                        options.jobs,
+                        options.memory_reserve_kib,
+                    )
+                }
                 FlowCommand::Run { options, mode, .. } if options.selects_programs() => {
                     match crate::search::program_selection(manifest, options, *mode) {
                         Ok(Some(ids)) => crate::domain::resolve_for_ids(
@@ -2185,10 +2230,12 @@ pub fn run_command(
                         Ok(None) | Err(_) => Ok(None),
                     }
                 }
-                FlowCommand::Run { .. } => crate::domain::resolve_for_verification(
+                FlowCommand::Run { options, .. } => crate::domain::resolve_for_verification_with(
                     manifest,
                     front.pattern_sources(),
                     cache,
+                    options.jobs,
+                    options.memory_reserve_kib,
                 ),
                 FlowCommand::Compare { options, .. } if options.selects_programs() => {
                     match crate::compare::program_selection(manifest, options) {
@@ -2298,7 +2345,9 @@ pub fn run_command(
             };
             (document, status)
         }
-        FlowCommand::Query { patterns, options } => match crate::pattern::declared_patterns(
+        FlowCommand::Query {
+            patterns, options, ..
+        } => match crate::pattern::declared_patterns(
             manifest,
             patterns.as_deref(),
             front.krs_patterns,
@@ -2321,7 +2370,8 @@ pub fn run_command(
                 (document, EXIT_UNASKED)
             }
             Ok(list) => {
-                let (document, ok) = crate::query::query(manifest, &list, options);
+                let (document, ok) =
+                    crate::query::query_with_progress(manifest, &list, options, front.progress);
                 let status = completed(query_status(&document), ok);
                 (document, status)
             }
@@ -3459,6 +3509,10 @@ fn prune_options(
                         })?,
                 );
             }
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
+            "--memory-reserve" if options.memory_reserve_kib.is_none() => {
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
+            }
             "--progress" if !progress => progress = true,
             "--full" if !options.full => options.full = true,
             "--cache" if options.cache.is_none() => {
@@ -3476,11 +3530,17 @@ fn prune_options(
             _ => return Err(repeated(arg)),
         }
     }
+    if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
+        return Err(
+            "--memory-reserve is the memory --jobs keeps free between runs: give --jobs".to_owned(),
+        );
+    }
     Ok((options, output.unwrap_or_default(), progress))
 }
 
-fn query_options(args: &[String]) -> Result<QueryOptions, String> {
+fn query_options(args: &[String]) -> Result<(QueryOptions, bool), String> {
     let mut options = QueryOptions::default();
+    let mut progress = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         listed(Verb::Query, arg)?;
@@ -3503,13 +3563,23 @@ fn query_options(args: &[String]) -> Result<QueryOptions, String> {
             }
             "--locked" if !options.locked => options.locked = true,
             "--no-explain" if !options.no_explain => options.no_explain = true,
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
+            "--memory-reserve" if options.memory_reserve_kib.is_none() => {
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
+            }
+            "--progress" if !progress => progress = true,
             _ => return Err(repeated(arg)),
         }
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the query with its lock: give --lock FILE".to_owned());
     }
-    Ok(options)
+    if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
+        return Err(
+            "--memory-reserve is the memory --jobs keeps free between runs: give --jobs".to_owned(),
+        );
+    }
+    Ok((options, progress))
 }
 
 fn compare_options(
@@ -4187,6 +4257,7 @@ pub fn query(manifest: &Path, patterns: &Path, options: &QueryOptions) -> (Value
         &FlowCommand::Query {
             patterns: Some(patterns.to_path_buf()),
             options: options.clone(),
+            progress: false,
         },
     )
 }
@@ -4200,6 +4271,7 @@ pub fn query_declared(manifest: &Path, options: &QueryOptions) -> (Value, u8) {
         &FlowCommand::Query {
             patterns: None,
             options: options.clone(),
+            progress: false,
         },
     )
 }
@@ -5327,5 +5399,80 @@ mod tests {
                 .contains("cannot read it")
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// `query` and `prune` accept `--jobs N|auto` and `--memory-reserve GIB`, and `query` accepts
+    /// `--progress` (reporting `shows_progress()`).
+    #[test]
+    fn query_and_prune_parse_jobs_memory_reserve_and_progress() {
+        let parse_query = |args: &[&str]| {
+            query_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let (qopts, qprogress) = parse_query(&[
+            "--jobs",
+            "3",
+            "--memory-reserve",
+            "2",
+            "--progress",
+            "--full",
+        ])
+        .unwrap();
+        assert_eq!(qopts.jobs, std::num::NonZeroUsize::new(3));
+        assert_eq!(qopts.memory_reserve_kib, Some(2 * 1024 * 1024));
+        assert!(qopts.full);
+        assert!(qprogress);
+        assert_eq!(
+            parse_query(&["--jobs", "auto"]).unwrap().0.jobs,
+            std::thread::available_parallelism().ok()
+        );
+        assert_eq!(
+            parse_query(&["--memory-reserve", "2"]).err().as_deref(),
+            Some("--memory-reserve is the memory --jobs keeps free between runs: give --jobs")
+        );
+        assert_eq!(
+            parse_query(&["--jobs", "2", "--jobs", "3"]).err().as_deref(),
+            Some("--jobs specified more than once")
+        );
+        assert_eq!(
+            parse_query(&["--progress", "--progress"]).err().as_deref(),
+            Some("--progress specified more than once")
+        );
+        let qcmd = FlowCommand::parse(
+            "query",
+            CommandFiles::default(),
+            &["--progress".to_owned()],
+        )
+        .unwrap();
+        assert!(qcmd.shows_progress());
+
+        let parse_prune = |args: &[&str]| {
+            prune_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let (popts, poutput, pprogress) = parse_prune(&[
+            "--jobs",
+            "2",
+            "--memory-reserve",
+            "1.5",
+            "--progress",
+            "--output",
+            "text",
+        ])
+        .unwrap();
+        assert_eq!(popts.jobs, std::num::NonZeroUsize::new(2));
+        assert_eq!(popts.memory_reserve_kib, Some(1536 * 1024));
+        assert_eq!(poutput, OutputFormat::Text);
+        assert!(pprogress);
+        assert_eq!(
+            parse_prune(&["--jobs", "auto"]).unwrap().0.jobs,
+            std::thread::available_parallelism().ok()
+        );
+        assert_eq!(
+            parse_prune(&["--memory-reserve", "2"]).err().as_deref(),
+            Some("--memory-reserve is the memory --jobs keeps free between runs: give --jobs")
+        );
+        assert_eq!(
+            parse_prune(&["--jobs", "2", "--jobs", "3"]).err().as_deref(),
+            Some("--jobs specified more than once")
+        );
     }
 }

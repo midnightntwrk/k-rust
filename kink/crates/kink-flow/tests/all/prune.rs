@@ -1481,3 +1481,83 @@ text = "4 * 5"
         assert_eq!(decisions(&lazy), decisions(&document));
     }
 }
+
+/// Prompt 21: `prune --jobs 3` (both lazy default and `--full`, cold and warm cache) produces
+/// the exact same decisions, unanswered counts, cell accounting, and `accounting.patterns` as
+/// serial `prune` while evaluating pattern waves in multi-pattern batches and discarding wave
+/// overshoot without writing cache records or inflating `accounting.patterns`.
+#[test]
+fn prune_jobs_matches_serial_lazy_and_full_with_batched_patterns() {
+    let patterns = format!(
+        "{PATTERNS}\n[[pattern]]\nid = \"five-or-more\"\npattern = \"<k> I:Int </k> requires I >=Int 5\"\n"
+    );
+    for (label, extra_serial, extra_parallel) in [
+        ("lazy", &[][..], &["--jobs", "3"][..]),
+        ("full", &["--full"][..], &["--full", "--jobs", "3"][..]),
+    ] {
+        let serial_dir = corpus_of(&format!("jobs-{label}-serial"), MANIFEST, &patterns);
+        let parallel_dir = corpus_of(&format!("jobs-{label}-parallel"), MANIFEST, &patterns);
+        for round in ["cold", "warm"] {
+            let (serial, s_status) = prune(&serial_dir, every_file(&serial_dir), extra_serial);
+            let (parallel, p_status) =
+                prune(&parallel_dir, every_file(&parallel_dir), extra_parallel);
+            assert_eq!(s_status, EXIT_YES, "{label} {round} serial: {serial:#}");
+            assert_eq!(p_status, EXIT_YES, "{label} {round} parallel: {parallel:#}");
+            assert_eq!(
+                decisions(&parallel),
+                decisions(&serial),
+                "{label} {round} decisions differed"
+            );
+            assert_eq!(
+                parallel["unanswered"], serial["unanswered"],
+                "{label} {round} unanswered differed"
+            );
+            assert_eq!(
+                parallel["accounting"]["patterns"], serial["accounting"]["patterns"],
+                "{label} {round} accounting.patterns differed:\nparallel={:#}\nserial={:#}",
+                parallel["accounting"]["patterns"], serial["accounting"]["patterns"],
+            );
+            assert_eq!(
+                parallel["accounting"]["cells"], serial["accounting"]["cells"],
+                "{label} {round} accounting.cells differed:\nparallel={:#}\nserial={:#}",
+                parallel["accounting"]["cells"], serial["accounting"]["cells"],
+            );
+        }
+    }
+}
+
+/// Prompt 21: multi-flow (`Joint`) `prune --jobs 2` with declared patterns matches serial
+/// `Joint` `prune` on decisions and unanswered cells.
+#[test]
+fn joint_prune_jobs_matches_serial_with_patterns() {
+    let setup = |name: &str| {
+        let dir = two_flows(name);
+        for flow in ["add", "mul"] {
+            let flow_dir = dir.join(flow);
+            fs::write(
+                flow_dir.join("PATTERNS.toml"),
+                "[[pattern]]\nid = \"above-two\"\npattern = \"<k> I:Int </k> requires I >Int 2\"\n\n\
+                 [[pattern]]\nid = \"six-or-more\"\npattern = \"<k> I:Int </k> requires I >=Int 6\"\n",
+            )
+            .unwrap();
+            let mut manifest = fs::read_to_string(flow_dir.join("FLOW.toml")).unwrap();
+            manifest.push_str("\n[[patterns]]\nfiles = \"PATTERNS.toml\"\n");
+            fs::write(flow_dir.join("FLOW.toml"), manifest).unwrap();
+        }
+        dir
+    };
+    let serial_dir = setup("joint-jobs-serial");
+    let parallel_dir = setup("joint-jobs-parallel");
+    let (s_code, s_out, s_err) =
+        kink_flow(&serial_dir, &["prune", "add/FLOW.toml", "mul/FLOW.toml"]);
+    assert_eq!(s_code, Some(0), "{s_out}{s_err}");
+    let (p_code, p_out, p_err) = kink_flow(
+        &parallel_dir,
+        &["prune", "add/FLOW.toml", "mul/FLOW.toml", "--jobs", "2"],
+    );
+    assert_eq!(p_code, Some(0), "{p_out}{p_err}");
+    let serial: Value = serde_json::from_str(&s_out).unwrap();
+    let parallel: Value = serde_json::from_str(&p_out).unwrap();
+    assert_eq!(decisions(&parallel), decisions(&serial));
+    assert_eq!(parallel["unanswered"], serial["unanswered"]);
+}

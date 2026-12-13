@@ -277,7 +277,8 @@ Usage:
   krs kink report  --package P --definition D [--corpus DIR] [--cache DIR]
                    [--output json|verdicts]
   krs kink query   --package P --definition D [--corpus DIR] [--patterns PATH] [--only ID]...
-                   [--verify] [--full] [--lock FILE] [--no-explain] [--cache DIR] [--locked]
+                   [--verify] [--full] [--lock FILE] [--no-explain]
+                   [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR] [--locked]
   krs kink fuzz    --package P --definition D [--corpus DIR] [--templates PATH] --template ID
                    (--kill MUTATION | --matched RULE | --fired RULE | --refuted RULE
                    | --cover ITEM | --pattern ID) [kink-flow's fuzz options] [--locked]
@@ -286,7 +287,8 @@ Usage:
                    [--progress] [--cache DIR] [--explain [--mutations PATH]] [--summary DOCUMENT]
                    [--fill] [--output json|text|verdicts] [--locked]
   krs kink prune   --package P --definition D [--corpus DIR] [--mutations PATH] [--patterns PATH]
-                   [--full] [--lock FILE] [--compile-workers N] [--progress] [--cache DIR]
+                   [--full] [--lock FILE] [--compile-workers N]
+                   [--jobs N|auto [--memory-reserve GIB]] [--progress] [--cache DIR]
                    [--output json|text] [--locked]
   krs kink admit   --package P --definition D [--corpus DIR] FILE... [--found-by TEXT]
                    [--reason TEXT] [--cache DIR] [--mutations PATH [--lock FILE] [--only ID]...]
@@ -502,7 +504,8 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     (
         "query",
         "krs kink query --package P --definition D [--corpus DIR] [--patterns PATH] [--only ID]... \
-         [--verify] [--full] [--lock FILE] [--no-explain] [--cache DIR] [--locked]",
+         [--verify] [--full] [--lock FILE] [--no-explain] [--jobs N|auto [--memory-reserve GIB]] \
+         [--progress] [--cache DIR] [--locked]",
     ),
     (
         "fuzz",
@@ -520,8 +523,8 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     (
         "prune",
         "krs kink prune --package P --definition D [--corpus DIR] [--mutations PATH] [--patterns \
-         PATH] [--full] [--lock FILE] [--compile-workers N] [--progress] [--cache DIR] [--output \
-         json|text] [--locked]",
+         PATH] [--full] [--lock FILE] [--compile-workers N] [--jobs N|auto [--memory-reserve \
+         GIB]] [--progress] [--cache DIR] [--output json|text] [--locked]",
     ),
     (
         "admit",
