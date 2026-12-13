@@ -1,0 +1,18 @@
+module = "M"
+argument = '''
+T3, R12C-01. The schema has two independently valued variables (kk:t418-variable-binding (3)).
+Universally closing the axiom names each variable once. Renaming the second to Y before taking D = S cannot change that closure (Q71).
+Sort substitution changes its carrier and preserves its binder. Identifying the variables instead would restrict the closure to the diagonal.
+Under kk:t397 and kk:t400 defaults a, box, inj and out each give one value.
+At box(a) every choice of Y forces its own successor, and the existential closure of the rule allows only those successors (kk:t839, kk:t02).
+Every out is apart from box by kk:t396 and hence final (kk:t06).
+The existential below denotes their whole image. In the free constructor algebra with the off-relation map the identity (kk:t413), out(box(a)) is among them.
+The strict readings leave the value counts of the map and constructors open. A multivalued result need only supply a successor per valuation.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value", injective-attribute-meaning = "injectivity-unless-equated" }
+finals = ['\exists{S{}}(Y:S{},out{}(inj{S{},S{}}(Y:S{})))']

@@ -1,0 +1,9 @@
+[]
+module M
+  sort S{} []
+  symbol inj{U,V}(U) : V [sortInjection{}(),functional{}()]
+  symbol a{}() : S{} [constructor{}(),functional{}()]
+  symbol box{}(S{}) : S{} [constructor{}(),functional{}(),injective{}()]
+  symbol out{}(S{}) : S{} [constructor{}(),functional{}(),injective{}()]
+  axiom{D} \rewrites{S{}}(box{}(X:S{}),out{}(inj{D,S{}}(X:D))) []
+endmodule []

@@ -1422,6 +1422,13 @@ function = "ticketWriterShape"
 prose = "Lane COLLWRITE (REV5-03, REV5-04; kore.k section 12, roleSym, roleShape, unwrittenBy). A collection writer applies the unit as U() at S, the concatenation as C(A, B) at two terms of S and the element at the hook's library arity, with no sort parameters; a symbol of the role's hook at result S whose declaration has another shape (a unary symbol hooked LIST.unit, a LIST.concat at operands of another LIST.List sort) writes no pattern there (kk:t412-ill-sorted-application) and is not taken. Where such a symbol is the only one of the role's hook at S, roleSym answers elemMistyped and the writer this ticket, not its unwritten ticket: ../SCHEMA.md 2.3's unwritable stands only where the text declares no symbol of that hook at S, and a term of the mistyped symbol at its own argument sorts may still denote the value (A(otherEl(k), otherEl(k)) at REV5-04's SortL), which kore.k does not write."
 
 [[ticket]]
+ticket = "KK-SEARCH-BOUND"
+family = "KK-SEARCH"
+construct = "a union rank or a rewrite search after finite sort instantiation whose syntactic terms keep growing"
+function = "ticketSearchBound"
+prose = "A finite signature or carrier need not bound the terms on the equation stack or the number of distinct states queued. When unionLevel or nextStates reaches its search limit, the unfinished search supplies no conclusion."
+
+[[ticket]]
 ticket = "KK-END-ILL-FORMED-FINAL"
 family = "KK-END"
 construct = "a final that is no pattern of the text"

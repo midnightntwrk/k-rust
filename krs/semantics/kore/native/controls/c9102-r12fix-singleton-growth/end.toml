@@ -1,0 +1,14 @@
+module = "M"
+argument = '''
+T4, R12C-02. The written singleton and cover give S just the element of a (kk:t745).
+Q71 gives D = S alone. By kk:t413 and the kk:t397 default both maps are ordinary total maps, necessarily the identity here.
+Every state therefore steps to itself under kk:t02 and no state is final by kk:t06.
+Under stated-laws-only the map can be empty. Then applied-blocks still excludes a final, while undefined-rhs-does-not-block leaves a final (kk:t03).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", rule-blocks-with-undefined-result = "applied-blocks" }
+finals = []

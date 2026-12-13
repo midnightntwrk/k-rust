@@ -1,0 +1,9 @@
+[]
+module M
+  sort S{} []
+  symbol inj{U,V}(U) : V [sortInjection{}(),functional{}()]
+  symbol a{}() : S{} [constructor{}(),functional{}(),injective{}()]
+  axiom{R} \exists{R}(Val:S{},\equals{S{},R}(Val:S{},a{}())) [functional{}()]
+  axiom{} \or{S{}}(a{}(),\bottom{S{}}()) [constructor{}()]
+  axiom{D} \rewrites{S{}}(X:S{},inj{D,S{}}(inj{S{},D}(X:S{}))) []
+endmodule []

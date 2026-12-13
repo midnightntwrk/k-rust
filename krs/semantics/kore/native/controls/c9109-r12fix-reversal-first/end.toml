@@ -1,0 +1,16 @@
+module = "MAIN"
+argument = '''
+K-DET, R12B-02. Both bare equalities hold without priority (kk:t12).
+At each pair of elements of b and a the reversal gives identical sets in both orientations (kk:t750, kk:t746).
+Thus every start element belongs to the source. The additional equation at (a,a) holds independently and a and b are written apart.
+The singleton defaults and written existence give a start and a unique successor Lbldone, outside every c by the exclusion (kk:t02, kk:t06).
+A model takes three constants distinct, c constantly a and just the edge from a to Lbldone.
+The weaker value-count readings can leave the result multivalued, in which case a successor need only lie in it.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+finals = ['Lbldone{}()']

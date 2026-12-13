@@ -2348,7 +2348,18 @@ module KORE-NATIVE
                | theoryCands(List, List, Map, Map) [function, total, symbol(theoryCands)]
   syntax List ::= theoryPairs(Map) [function, total, symbol(theoryPairs)]
   syntax Set ::= theoryClosure(Map) [function, total, symbol(theoryClosure)]
-  rule theoryAttrs(St, Hs, At, Sy) => theoryCands(St, Hs, theorySubs(At, subPairs(St Hs)), Sy)
+  rule theoryAttrs(St, Hs, At, Sy) => theoryCands(St, Hs, theorySubs(searchAttrs(At, Hs), subPairs(St Hs)), Sy)
+  // Remember the presence of an operand schema before finiteRules
+  // erases it. Finitely many sort choices need not give finitely many
+  // syntactic states, even on a singleton carrier.
+  syntax KItem ::= "operandSchema" [symbol(operandSchema)]
+  syntax Map ::= searchAttrs(Map, List) [function, total, symbol(searchAttrs)]
+  rule searchAttrs(At, ListItem(heldRule(Vs:KoreSortVars, S:KoreSort, L:KorePattern, R:KorePattern, _)) _)
+    => At:Map [ operandSchema <- true ]
+    requires Vs =/=K .KoreSortVars andThenBool sortVarsOf(S) ==K .Set
+       andThenBool (patSortVars(L) |Set patSortVars(R)) =/=K .Set
+  rule searchAttrs(At, ListItem(_) Hs) => searchAttrs(At, Hs) [owise]
+  rule searchAttrs(At, .List) => At
   rule theorySubs(At, Ps) => At:Map [ theoryPairsKey <- Ps ] [ unitSubKey <- closePairs(Ps) ] [ convLowsKey <- pairLows(Ps, .Set) ]
   rule theoryPairs(At) => listOr(At:Map [ theoryPairsKey ] orDefault .List, .List)
   rule theoryClosure(At) => setOr(At:Map [ unitSubKey ] orDefault .Set, .Set)
@@ -3032,21 +3043,42 @@ module KORE-NATIVE
   // one of those declarations. Enumerate a single operand parameter over that whole
   // signature independently for each rewrite. Substitute once through BOTH sides,
   // including repeated occurrences, and normalize again at the new sorts (NORMREAD).
+  // A vacuous binder adds no instances. Select the one USED variable from
+  // the validated list, independently of its position (t418, Q71).
   // Keep the rule's priority on every instance. theoryAttrs still sees the original
   // conventions once. If a sort constructor or a failed rebuild prevents a complete
   // enumeration, keep the schema for the residual ticket above.
   syntax List ::= finiteRules(List, Map, Map) [function, total, symbol(finiteRules)]
-                | finiteRule(Held, List, Map, Map) [function, total, symbol(finiteRule)]
+                | finiteRule(Held, KoreSortVars, Set, Map, Map) [function, total, symbol(finiteRule)]
+                | finiteApart(Held, Map, List, Map) [function, total, symbol(finiteApart)]
                 | finiteAt(Held, List, Map) [function, total, symbol(finiteAt)]
                 | finiteBuilt(Held, Exp, Exp) [function, total, symbol(finiteBuilt)]
   rule finiteRules(.List, _, _) => .List
-  rule finiteRules(ListItem(heldRule(`kore'SortVars`(V:KoreId, .KoreSortVars), S:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, So, At)
-    => finiteRule(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As), keysAmong(attrIds(At), So), So, At) finiteRules(Hs, So, At)
-    requires sortVarsOf(S) ==K .Set andThenBool V in (patSortVars(L) |Set patSortVars(R))
+  rule finiteRules(ListItem(heldRule(Vs:KoreSortVars, S:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, So, At)
+    => finiteRule(heldRule(Vs, S, L, R, As), Vs, patSortVars(L) |Set patSortVars(R), So, At) finiteRules(Hs, So, At)
+    requires Vs =/=K .KoreSortVars andThenBool sortVarsOf(S) ==K .Set
   rule finiteRules(ListItem(H) Hs, So, At) => ListItem(H) finiteRules(Hs, So, At) [owise]
-  rule finiteRule(H, Ns, So, At) => finiteAt(H, Ns, At)
+  rule finiteRule(H, `kore'SortVars`(V:KoreId, Vs:KoreSortVars), U, So, At)
+    => finiteRule(H, Vs, U, So, At) requires notBool V in U
+  rule finiteRule(heldRule(_, S:KoreSort, L:KorePattern, R:KorePattern, As), `kore'SortVars`(V:KoreId, _:KoreSortVars), U, So, At)
+    => finiteApart(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As), So, keysAmong(attrIds(At), So), At)
+    requires U ==K SetItem(V)
+  rule finiteRule(H, _, _, _, _) => ListItem(H) [owise]
+  // The universal closure binds a free variable by its written name AND
+  // sort (t418 (3), t839). Grounding must preserve these binders even
+  // when two sorts become equal. Name them apart in a single environment
+  // across both terms. For other forms keep the residual ticket if the
+  // substitution would identify two keys (finiteBuilt).
+  syntax Held ::= nameApart(Held, Map) [function, total, symbol(nameApart)]
+  rule finiteApart(heldRule(Vs:KoreSortVars, S:KoreSort, L:KorePattern, R:KorePattern, As), So, Ns, At)
+    => finiteAt(#if size(freeVars(L, .Set) |Set freeVars(R, .Set)) >Int size(freeNames(L, .Set) |Set freeNames(R, .Set))
+                    andThenBool appTerm(L, true) andThenBool appTerm(R, true)
+                #then nameApart(heldRule(Vs, S, L, R, As), alphaNames(freeVarList(L, .Set) freeVarList(R, .Set), 0, .Map, .Set))
+                #else heldRule(Vs, S, L, R, As) #fi, Ns, At)
     requires size(Ns) ==Int size(So) andBool Ns =/=K .List andBool allNullary(Ns, So)
-  rule finiteRule(H, _, _, _) => ListItem(H) [owise]
+  rule finiteApart(H, _, _, _) => ListItem(H) [owise]
+  rule nameApart(heldRule(Vs:KoreSortVars, S:KoreSort, L:KorePattern, R:KorePattern, As), M)
+    => heldRule(Vs, S, alphaApply(.Map, M, L), alphaApply(.Map, M, R), As)
   syntax Bool ::= allNullary(List, Map) [function, total, symbol(allNullary)]
                 | nullarySort(KItem) [function, total, symbol(nullarySort)]
   rule allNullary(.List, _) => true
@@ -3058,11 +3090,12 @@ module KORE-NATIVE
   rule finiteAt(heldRule(`kore'SortVars`(V:KoreId, .KoreSortVars), S:KoreSort, L:KorePattern, R:KorePattern, As), ListItem(N:KoreId) Ns, At)
     => finiteBuilt(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As),
                    canonPat(At, V |-> `kore'Sort'App`(N, .KoreSorts), L),
-                   canonPat(At, V |-> `kore'Sort'App`(N, .KoreSorts), R))
+                   canonResult(At, V |-> `kore'Sort'App`(N, .KoreSorts), R))
        finiteAt(heldRule(`kore'SortVars`(V, .KoreSortVars), S, L, R, As), Ns, At)
   rule finiteAt(H, ListItem(_) _, _) => ListItem(H) [owise]
-  rule finiteBuilt(heldRule(_, S:KoreSort, _, _, As), expd(L:KorePattern), expd(R:KorePattern))
+  rule finiteBuilt(heldRule(_, S:KoreSort, A:KorePattern, B:KorePattern, As), expd(L:KorePattern), expd(R:KorePattern))
     => ListItem(heldRule(.KoreSortVars, S, L, R, As))
+    requires size(freeVars(A, .Set) |Set freeVars(B, .Set)) ==Int size(freeVars(L, .Set) |Set freeVars(R, .Set))
   rule finiteBuilt(H, _, _) => ListItem(H) [owise]
 
   syntax Bool ::= anyNum(List, Num)  [function, total, symbol(anyNum)]
@@ -4018,7 +4051,7 @@ module KORE-NATIVE
     requires anyNum(Rs, unreadNum)
   rule prepareAt(_, _, Rs) => setVarStop(Rs)
     requires notBool anyNum(Rs, unreadNum) andBool anySetVar(Rs)
-  rule prepareAt(Sy, At, Rs) => stopWith(unsupported(gateTicket(rulesGate(Sy, At, Rs))))
+  rule prepareAt(Sy, At, Rs) => unformedRule(Rs, unsupported(gateTicket(rulesGate(Sy, At, Rs))))
     requires notBool anyNum(Rs, unreadNum) andBool notBool anySetVar(Rs)
              andBool notBool allFormed(Sy, At, Rs)
   rule prepareAt(Sy, At, Rs) => ready(ruleList(Rs))
@@ -10007,6 +10040,28 @@ module KORE-NATIVE
   // fact in no model is P3, which kore.k does not compute, so no test withholds the record, and the
   // controls that probe such a meet keep their recorded ends and [[p3]] records.
 
+  // t839 (1)-(2). A sole rule F(X) => R(Y) at F(a) forces a
+  // successor for EVERY Y when R is one-valued at each valuation.
+  // The closure permits only that image. If its head is apart from F,
+  // every member is final (t06). Keep the gate's answer otherwise.
+  syntax Prep ::= unformedRule(List, Answer) [function, total, symbol(unformedRule)]
+                | rightImage(KorePattern, KorePattern, Answer) [symbol(rightImage)]
+  rule unformedRule(ListItem(nrule(_, L:KorePattern, R:KorePattern)), A:Answer) => rightImage(L, R, A)
+  rule unformedRule(_, A:Answer) => stopWith(A) [owise]
+  rule <k> prepared(rightImage(L:KorePattern, R:KorePattern, A:Answer), Cx, P:KorePattern)
+        => ended(universalImage(Cx, L, R, P, freeVarList(R, .Set), A)) </k>
+  syntax RunEnd ::= universalImage(Ctx, KorePattern, KorePattern, KorePattern, List, Answer) [function, total, symbol(universalImage)]
+  rule universalImage(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KoreElemVar, .KorePatterns)),
+        R:KorePattern, `kore'App`(F, .KoreSorts, Ps:KorePatterns), ListItem(Y:KoreElemVar), _)
+    => singleFinalEnd(condAlpha(.Set, \exists { resultAt(cxSy(Cx), F) } ( Y , R )))
+    requires X =/=K Y andThenBool fixedTerm(Cx, `kore'App`(F, .KoreSorts, Ps))
+       andThenBool fixedApart(Cx, `kore'App`(F, .KoreSorts, Ps), R) andThenBool totalPath(Cx, R, Y)
+  rule universalImage(_, _, _, _, _, A:Answer) => stopEnd(A) [owise]
+  syntax Bool ::= totalPath(Ctx, KorePattern, KoreElemVar) [function, total, symbol(totalPath)]
+  rule totalPath(_, X:KoreElemVar, X) => true
+  rule totalPath(Cx, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)), X:KoreElemVar)
+    => oneValueAt(cxFa(Cx), F, Ss) ==K noWhy andThenBool totalPath(Cx, P, X)
+  rule totalPath(_, _, _) => false [owise]
   rule <k> prepared(stopWith(A:Answer), _, _) => .K </k>
        <answer> _ => A </answer>
   // A free set variable section 2a leaves in place: its ticket, or t423 (7)'s undetermined where
@@ -10874,8 +10929,24 @@ module KORE-NATIVE
         => ended(heldResult(Cx, Rs, Sg, T, Us, Q, Fs, heldEnd(heldDvEnd(Cx, Rs, Sg, T, Us, Q, Fs, St, So, AR), whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us))))) ... </k>
        <stated> St </stated> <sorts> So </sorts> <rules> AR </rules>
     requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy andBool notBool dropStated(Cx, Sg, T, Us)
-  rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
+  rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL)
+        => nextStates(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy andBool notBool pCond in_keys(Sg)
+  // t02, t06. With the sole source X and a total result at every X,
+  // every state has a successor. There is no need to enumerate its orbit.
+  // Otherwise bound the extra search admitted by finite expansion. Allow
+  // a frontier per rule plus a fixed margin for successive rewrites.
+  // A nonempty frontier at the cutoff proves nothing about finals.
+  syntax KItem ::= nextStates(Ctx, List, Map, List, Set, Set, List) [function, total, symbol(nextStates)]
+  syntax String ::= ticketSearchBound() [function, total, symbol(ticketSearchBound)]
+  rule ticketSearchBound() => "KK-SEARCH-BOUND"
+  rule nextStates(Cx, ListItem(rl(_, X:KoreElemVar, R:KorePattern)), _, _, _, _, _)
+    => ended(finalsEnd(.Set, .List))
+    requires operandSchema in_keys(cxAt(Cx)) andThenBool totalPath(Cx, R, X)
+  rule nextStates(Cx, Rs, Sg, Q, Seen, Fs, FL)
+    => #if size(Seen) >Int 12 +Int size(Rs) andThenBool Q =/=K .List andThenBool operandSchema in_keys(cxAt(Cx))
+       #then ended(stopEnd(unsupported(ticketSearchBound())))
+       #else explore(Cx, Rs, Sg, Q, Seen, Fs, FL) #fi [owise]
   // A step from T to the successors Us passes where T and each successor is read so (stepValuesWhy,
   // below) and every successor keeps each residual of unknown definedness T holds (residsKeptWhy).
   // Where such a residual R denotes nothing, T, an application holding it, denotes nothing too
@@ -14381,8 +14452,9 @@ module KORE-NATIVE
   syntax Bool ::= exhaustiveTests(Ctx, BoolTest, BoolTest) [function, total, symbol(exhaustiveTests)]
                 | literalArgs(Map, KorePatterns) [function, total, symbol(literalArgs)]
   rule exhaustiveTests(Cx, tested(`kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), dvLitBool(A:Bool)),
-                            tested(`kore'App`(G, .KoreSorts, Ps), dvLitBool(B:Bool)))
-    => A =/=Bool B andBool literalArgs(cxAt(Cx), Ps) andBool totalFunction(cxSy(Cx), cxAt(Cx), G)
+                            tested(`kore'App`(G, .KoreSorts, Qs:KorePatterns), dvLitBool(B:Bool)))
+    => A =/=Bool B andBool literalArgs(cxAt(Cx), Ps) andBool literalArgs(cxAt(Cx), Qs)
+       andBool (Ps ==K Qs orElseBool sameReadArgs(cxFa(Cx), Ps, Qs)) andBool totalFunction(cxSy(Cx), cxAt(Cx), G)
        andBool hookOf(cxAt(Cx), G) ==String "" andBool cxEqs(Cx, G) ==K .List andBool cxEqualities(Cx, G) ==K .List
   rule exhaustiveTests(_, _, _) => false [owise]
   rule literalArgs(_, .KorePatterns) => true
@@ -16286,9 +16358,11 @@ module KORE-NATIVE
   // Only the evaluation index uses this representative. St retains the schema.
   syntax List ::= bareInstances(List, KoreSort, Map) [function, total, symbol(bareInstances)]
   rule bareInstances(.List, _, _) => .List
-  rule bareInstances(ListItem(stated(Vs:KoreSortVars, \equals { D:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), .List)) L, S:KoreSort, At)
-    => ListItem(stated(Vs, \equals { D , R } ( bareOperand(At, Vs, S, B, A) , bareOperand(At, Vs, S, A, B) ), .List)) bareInstances(L, S, At)
-    requires Vs =/=K .KoreSortVars andThenBool sortVarsOf(S) ==K .Set
+  // t12 gives a bare equality no rank. Preserve its attributes for
+  // the equality readers and specialize only sentences of the theory.
+  rule bareInstances(ListItem(stated(Vs:KoreSortVars, \equals { D:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)) L, S:KoreSort, At)
+    => ListItem(stated(Vs, \equals { D , R } ( bareOperand(At, Vs, S, B, A) , bareOperand(At, Vs, S, A, B) ), As)) bareInstances(L, S, At)
+    requires Vs =/=K .KoreSortVars andThenBool sortVarsOf(S) ==K .Set andThenBool senInTheory(As)
   rule bareInstances(ListItem(H) L, S:KoreSort, At) => ListItem(H) bareInstances(L, S, At) [owise]
   syntax KorePattern ::= bareOperand(Map, KoreSortVars, KoreSort, KorePattern, KorePattern) [function, total, symbol(bareOperand)]
                        | bareBuilt(Exp, KorePattern) [function, total, symbol(bareBuilt)]
@@ -17739,14 +17813,15 @@ module KORE-NATIVE
   rule writtenOnly(ListItem(written(E:EqAx)) Es) => ListItem(E) writtenOnly(Es)
   rule writtenOnly(ListItem(_) Es) => writtenOnly(Es) [owise]
   rule writtenVal(_, _, _, F:KoreSymbolId, Vs:KorePatterns, .List) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
-  // A sole unconditional reversal names the same element again at
-  // these ground arguments. Keep this representative and let the
-  // matcher use the fact, since following both orientations cycles.
+  // An unconditional reversal names the same element again at these
+  // ground arguments. The matcher uses the fact. Skip this orientation
+  // at any position, still judging every other written equation before
+  // keeping the representative. Following both orientations cycles.
   // Leave evaluation against function equations to their own reader.
   // Their argument matches may need both valuations (c5170).
-  rule writtenVal(Cx, _, _, F:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)),
-        ListItem(eqn(_, F, Ts:KorePatterns, \and { _:KoreSort } ( .KorePatterns ), R:KorePattern, _)))
-    => vals(ListItem(`kore'App`(F, .KoreSorts, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns)))))
+  rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)),
+        ListItem(eqn(_, F, Ts:KorePatterns, \and { _:KoreSort } ( .KorePatterns ), R:KorePattern, _)) Ws)
+    => writtenVal(Cx, Sg, Stk, F, `kore'Patterns`(A, `kore'Patterns`(B, .KorePatterns)), Ws)
     requires reversal(F, Ts, R) andThenBool (cxEx(Cx) ==K .Map andBool lawCommDecl(cxSy(Cx):Map [ F ] orDefault F))
      andThenBool lawGround(cxFa(Cx), F, A, B) [priority(45)]
   rule writtenVal(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, ListItem(E:EqAx) Ws) => writtenBy(jdgEq(Cx, Sg, Stk, E, Vs), Cx, Sg, Stk, F, Vs, E, Ws)
@@ -18608,7 +18683,7 @@ module KORE-NATIVE
   rule walkAt(_, _, _, _, _, _, noLeast) => evNoMember
   rule walkAt(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, least(N))
     => readLevel(Cx, Sg, Stk, F, Vs, Es, N, eqsNumbered(Es, Sg, N))
-  // The unconditional unary equation f(\top) = Q fixes a union. Only an empty
+  // The unconditional unary equation f(\top) = Q fixes a union. An empty
   // union forces each member empty. Keep the other equations of this rank as
   // independent evidence for f(V), including a tie that states f(V) empty.
   // With no such evidence, evNoMember lets bare equalities or the residual f(V)
@@ -18622,9 +18697,30 @@ module KORE-NATIVE
                 | coversTop(List, Map, Int, Map, Map) [function, total, symbol(coversTop)]
   rule readLevel(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, L)
     => #if topLevel(L)
-       #then pointDone(Cx, Sg, Stk, F, Vs, Es, N,
-               judgeLevel(Cx, Sg, Stk, Vs, pointEqs(L, coversTop(Es, Sg, N, cxSy(Cx), cxAt(Cx))), lv(.List, jHolds)))
+       #then unionLevel(Cx, Sg, Stk, F, Vs, Es, N, L, unionLiterals(L, cxAt(Cx)))
        #else levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, L, lv(.List, jHolds))) #fi
+  // t124, t465. Each point of a total function contributes a value
+  // to the union. If the union is one literal, it fixes every point.
+  // No smaller rank may withdraw the equation at its written argument.
+  // Inspect the whole rank before evaluating any recursive point member.
+  syntax List ::= unionLiterals(List, Map) [function, total, symbol(unionLiterals)]
+  rule unionLiterals(ListItem(eqn(_, _, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns), \top { _:KoreSort } ( ),
+                                \dv { D:KoreSort } ( A:KoreString ), _)) L, At)
+    => ListItem(\dv { D } ( A )) unionLiterals(L, At)
+    requires dvOneLit(litOf(At, D, A))
+  rule unionLiterals(ListItem(_) L, At) => unionLiterals(L, At) [owise]
+  rule unionLiterals(.List, _) => .List
+  syntax EvRes ::= unionLevel(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Int, List, List) [function, total, symbol(unionLevel)]
+  rule unionLevel(Cx, Sg, _, F:KoreSymbolId, _, Es, N, _, ListItem(V:KorePattern))
+    => vals(ListItem(V))
+    requires totalFunction(cxSy(Cx), cxAt(Cx), F) andBool notBool someBelow(Es, Sg, N)
+  // Equality of application syntax on the stack misses f(s^n(x)).
+  // Bound descent through a union rank before even judging premises.
+  rule unionLevel(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, L, _)
+    => #if size(Stk) >Int 8 +Int size(Es)
+       #then evStop(unsupported(ticketSearchBound()))
+       #else pointDone(Cx, Sg, Stk, F, Vs, Es, N,
+               judgeLevel(Cx, Sg, Stk, Vs, pointEqs(L, coversTop(Es, Sg, N, cxSy(Cx), cxAt(Cx))), lv(.List, jHolds))) #fi [owise]
   rule unionEq(eqn(_, _, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns), \top { _:KoreSort } ( ), _, _)) => true
   rule unionEq(_) => false [owise]
   // At the written argument \top, any unconditional smaller sibling f(c) with

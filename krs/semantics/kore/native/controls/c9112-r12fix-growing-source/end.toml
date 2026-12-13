@@ -1,0 +1,13 @@
+module = "M"
+argument = '''
+T3 beside R12C-02. Only a is a source. At D = S the two ordinary maps and box each give one result under the defaults (kk:t413, kk:t397, kk:t400).
+The only successor is outside a by constructor distinctness and therefore final (kk:t396, kk:t02, kk:t06).
+The free algebra with the identity map witnesses this. The weaker readings leave value counts open as in c8962.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value", injective-attribute-meaning = "injectivity-unless-equated" }
+finals = ['box{}(inj{S{},S{}}(inj{S{},S{}}(a{}())))']

@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9106-r12fix-vacuous-binder.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R12C-04. Each listed variable ranges over A and S (Q71). A vacuous binder only repeats each of the two forward instances.
+#   Each reachable state lies in go or in the image of box. Each has an applicable rule by kk:t02 under the one-value defaults.
+#   Hence no state is final (kk:t06), including when both composites agree, as with A a singleton and free S constructors (kk:t413).
+#   With an empty map and undefined-rhs-does-not-block, go can instead be final (kk:t397, kk:t03).
+
+[inputs]
+DEF = { "$file" = "c9106-r12fix-vacuous-binder.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

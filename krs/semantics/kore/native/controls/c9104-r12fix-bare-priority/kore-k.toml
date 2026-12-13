@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9104-r12fix-bare-priority.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R12C-03. A bare equality has no implication and takes no rank even with priority (kk:t12).
+#   Its instance at X = S equates f() with the whole composite through S on a (Q71, kk:t746).
+#   Under the one-value defaults both are singleton sets. At the only box reached from go the negative test therefore fails.
+#   Priority 60 takes the box to finish, final by constructor distinctness (kk:t396, kk:t02, kk:t06).
+#   Take A a singleton, free S constructors and all maps into S constant go. No subsort relates the maps (kk:t413).
+#   The strict readings leave the map and constructor value counts open as in c7841.
+
+[inputs]
+DEF = { "$file" = "c9104-r12fix-bare-priority.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"finish\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

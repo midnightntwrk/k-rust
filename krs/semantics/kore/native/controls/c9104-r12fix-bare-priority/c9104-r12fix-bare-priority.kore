@@ -1,0 +1,18 @@
+[]
+module M
+  sort S{} []
+  sort A{} []
+  symbol inj{U,V}(U) : V [sortInjection{}(),functional{}()]
+  symbol a{}() : A{} [functional{}()]
+  symbol f{}() : A{} [function{}()]
+  symbol go{}() : S{} [constructor{}(),functional{}()]
+  symbol box{}(A{}) : S{} [constructor{}(),functional{}()]
+  symbol finish{}() : S{} [constructor{}(),functional{}()]
+  axiom{X,R} \equals{A{},R}(f{}(),inj{X,A{}}(inj{A{},X}(a{}()))) [priority{}("60")]
+  axiom{} \rewrites{S{}}(go{}(),box{}(f{}())) []
+  axiom{} \rewrites{S{}}(
+    \and{S{}}(box{}(V:A{}),
+      \not{S{}}(\equals{A{},S{}}(V:A{},inj{S{},A{}}(inj{A{},S{}}(a{}()))))),
+    go{}()) []
+  axiom{} \rewrites{S{}}(box{}(V:A{}),finish{}()) [priority{}("60")]
+endmodule []

@@ -1,0 +1,21 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9108-r12fix-reversal-last.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   K-DET, R12B-02. Both bare equalities hold without priority (kk:t12).
+#   At each pair of elements of b and a the reversal gives identical sets in both orientations (kk:t750, kk:t746).
+#   Thus every start element belongs to the source. The additional equation at (a,a) holds independently and a and b are written apart.
+#   The singleton defaults and written existence give a start and a unique successor Lbldone, outside every c by the exclusion (kk:t02, kk:t06).
+#   A model takes three constants distinct, c constantly a and just the edge from a to Lbldone.
+#   The weaker value-count readings can leave the result multivalued, in which case a successor need only lie in it.
+
+[inputs]
+DEF = { "$file" = "c9108-r12fix-reversal-last.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

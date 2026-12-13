@@ -1,0 +1,10 @@
+module = "MAIN"
+argument = '''
+T4, R12B-01. Both unconditional equations have rank 50, so neither restricts the other (kk:t12).
+Application to the whole Boolean carrier gives the union of all point values (kk:t124, kk:t10).
+This union is {9}. Each point is inhabited by totality (kk:t465), so f(true) is exactly {9}.
+The identity s and constant f = 9 satisfy both equations. No rewrite applies (kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortI{}}("9")']

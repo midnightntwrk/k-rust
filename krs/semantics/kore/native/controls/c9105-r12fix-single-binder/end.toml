@@ -1,0 +1,14 @@
+module = "M"
+argument = '''
+K-DET, R12C-04. Each listed variable ranges over A and S (Q71). A vacuous binder only repeats each of the two forward instances.
+Each reachable state lies in go or in the image of box. Each has an applicable rule by kk:t02 under the one-value defaults.
+Hence no state is final (kk:t06), including when both composites agree, as with A a singleton and free S constructors (kk:t413).
+With an empty map and undefined-rhs-does-not-block, go can instead be final (kk:t397, kk:t03).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+finals = []

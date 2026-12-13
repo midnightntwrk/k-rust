@@ -1,0 +1,23 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9100-r12fix-free-sort-collision.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   T3, R12C-01. The schema has two independently valued variables (kk:t418-variable-binding (3)).
+#   Universally closing the axiom names each variable once. Renaming the second to Y before taking D = S cannot change that closure (Q71).
+#   Sort substitution changes its carrier and preserves its binder. Identifying the variables instead would restrict the closure to the diagonal.
+#   Under kk:t397 and kk:t400 defaults a, box, inj and out each give one value.
+#   At box(a) every choice of Y forces its own successor, and the existential closure of the rule allows only those successors (kk:t839, kk:t02).
+#   Every out is apart from box by kk:t396 and hence final (kk:t06).
+#   The existential below denotes their whole image. In the free constructor algebra with the off-relation map the identity (kk:t413), out(box(a)) is among them.
+#   The strict readings leave the value counts of the map and constructors open. A multivalued result need only supply a successor per valuation.
+
+[inputs]
+DEF = { "$file" = "c9100-r12fix-free-sort-collision.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "M"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Exists`(`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"out\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"S\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

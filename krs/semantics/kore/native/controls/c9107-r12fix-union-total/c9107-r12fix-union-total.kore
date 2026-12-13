@@ -1,0 +1,10 @@
+[]
+module MAIN
+  hooked-sort B{} [hook{}("BOOL.Bool")]
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol s{}(B{}) : B{} []
+  symbol f{}(B{}) : SortI{} [function{}(), total{}()]
+  axiom{R} \exists{R}(V:B{}, \equals{B{},R}(V:B{}, s{}(U:B{}))) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortI{},R}(f{}(\top{B{}}()), \dv{SortI{}}("9"))) []
+  axiom{R} \implies{R}(\top{R}(), \equals{SortI{},R}(f{}(X:B{}), f{}(s{}(X:B{})))) []
+endmodule []

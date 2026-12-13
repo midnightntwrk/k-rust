@@ -1,0 +1,9 @@
+module = "MAIN"
+argument = '''
+T3 beside R12B-01. Both rank-50 equations hold without restriction (kk:t12).
+The point false accounts for the entire union {9} (kk:t124). A partial f may be empty or give 9 at true, with s the identity in either model.
+There is no step, so the start itself denotes precisely the finals in each model (kk:t06, kk:t07).
+'''
+
+[[end]]
+finals = ['f{}(\dv{B{}}("true"))']

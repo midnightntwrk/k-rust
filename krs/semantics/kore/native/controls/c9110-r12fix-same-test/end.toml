@@ -1,0 +1,12 @@
+module = "BOOLEAN-PRODUCT"
+argument = '''
+K-DET, R12B-03. Both test arguments denote the in-range value 1 at width 8 (kk:t427).
+The total function gives exactly one Boolean there (kk:t465, kk:t405).
+Exactly one premise holds, the same for every input of f (kk:t11, kk:t12).
+The sole step from go gives the displayed pair, final by the written exclusion (kk:t02, kk:t06).
+Take free tagged pairs and either constant test, with f constantly 7 or constantly 8 respectively.
+The residual denotes exactly that diagonal pair in each model.
+'''
+
+[[end]]
+finals = ['pair{}(f{}(\dv{N{}}("3")),f{}(\dv{N{}}("4")))']

@@ -1,0 +1,16 @@
+module = "M"
+argument = '''
+K-DET, R12C-03. A bare equality has no implication and takes no rank even with priority (kk:t12).
+Its instance at X = S equates f() with the whole composite through S on a (Q71, kk:t746).
+Under the one-value defaults both are singleton sets. At the only box reached from go the negative test therefore fails.
+Priority 60 takes the box to finish, final by constructor distinctness (kk:t396, kk:t02, kk:t06).
+Take A a singleton, free S constructors and all maps into S constant go. No subsort relates the maps (kk:t413).
+The strict readings leave the map and constructor value counts open as in c7841.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+finals = ['finish{}()']

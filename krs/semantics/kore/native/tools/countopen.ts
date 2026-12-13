@@ -68,7 +68,9 @@
 //     an argument with no value denotes nothing, whatever the counted symbol's element count. t03's
 //     readings decide only whether that rule blocks, giving {} or {go}, the start as written; under
 //     neither does it write. --check fails a released control whose strict open set names a count
-//     id (surplus=).
+//     id (surplus=). A functional sortInjection in the result is outside the counted class.
+//     Off the subsort relation t397 may supply its very existence (t413, c9102), so an open
+//     t397 there does not imply an unnecessary constructor count.
 //   - COUNT_RELEASE, argued per control (a8's ruling on K233B, 2026-12-12, at c4940 and c4944). Rule 1b
 //     reads which heads the run can reach, not whether a reachable rule can apply. Where the control's
 //     argument shows that a rewrite axiom r applies under no assignment of the open points that leaves
@@ -386,9 +388,12 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   const fixed = writtenFixes ? oneValueWritten(binding, text) : new Set<string>();
   const counted = countedSymbols(d, fixed);
   const passes = new Set<string>();
+  const functionalInjections = new Set<string>();
   for (const s of d.sentences({ kind: "Symbol" })) {
     const attrs = attrNames(s.sentence);
     const hook = hookOf(s.sentence);
+    if (attrs.includes("sortInjection") && attrs.includes("functional") && !fixed.has(s.sentence.name))
+      functionalInjections.add(s.sentence.name);
     if (attrs.includes("sortInjection") || (hook !== null && COLLECTION_HOOKS.some((h) => hook.startsWith(h)))) passes.add(s.sentence.name);
   }
   // A symbol whose count its written one-value sentence fixes is one element at arguments of one
@@ -426,7 +431,11 @@ export function verdictOf(binding: P, id: string, text: string, start: string, e
   const terms = new Set<string>();
   const reachedOnly = new Set<string>();
   let readersOf: string[] = [];
-  const countIds = [T397, T400, T493];
+  const injectionMayNeedValue = functionalInjections.size > 0 && axioms.some((ax: P) => {
+    const rhs = rewriteRight(ax);
+    return rhs !== null && [...applied(rhs)].some((name) => functionalInjections.has(name));
+  });
+  const countIds = injectionMayNeedValue ? [T400, T493] : [T397, T400, T493];
   const rewrites = axioms.filter((ax: P) => rewriteRight(ax) !== null).length;
   const release = releasedAxioms(binding, axioms, end.count_release);
   const releasedIds = new Set<string>();
