@@ -895,6 +895,8 @@ fn gc_command(
         declared,
     ) in targets
     {
+        let target_root_package = target_selected.package.clone();
+        let planned_dependencies = target_planned.dependency_package_names();
         let (emitted, _, hook_modules, _) = match build(
             &target_planned,
             &mut outcome,
@@ -915,7 +917,7 @@ fn gc_command(
             }
         };
         let definition_path = target_corpus.join(DEFINITION_FILE);
-        let status = measurement.timings.span("kink.definition", |_| {
+        let freshened = measurement.timings.span("kink.definition", |_| {
             emit::freshen(
                 &definition_path,
                 &emitted.definition,
@@ -923,8 +925,8 @@ fn gc_command(
             )
         });
         let shown = emit::shown_path(&definition_path, target_root.as_deref());
-        let status = match status {
-            Ok(status) => status,
+        let freshened = match freshened {
+            Ok(freshened) => freshened,
             Err(error) => {
                 let document = refused(
                     &command,
@@ -935,7 +937,8 @@ fn gc_command(
                 return finish(outcome, document, EXIT_UNASKED, output);
             }
         };
-        if status == DefinitionStatus::Stale {
+        let status = freshened.status();
+        if let emit::FreshenOutcome::Stale(kind) = freshened {
             let flag = if request.locked {
                 "--locked"
             } else {
@@ -945,7 +948,7 @@ fn gc_command(
                 &command,
                 "definition",
                 "definition-stale",
-                &stale_detail(&shown, flag, &spelling),
+                &stale_detail(&shown, kind, flag, &spelling),
             );
             document["definition"] =
                 emit::definition_value(&shown, status, &target_selected.name());
@@ -964,11 +967,15 @@ fn gc_command(
             target_selection,
             sources.clone(),
         ));
+        let dependency_packages =
+            active_dependency_packages(&planned_dependencies, &emitted, &target_root_package);
         let (manifest, _, _) = match bound_manifest(
             &command,
             declared,
             Bound {
                 emitted: &emitted,
+                root_package: &target_root_package,
+                dependency_packages: &dependency_packages,
                 hook_modules,
                 observers,
                 syntax: &syntax,
