@@ -419,6 +419,10 @@ pub const INVARIANT: &str = "invariant";
 /// The status of an equation of a function only the definition's declared ends reach, whatever
 /// the programs did: no obligation of any family ([`scope`]; `crate::evidence`, "Declared ends").
 pub const DECLARED_END: &str = "declared-end";
+/// The status of a rule, context, or strict/seqstrict heating item whose owning package or module
+/// is delegated via `[coverage] delegate_packages` or `[coverage] delegate_modules`: no obligation
+/// of this corpus ([`scope`]).
+pub const DELEGATED_DEPENDENCY: &str = "delegated-dependency";
 /// The status of a rule none of whose compiled ids k-rust's run coverage can name: no
 /// obligation.
 pub const NO_COVERAGE_SIGNAL: &str = "no-coverage-signal";
@@ -1782,6 +1786,12 @@ fn settings(
     if parser_productions {
         settings["parser_productions"] = json!(true);
     }
+    if !section.delegate_packages.is_empty() {
+        settings["delegate_packages"] = json!(section.delegate_packages);
+    }
+    if !section.delegate_modules.is_empty() {
+        settings["delegate_modules"] = json!(section.delegate_modules);
+    }
     if !section.pending.is_empty() {
         settings["pending"] = json!(
             section
@@ -2097,6 +2107,7 @@ fn unsupported_kind(probe: &Value, id: &str) -> Option<&'static str> {
         Some(CLAIM_HELPER) => Some(CLAIM_HELPER),
         Some(INVARIANT) => Some(INVARIANT),
         Some(DECLARED_END) => Some(DECLARED_END),
+        Some(DELEGATED_DEPENDENCY) => Some(DELEGATED_DEPENDENCY),
         Some(NO_COVERAGE_SIGNAL) => Some(NO_COVERAGE_SIGNAL),
         _ if rule["rewrite"] == true => None,
         _ => Some("equation"),
@@ -2519,7 +2530,7 @@ fn rule_items(
     for (at, sentence) in spec.loaded.baseline.authored_sentences() {
         let Sentence::Rule { requires, .. } = sentence else {
             for rule in strictness.get(&at).into_iter().flatten() {
-                items.push(heating_item(spec, sentence, rule, &by_id));
+                items.push(heating_item(spec, scope, sentence, rule, &by_id));
             }
             continue;
         };
@@ -2630,6 +2641,7 @@ pub const HEATING: &str = "heating";
 /// cooling rule pairs with the heating rule.
 fn heating_item(
     spec: &crate::admit::AdmittedSpec,
+    scope: &scope::Scope<'_>,
     sentence: &Sentence,
     rule: &kink_native::coverage::StrictnessRule,
     by_id: &[BTreeMap<&str, Vec<&str>>; 4],
@@ -2667,8 +2679,15 @@ fn heating_item(
         StrictnessSource::Context { .. } => ("context", Value::Null, Value::Null, Value::Null),
     };
     let (programs, firing) = (list(0, &rule.heat), list(1, &rule.heat));
+    let excluded = if !rule.signal {
+        None
+    } else {
+        scope.excludes(at, sentence)
+    };
     let status = if !rule.signal {
         NO_COVERAGE_SIGNAL
+    } else if let Some(excluded) = excluded {
+        excluded.status()
     } else if !firing.is_empty() {
         FIRED
     } else if !programs.is_empty() {
@@ -2705,6 +2724,8 @@ fn heating_item(
             "the heating rule is an smt-lemma or non-executable axiom, which k-rust's run \
              coverage has no recording site for"
         );
+    } else if let Some(excluded) = excluded {
+        value["reason"] = json!(excluded.reason());
     }
     value
 }
@@ -2787,6 +2808,9 @@ fn productions(
         .map_or_else(|| own_sorts(spec), |selection| selection.sorts.clone());
     let mut universe = Vec::new();
     for module in &spec.loaded.baseline.definition().modules {
+        if manifest.is_delegated_module(&module.name) {
+            continue;
+        }
         for (index, sentence) in module.local_sentences.iter().enumerate() {
             let Sentence::Production {
                 label: Some(label),
@@ -2798,7 +2822,13 @@ fn productions(
             else {
                 continue;
             };
-            if !sorts.contains(&sort.name) || attributes.has(AttributeKey::Cell) {
+            if !sorts.contains(&sort.name)
+                || attributes.has(AttributeKey::Cell)
+                || manifest
+                    .syntax
+                    .as_ref()
+                    .is_some_and(|selection| selection.excluded_productions.contains(&label.name))
+            {
                 continue;
             }
             let symbol = k_rust::kast::identifier::encode_label(&label.name);
@@ -2921,7 +2951,12 @@ fn syntax_family(
     let counted = rules
         .iter()
         .filter(|rule| rule["kind"] != HEATING)
-        .filter(|rule| matches!(rule["status"].as_str(), Some(FIRED | MATCHED | UNMATCHED)))
+        .filter(|rule| {
+            matches!(
+                rule["status"].as_str(),
+                Some(FIRED | MATCHED | UNMATCHED | DELEGATED_DEPENDENCY)
+            )
+        })
         .filter_map(at_of)
         .collect::<BTreeSet<_>>();
     // Per symbol, the programs that touched it each way ([`TOUCHES`]), comparable then not.
@@ -3370,6 +3405,9 @@ fn parser_production_universe(
     let mut seen = BTreeSet::new();
     let mut universe = Vec::new();
     for module in &definition.modules {
+        if manifest.is_delegated_module(&module.name) {
+            continue;
+        }
         let Some(&include_private) = visible.get(&module.name) else {
             continue;
         };
@@ -3404,6 +3442,15 @@ fn parser_production_universe(
             let is_token = attributes.has(AttributeKey::Token);
             if label.is_none() && !is_token {
                 continue;
+            }
+            if let Some(selection) = &manifest.syntax {
+                if let Some(label) = label {
+                    if selection.excluded_productions.contains(&label.name) {
+                        continue;
+                    }
+                } else if is_token && selection.excluded_token_sorts.contains(&sort.name) {
+                    continue;
+                }
             }
             let Some(identity) = k_rust::definition::production_identity(sentence) else {
                 continue;
@@ -4973,6 +5020,7 @@ fn derive_with(document: &mut Value, spelling: &dyn CommandSpelling, probe: bool
             CLAIM_HELPER,
             INVARIANT,
             DECLARED_END,
+            DELEGATED_DEPENDENCY,
             NO_COVERAGE_SIGNAL,
         ] {
             if status == known {
@@ -5186,6 +5234,9 @@ fn derive_with(document: &mut Value, spelling: &dyn CommandSpelling, probe: bool
     // declares none keeps its counts.
     if count(DECLARED_END) > 0 {
         rules["counts"]["declared_end"] = json!(count(DECLARED_END));
+    }
+    if count(DELEGATED_DEPENDENCY) > 0 {
+        rules["counts"]["delegated_dependency"] = json!(count(DELEGATED_DEPENDENCY));
     }
     let families = &mut document["families"];
     families["requirements"] = json!({
@@ -5475,8 +5526,65 @@ fn derive_with(document: &mut Value, spelling: &dyn CommandSpelling, probe: bool
     } else {
         json!({"run": 0, "cached": 0})
     };
+    if let Some(by_package) = by_package_summary(document) {
+        summary["by_package"] = by_package;
+    }
     document["targets"] = Value::Array(targets);
     document["summary"] = summary;
+}
+
+/// Per-package breakdown of the rules family when annotated items span more than one distinct
+/// KRS package (`krs.package`), so layered definitions always surface own vs. dependency rule
+/// progress. Returns `None` when fewer than two distinct packages appear, keeping single-package
+/// and raw K documents byte-identical.
+fn by_package_summary(document: &Value) -> Option<Value> {
+    #[derive(Default)]
+    struct Counts {
+        obligations: usize,
+        covered: usize,
+        waived: usize,
+        delegated: usize,
+    }
+    let items = document["families"]["rules"]["items"].as_array()?;
+    let mut by_package = BTreeMap::<String, Counts>::new();
+    for item in items {
+        let Some(package) = item["krs"]["package"].as_str() else {
+            continue;
+        };
+        let entry = by_package.entry(package.to_owned()).or_default();
+        if item["obligation"] == true {
+            entry.obligations += 1;
+            if item["covered"] == true {
+                entry.covered += 1;
+            } else if item["status"] == WAIVED {
+                entry.waived += 1;
+            }
+        } else if item["status"] == DELEGATED_DEPENDENCY {
+            entry.delegated += 1;
+        }
+    }
+    if by_package.len() <= 1 {
+        return None;
+    }
+    Some(Value::Object(
+        by_package
+            .into_iter()
+            .map(|(package, counts)| {
+                (
+                    package,
+                    json!({
+                        "obligations": counts.obligations,
+                        "covered": counts.covered,
+                        "waived": counts.waived,
+                        "open": counts
+                            .obligations
+                            .saturating_sub(counts.covered + counts.waived),
+                        "delegated": counts.delegated,
+                    }),
+                )
+            })
+            .collect(),
+    ))
 }
 
 /// The families whose items an obligation waiver can name, in target order.
@@ -6703,12 +6811,100 @@ fn expectations_line(document: &Value) -> Option<String> {
     Some(format!("expectations: {counts}; {none}\n"))
 }
 
-/// Compact a derived coverage document in place for `--output summary-json`: replace per-item
-/// program-ID witness arrays across every family and open target with `*_count` integers and drop
-/// heavy per-rule witness structures (`guard`, `binders`, `uncounted`, `touched_only_by`,
-/// `inspected_by`, `operand_of`, `built_by`, flip `witnesses`), while preserving all structured
-/// counts, measures, open obligations (`targets`), flip statuses and killers, waivers, pending
-/// markers, and `lock` status.
+/// Whether a coverage item is covered or a non-obligation (with no waiver/pending anomaly), and
+/// should therefore be omitted from `families.*.items` in `--output summary-json`.
+fn is_omitted_summary_item(item: &Value) -> bool {
+    if item.get("waiver_lapsed").is_some() || item.get("waiver_failed").is_some() {
+        return false;
+    }
+    if item["pending"]["outcome"]
+        .as_str()
+        .is_some_and(|outcome| outcome != "pending")
+    {
+        return false;
+    }
+    matches!(
+        item["status"].as_str(),
+        Some(
+            FIRED
+                | "covered"
+                | REACHED
+                | crate::flips::DISTINGUISHED
+                | crate::flips::EQUIVALENT
+                | OUT_OF_SCOPE
+                | CLAIM_HELPER
+                | INVARIANT
+                | DECLARED_END
+                | NO_COVERAGE_SIGNAL
+                | DELEGATED_DEPENDENCY
+        )
+    )
+}
+
+/// Whether a top-level `programs[]` entry is clean (comparable, no incomplete end, no unmet or
+/// lapsed expectation, no declared-end finding, no undefined steps, no short-circuit readings,
+/// no specification diagnostics, no verify mismatch) and should be omitted from `programs` in
+/// `--output summary-json`.
+fn is_clean_summary_program(program: &Value) -> bool {
+    if !ResultClass::can_kill(&program["class"]) {
+        return false;
+    }
+    if crate::results::ends_incomplete(program) {
+        return false;
+    }
+    if program.get("declared_end").is_some_and(|v| !v.is_null()) {
+        return false;
+    }
+    if let Some(expectation) = program.get("expectation").filter(|v| !v.is_null()) {
+        if expectation["verdict"].as_str() != Some("holds") {
+            return false;
+        }
+        if expectation["waiver"]["outcome"]
+            .as_str()
+            .is_some_and(|outcome| outcome != "waived")
+        {
+            return false;
+        }
+    }
+    if program.get("undefined_steps") == Some(&json!(true)) {
+        return false;
+    }
+    if program
+        .get("short_circuit_readings")
+        .and_then(Value::as_array)
+        .is_some_and(|readings| !readings.is_empty())
+    {
+        return false;
+    }
+    if program
+        .get("specification_diagnostics")
+        .and_then(Value::as_array)
+        .is_some_and(|diags| !diags.is_empty())
+    {
+        return false;
+    }
+    if let Some(verify) = program.get("verify").filter(|v| !v.is_null())
+        && verify.as_str() != Some("match")
+    {
+        return false;
+    }
+    true
+}
+
+/// Compact a derived coverage document in place for `--output summary-json` so its size is
+/// O(open obligations + anomalies) rather than O(all rules + all programs):
+///
+/// - In every family's `items` array, omit covered and non-obligation items (recording the count
+///   in `omitted_items`), keeping only open obligations, waived items, refused/unknown/error items,
+///   and items with waiver/pending anomalies.
+/// - On kept items and open targets, replace program-ID witness arrays with `*_count` integers and
+///   drop heavy witness fields (`guard`, `binders`, `uncounted`, `touched_only_by`, `TOUCHES`,
+///   `inspecting`, `building`, `witness`, `witnesses`).
+/// - In `families.flips`, collapse `not_generated` into per-reason counts (`not_generated_counts`).
+/// - On top-level `programs`, retain only non-clean/anomalous entries and record totals in
+///   `programs_summary`.
+/// - Preserve `summary` (including `by_package`), family `counts`, `assumptions`, `waivers`,
+///   `expectations`, `lock`, `spec`, and `schema` intact.
 pub fn compact(document: &mut Value) {
     if document["schema"] != COVERAGE_SCHEMA {
         return;
@@ -6720,82 +6916,118 @@ pub fn compact(document: &mut Value) {
             object.insert(count_key.to_owned(), json!(array.len()));
         }
     };
+    let omit_covered = |family: &mut Map<String, Value>| {
+        let Some(items) = family.get_mut("items").and_then(Value::as_array_mut) else {
+            return;
+        };
+        let before = items.len();
+        items.retain(|item| !is_omitted_summary_item(item));
+        let removed = (before - items.len()) as u64;
+        let prior = family
+            .get("omitted_items")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        family.insert("omitted_items".to_owned(), json!(prior + removed));
+    };
     if let Some(targets) = document.get_mut("targets").and_then(Value::as_array_mut) {
         for target in targets.iter_mut().filter_map(Value::as_object_mut) {
             replace_len(target, "programs", "programs_count");
         }
     }
+    if let Some(programs) = document.get_mut("programs").and_then(Value::as_array_mut) {
+        let total = programs.len();
+        let comparable = programs
+            .iter()
+            .filter(|program| ResultClass::can_kill(&program["class"]))
+            .count();
+        programs.retain(|program| !is_clean_summary_program(program));
+        let omitted = total - programs.len();
+        if document.get("programs_summary").is_none() {
+            document["programs_summary"] = json!({
+                "total": total,
+                "comparable": comparable,
+                "omitted": omitted,
+            });
+        }
+    }
     let Some(families) = document.get_mut("families").and_then(Value::as_object_mut) else {
         return;
     };
-    if let Some(items) = families
-        .get_mut("rules")
-        .and_then(|f| f.get_mut("items"))
-        .and_then(Value::as_array_mut)
-    {
-        for item in items.iter_mut().filter_map(Value::as_object_mut) {
-            replace_len(item, "matched_by", "matched_by_count");
-            replace_len(item, "fired_by", "fired_by_count");
-            item.remove("uncounted");
-            item.remove("touched_only_by");
-            item.remove("guard");
-            item.remove("binders");
-            if let Some(krs) = item.get_mut("krs").and_then(Value::as_object_mut) {
-                replace_len(krs, "matched_by", "matched_by_count");
-            }
-            if let Some(cool) = item
-                .get_mut("heating")
-                .and_then(|h| h.get_mut("cool"))
-                .and_then(Value::as_object_mut)
-            {
-                replace_len(cool, "matched_by", "matched_by_count");
-                replace_len(cool, "fired_by", "fired_by_count");
-                cool.remove("uncounted");
+    if let Some(rules) = families.get_mut("rules").and_then(Value::as_object_mut) {
+        omit_covered(rules);
+        if let Some(items) = rules.get_mut("items").and_then(Value::as_array_mut) {
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                replace_len(item, "matched_by", "matched_by_count");
+                replace_len(item, "fired_by", "fired_by_count");
+                item.remove("uncounted");
+                item.remove("touched_only_by");
+                item.remove("guard");
+                item.remove("binders");
+                if let Some(krs) = item.get_mut("krs").and_then(Value::as_object_mut) {
+                    replace_len(krs, "matched_by", "matched_by_count");
+                }
+                if let Some(cool) = item
+                    .get_mut("heating")
+                    .and_then(|h| h.get_mut("cool"))
+                    .and_then(Value::as_object_mut)
+                {
+                    replace_len(cool, "matched_by", "matched_by_count");
+                    replace_len(cool, "fired_by", "fired_by_count");
+                    cool.remove("uncounted");
+                }
             }
         }
     }
-    if let Some(items) = families
+    if let Some(requirements) = families
         .get_mut("requirements")
-        .and_then(|f| f.get_mut("items"))
-        .and_then(Value::as_array_mut)
+        .and_then(Value::as_object_mut)
     {
-        for item in items.iter_mut().filter_map(Value::as_object_mut) {
-            replace_len(item, "covered_by", "covered_by_count");
-            replace_len(item, "entered_by", "entered_by_count");
-            replace_len(item, "undecided_by", "undecided_by_count");
-            replace_len(item, "truncated_by", "truncated_by_count");
-            item.remove("witness");
-            item.remove("touched_only_by");
+        omit_covered(requirements);
+        if let Some(items) = requirements.get_mut("items").and_then(Value::as_array_mut) {
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                replace_len(item, "covered_by", "covered_by_count");
+                replace_len(item, "entered_by", "entered_by_count");
+                replace_len(item, "undecided_by", "undecided_by_count");
+                replace_len(item, "truncated_by", "truncated_by_count");
+                item.remove("witness");
+                item.remove("touched_only_by");
+            }
         }
     }
     if let Some(syntax) = families.get_mut("syntax").and_then(Value::as_object_mut) {
         syntax.remove("binders");
+        omit_covered(syntax);
         if let Some(items) = syntax.get_mut("items").and_then(Value::as_array_mut) {
             for item in items.iter_mut().filter_map(Value::as_object_mut) {
                 replace_len(item, "reached_by", "reached_by_count");
                 item.remove("uncounted");
                 item.remove("touched_only_by");
+                item.remove("inspecting");
+                item.remove("building");
                 for key in TOUCHES {
                     item.remove(key);
                 }
             }
         }
     }
-    if let Some(items) = families
+    if let Some(parser) = families
         .get_mut("parser_productions")
-        .and_then(|f| f.get_mut("items"))
-        .and_then(Value::as_array_mut)
+        .and_then(Value::as_object_mut)
     {
-        for item in items.iter_mut().filter_map(Value::as_object_mut) {
-            replace_len(item, "reached_by", "reached_by_count");
-            item.remove("uncounted");
-            item.remove("touched_only_by");
+        omit_covered(parser);
+        if let Some(items) = parser.get_mut("items").and_then(Value::as_array_mut) {
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                replace_len(item, "reached_by", "reached_by_count");
+                item.remove("uncounted");
+                item.remove("touched_only_by");
+            }
         }
     }
     for name in ["rule_windows", "syntax_paths", "equation_windows"] {
         let Some(family) = families.get_mut(name).and_then(Value::as_object_mut) else {
             continue;
         };
+        omit_covered(family);
         if let Some(items) = family.get_mut("items").and_then(Value::as_array_mut) {
             for item in items.iter_mut().filter_map(Value::as_object_mut) {
                 replace_len(item, "covered_by", "covered_by_count");
@@ -6815,21 +7047,30 @@ pub fn compact(document: &mut Value) {
             }
         }
     }
-    if let Some(items) = families
-        .get_mut("flips")
-        .and_then(|f| f.get_mut("items"))
-        .and_then(Value::as_array_mut)
-    {
-        for item in items.iter_mut().filter_map(Value::as_object_mut) {
-            if let Some(occurrences) = item.get_mut("occurrences").and_then(Value::as_array_mut) {
-                for occ in occurrences.iter_mut().filter_map(Value::as_object_mut) {
-                    replace_len(occ, "reached_by", "reached_by_count");
-                    replace_len(occ, "true_by", "true_by_count");
-                    replace_len(occ, "false_by", "false_by_count");
-                    replace_len(occ, "undecided_by", "undecided_by_count");
-                }
+    if let Some(flips) = families.get_mut("flips").and_then(Value::as_object_mut) {
+        omit_covered(flips);
+        if let Some(Value::Array(entries)) = flips.remove("not_generated") {
+            let mut counts = BTreeMap::<String, u64>::new();
+            for entry in entries {
+                let reason = entry["reason"].as_str().unwrap_or("unknown").to_owned();
+                *counts.entry(reason).or_default() += 1;
             }
-            item.remove("witnesses");
+            flips.insert("not_generated_counts".to_owned(), json!(counts));
+        }
+        if let Some(items) = flips.get_mut("items").and_then(Value::as_array_mut) {
+            for item in items.iter_mut().filter_map(Value::as_object_mut) {
+                if let Some(occurrences) =
+                    item.get_mut("occurrences").and_then(Value::as_array_mut)
+                {
+                    for occ in occurrences.iter_mut().filter_map(Value::as_object_mut) {
+                        replace_len(occ, "reached_by", "reached_by_count");
+                        replace_len(occ, "true_by", "true_by_count");
+                        replace_len(occ, "false_by", "false_by_count");
+                        replace_len(occ, "undecided_by", "undecided_by_count");
+                    }
+                }
+                item.remove("witnesses");
+            }
         }
     }
 }
@@ -6905,9 +7146,13 @@ pub fn text(document: &Value) -> Result<String, String> {
         }
         if family == "rules" {
             let counts = &value["counts"];
+            let delegated_note = match counts["delegated_dependency"].as_u64() {
+                Some(n) if n > 0 => format!(", {n} delegated dependency"),
+                _ => String::new(),
+            };
             out.push_str(&format!(
                 "; {} matched, {} unmatched; heating {} of {} fired; not obligations: {} out of \
-                 scope, {} claim helper, {} invariant, {} no coverage signal",
+                 scope, {} claim helper, {} invariant, {} no coverage signal{delegated_note}",
                 counts["matched"],
                 counts["unmatched"],
                 counts["heating"]["fired"],
@@ -6919,6 +7164,35 @@ pub fn text(document: &Value) -> Result<String, String> {
             ));
         }
         out.push('\n');
+    }
+    if let Some(by_package) = summary["by_package"].as_object() {
+        let parts = by_package
+            .iter()
+            .map(|(pkg, counts)| {
+                let mut part = format!(
+                    "{pkg}: {}/{} covered",
+                    counts["covered"], counts["obligations"]
+                );
+                if let Some(open) = counts["open"].as_u64()
+                    && open > 0
+                {
+                    part.push_str(&format!(", {open} open"));
+                }
+                if let Some(waived) = counts["waived"].as_u64()
+                    && waived > 0
+                {
+                    part.push_str(&format!(", {waived} waived"));
+                }
+                if let Some(delegated) = counts["delegated"].as_u64()
+                    && delegated > 0
+                {
+                    part.push_str(&format!(", {delegated} delegated"));
+                }
+                part
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
+        out.push_str(&format!("by_package: {parts}\n"));
     }
     let syntax = &families["syntax"];
     if let Some(reason) = syntax["reason"].as_str() {
@@ -8590,5 +8864,215 @@ mod tests {
                 "  crate::At9 (src/lib.rs:42): memory holds key 9".to_owned(),
             ]
         );
+    }
+
+    #[test]
+    fn compact_omits_covered_and_delegated_items_and_compacts_flips_and_programs() {
+        let mut doc = json!({
+            "schema": COVERAGE_SCHEMA,
+            "spec": {"outcome": "admitted"},
+            "settings": {"depth": 2, "mcdc": [], "waivers": []},
+            "programs": [
+                {"id": "clean1", "class": "comparable", "cached": true, "verify": null},
+                {
+                    "id": "clean-expect",
+                    "class": "comparable",
+                    "cached": false,
+                    "verify": null,
+                    "expectation": {"verdict": "holds"}
+                },
+                {"id": "timed-out", "class": "timeout", "cause": "clock", "cached": false},
+                {
+                    "id": "bad-expect",
+                    "class": "comparable",
+                    "cached": true,
+                    "expectation": {"verdict": "does-not-hold"}
+                },
+                {
+                    "id": "incomplete-end",
+                    "class": "comparable",
+                    "cached": true,
+                    "incomplete": {"end": "unimplemented", "ticket": "T-1"}
+                }
+            ],
+            "summary": {
+                "programs": 5,
+                "comparable": 4,
+                "covered": 5,
+                "waived": 1,
+                "open": 3,
+                "by_package": {
+                    "base": {"obligations": 0, "covered": 0, "waived": 0, "open": 0, "delegated": 1},
+                    "ext": {"obligations": 3, "covered": 1, "waived": 1, "open": 1, "delegated": 0}
+                }
+            },
+            "assumptions": {
+                "counts": {"assumed_totals": 1, "underspecified": 0},
+                "assumed_totals": [{"label": "baseAssumed", "reason": "kept in summary"}]
+            },
+            "lock": {"status": "unchanged"},
+            "targets": [
+                {"family": "rules", "item": "rule:open", "text": "cover open", "programs": ["clean1"]}
+            ],
+            "families": {
+                "rules": {
+                    "counts": {"fired": 2, "matched": 1, "unmatched": 0, "waived": 1, "delegated_dependency": 1, "out_of_scope": 1},
+                    "items": [
+                        {"id": "rule:fired", "status": FIRED, "matched_by": ["clean1"], "fired_by": ["clean1"]},
+                        {"id": "rule:lapsed", "status": FIRED, "waiver_lapsed": "covered", "matched_by": ["clean1"], "fired_by": ["clean1"], "guard": {"raw": true}},
+                        {"id": "rule:open", "status": MATCHED, "matched_by": ["clean1"], "fired_by": [], "uncounted": {}, "guard": {"raw": true}},
+                        {"id": "rule:waived", "status": WAIVED, "matched_by": [], "fired_by": []},
+                        {"id": "rule:delegated", "status": DELEGATED_DEPENDENCY, "matched_by": ["clean1"], "fired_by": ["clean1"]},
+                        {"id": "rule:oos", "status": OUT_OF_SCOPE, "matched_by": [], "fired_by": []}
+                    ]
+                },
+                "requirements": {
+                    "counts": {"covered": 1, "open": 1, "undecided": 1},
+                    "items": [
+                        {"id": "req:cov", "status": "covered", "covered_by": ["clean1"]},
+                        {"id": "req:open", "status": "open", "covered_by": [], "entered_by": ["clean1"], "witness": {}},
+                        {"id": "req:undec", "status": UNDECIDED, "covered_by": [], "undecided_by": ["clean1"]}
+                    ]
+                },
+                "syntax": {
+                    "counts": {"reached": 1, "unreached": 1},
+                    "binders": [{"axiom": "a", "variable": "VarX"}],
+                    "items": [
+                        {"id": "syntax:reached", "status": REACHED, "reached_by": ["clean1"]},
+                        {
+                            "id": "syntax:open",
+                            "status": UNREACHED,
+                            "reached_by": [],
+                            "inspected_by": [],
+                            "operand_of": [],
+                            "built_by": [],
+                            "inspecting": [{"module": "M", "index": 0}],
+                            "building": [{"module": "M", "index": 1}],
+                            "inspecting_rules": ["rule:open"],
+                            "building_rules": []
+                        }
+                    ]
+                },
+                "parser_productions": {
+                    "counts": {"reached": 1, "unreached": 1},
+                    "items": [
+                        {"id": "parser:ok", "status": REACHED, "reached_by": ["clean1"]},
+                        {"id": "parser:miss", "status": UNREACHED, "reached_by": [], "uncounted": []}
+                    ]
+                },
+                "rule_windows": {
+                    "counts": {"covered": 1, "open": 1},
+                    "items": [
+                        {"id": "window:cov", "status": "covered", "covered_by": ["clean1"]},
+                        {"id": "window:open", "status": "open", "covered_by": [], "uncounted": []}
+                    ]
+                },
+                "flips": {
+                    "run": true,
+                    "counts": {"distinguished": 1, "equivalent": 1, "undistinguished": 1, "refused": 1, "not_generated": 3},
+                    "items": [
+                        {"id": "flip:dist", "status": crate::flips::DISTINGUISHED, "killer": "clean1", "occurrences": []},
+                        {"id": "flip:eq", "status": crate::flips::EQUIVALENT, "occurrences": []},
+                        {
+                            "id": "flip:undist",
+                            "status": crate::flips::UNDISTINGUISHED,
+                            "occurrences": [{"reached_by": ["clean1"], "true_by": ["clean1"], "false_by": [], "undecided_by": []}],
+                            "witnesses": [{"program": "clean1"}]
+                        },
+                        {"id": "flip:refused", "status": crate::flips::REFUSED, "reason": "consistency-open", "occurrences": []}
+                    ],
+                    "not_generated": [
+                        {"id": "flip:b1", "reason": DELEGATED_DEPENDENCY},
+                        {"id": "flip:b2", "reason": DELEGATED_DEPENDENCY},
+                        {"id": "flip:ch", "reason": CLAIM_HELPER}
+                    ]
+                }
+            }
+        });
+        let original_summary = doc["summary"].clone();
+        let original_assumptions = doc["assumptions"].clone();
+        let original_lock = doc["lock"].clone();
+
+        compact(&mut doc);
+        let after_first = doc.clone();
+        compact(&mut doc);
+        assert_eq!(doc, after_first, "compact must be idempotent");
+
+        assert_eq!(doc["summary"], original_summary);
+        assert_eq!(doc["assumptions"], original_assumptions);
+        assert_eq!(doc["lock"], original_lock);
+
+        // Programs: only the 3 anomalous entries remain, with accurate `programs_summary`.
+        let kept_programs: Vec<&str> = doc["programs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            kept_programs,
+            vec!["timed-out", "bad-expect", "incomplete-end"]
+        );
+        assert_eq!(
+            doc["programs_summary"],
+            json!({"total": 5, "comparable": 4, "omitted": 2})
+        );
+
+        // Rules: fired, delegated-dependency, out-of-scope omitted (3); open, waived, and lapsed-waiver anomaly kept (3).
+        assert_eq!(doc["families"]["rules"]["omitted_items"], 3);
+        let kept_rules: Vec<&str> = doc["families"]["rules"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(kept_rules, vec!["rule:lapsed", "rule:open", "rule:waived"]);
+        assert!(doc["families"]["rules"]["items"][1].get("guard").is_none());
+        assert_eq!(doc["families"]["rules"]["items"][1]["matched_by_count"], 1);
+
+        // Requirements: covered omitted (1); open + undecided kept (2).
+        assert_eq!(doc["families"]["requirements"]["omitted_items"], 1);
+        assert_eq!(doc["families"]["requirements"]["items"].as_array().unwrap().len(), 2);
+
+        // Syntax: binders removed, reached omitted (1); open kept without raw `inspecting`/`building`.
+        assert!(doc["families"]["syntax"].get("binders").is_none());
+        assert_eq!(doc["families"]["syntax"]["omitted_items"], 1);
+        let kept_syntax = doc["families"]["syntax"]["items"].as_array().unwrap();
+        assert_eq!(kept_syntax.len(), 1);
+        assert_eq!(kept_syntax[0]["id"], "syntax:open");
+        assert!(kept_syntax[0].get("inspecting").is_none());
+        assert!(kept_syntax[0].get("building").is_none());
+        assert_eq!(kept_syntax[0]["inspecting_rules"], json!(["rule:open"]));
+
+        // Parser productions & rule windows: covered/reached omitted.
+        assert_eq!(doc["families"]["parser_productions"]["omitted_items"], 1);
+        assert_eq!(doc["families"]["parser_productions"]["items"].as_array().unwrap().len(), 1);
+        assert_eq!(doc["families"]["rule_windows"]["omitted_items"], 1);
+        assert_eq!(doc["families"]["rule_windows"]["items"].as_array().unwrap().len(), 1);
+
+        // Flips: distinguished & equivalent omitted (2); undistinguished & refused kept (2);
+        // `not_generated` collapsed to `not_generated_counts`.
+        assert_eq!(doc["families"]["flips"]["omitted_items"], 2);
+        let kept_flips: Vec<&str> = doc["families"]["flips"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(kept_flips, vec!["flip:undist", "flip:refused"]);
+        assert!(doc["families"]["flips"].get("not_generated").is_none());
+        assert_eq!(
+            doc["families"]["flips"]["not_generated_counts"],
+            json!({"claim-helper": 1, "delegated-dependency": 2})
+        );
+        assert!(doc["families"]["flips"]["items"][0].get("witnesses").is_none());
+        assert_eq!(
+            doc["families"]["flips"]["items"][0]["occurrences"][0]["reached_by_count"],
+            1
+        );
+
+        // Targets: `programs` replaced with `programs_count`.
+        assert!(doc["targets"][0].get("programs").is_none());
+        assert_eq!(doc["targets"][0]["programs_count"], 1);
     }
 }

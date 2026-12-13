@@ -1851,9 +1851,11 @@ fn coverage_pending_tracks_consistency_open_flips_and_fails_on_stale_lapse_or_re
     }
 }
 
-/// `--output summary-json` compacts per-item witness arrays into `*_count` integers across all
-/// families and open targets while preserving structured counts, flip statuses/killers, targets,
-/// and `lock`, and `render_owned` matches `render` byte-for-byte.
+/// `--output summary-json` compacts coverage documents to O(open obligations + anomalies):
+/// omits covered and non-obligation items (recording `omitted_items`), collapses
+/// `flips.not_generated` to per-reason `not_generated_counts`, filters top-level `programs` to
+/// anomalous entries with `programs_summary`, and strips witness arrays on kept items while
+/// preserving structured `summary`, family `counts`, `targets`, and `lock`.
 #[test]
 fn summary_json_compacts_witnesses_and_preserves_structure() {
     let dir = guards("summary-json");
@@ -1893,15 +1895,44 @@ fn summary_json_compacts_witnesses_and_preserves_structure() {
     assert_eq!(compact["summary"], full["summary"]);
     assert_eq!(compact["lock"], full["lock"]);
 
-    // Rules family: program-ID arrays replaced by counts, heavy witness fields removed.
-    for (full_item, compact_item) in full["families"]["rules"]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(compact["families"]["rules"]["items"].as_array().unwrap())
-    {
-        assert_eq!(compact_item["id"], full_item["id"]);
+    // Top-level `programs`: clean comparable programs omitted, totals in `programs_summary`.
+    let full_programs = full["programs"].as_array().unwrap();
+    let compact_programs = compact["programs"].as_array().unwrap();
+    assert!(compact_programs.is_empty(), "{compact_programs:#?}");
+    assert_eq!(
+        compact["programs_summary"],
+        json!({
+            "total": full_programs.len(),
+            "comparable": full_programs.len(),
+            "omitted": full_programs.len(),
+        })
+    );
+
+    let find_full = |family: &str, id: &Value| {
+        full["families"][family]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| &item["id"] == id)
+            .unwrap_or_else(|| panic!("missing {family} item {id} in full doc"))
+    };
+
+    // Rules family: covered/non-obligation items omitted; kept items strip witness arrays.
+    assert_eq!(
+        compact["families"]["rules"]["counts"],
+        full["families"]["rules"]["counts"]
+    );
+    let full_rules = full["families"]["rules"]["items"].as_array().unwrap();
+    let compact_rules = compact["families"]["rules"]["items"].as_array().unwrap();
+    let omitted_rules = compact["families"]["rules"]["omitted_items"]
+        .as_u64()
+        .unwrap() as usize;
+    assert_eq!(compact_rules.len() + omitted_rules, full_rules.len());
+    assert!(omitted_rules > 0, "expected fired rules to be omitted");
+    for compact_item in compact_rules {
+        let full_item = find_full("rules", &compact_item["id"]);
         assert_eq!(compact_item["status"], full_item["status"]);
+        assert_ne!(compact_item["status"], "fired");
         assert!(compact_item.get("matched_by").is_none());
         assert!(compact_item.get("fired_by").is_none());
         assert!(compact_item.get("guard").is_none());
@@ -1918,17 +1949,22 @@ fn summary_json_compacts_witnesses_and_preserves_structure() {
         );
     }
 
-    // Requirements family: `covered_by`, `entered_by`, `undecided_by`, `truncated_by` -> counts.
-    for (full_item, compact_item) in full["families"]["requirements"]["items"]
+    // Requirements family: covered items omitted; kept items replace arrays with `*_count`.
+    assert_eq!(
+        compact["families"]["requirements"]["counts"],
+        full["families"]["requirements"]["counts"]
+    );
+    let full_reqs = full["families"]["requirements"]["items"].as_array().unwrap();
+    let compact_reqs = compact["families"]["requirements"]["items"]
         .as_array()
-        .unwrap()
-        .iter()
-        .zip(
-            compact["families"]["requirements"]["items"]
-                .as_array()
-                .unwrap(),
-        )
-    {
+        .unwrap();
+    let omitted_reqs = compact["families"]["requirements"]["omitted_items"]
+        .as_u64()
+        .unwrap() as usize;
+    assert_eq!(compact_reqs.len() + omitted_reqs, full_reqs.len());
+    for compact_item in compact_reqs {
+        let full_item = find_full("requirements", &compact_item["id"]);
+        assert_ne!(compact_item["status"], "covered");
         assert!(compact_item.get("covered_by").is_none());
         assert!(compact_item.get("entered_by").is_none());
         assert!(compact_item.get("undecided_by").is_none());
@@ -1944,18 +1980,28 @@ fn summary_json_compacts_witnesses_and_preserves_structure() {
         }
     }
 
-    // Syntax family: `binders` dropped, `reached_by` -> `reached_by_count`, `TOUCHES` removed.
+    // Syntax family: `binders` dropped, reached items omitted, kept items drop `TOUCHES` and raw
+    // `inspecting`/`building`.
+    assert_eq!(
+        compact["families"]["syntax"]["counts"],
+        full["families"]["syntax"]["counts"]
+    );
     assert!(compact["families"]["syntax"].get("binders").is_none());
-    for (full_item, compact_item) in full["families"]["syntax"]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(compact["families"]["syntax"]["items"].as_array().unwrap())
-    {
+    let full_syntax = full["families"]["syntax"]["items"].as_array().unwrap();
+    let compact_syntax = compact["families"]["syntax"]["items"].as_array().unwrap();
+    let omitted_syntax = compact["families"]["syntax"]["omitted_items"]
+        .as_u64()
+        .unwrap() as usize;
+    assert_eq!(compact_syntax.len() + omitted_syntax, full_syntax.len());
+    for compact_item in compact_syntax {
+        let full_item = find_full("syntax", &compact_item["id"]);
+        assert_ne!(compact_item["status"], "reached");
         assert!(compact_item.get("reached_by").is_none());
         assert!(compact_item.get("inspected_by").is_none());
         assert!(compact_item.get("operand_of").is_none());
         assert!(compact_item.get("built_by").is_none());
+        assert!(compact_item.get("inspecting").is_none());
+        assert!(compact_item.get("building").is_none());
         assert!(compact_item.get("uncounted").is_none());
         assert_eq!(
             compact_item["reached_by_count"],
@@ -1963,15 +2009,25 @@ fn summary_json_compacts_witnesses_and_preserves_structure() {
         );
     }
 
-    // Flips family: statuses & killers preserved, occurrence `reached_by` -> `reached_by_count`.
-    for (full_item, compact_item) in full["families"]["flips"]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(compact["families"]["flips"]["items"].as_array().unwrap())
-    {
-        assert_eq!(compact_item["id"], full_item["id"]);
+    // Flips family: distinguished/equivalent omitted, `not_generated` collapsed to counts, kept
+    // items preserve status & killer and compact occurrences.
+    assert_eq!(
+        compact["families"]["flips"]["counts"],
+        full["families"]["flips"]["counts"]
+    );
+    assert!(compact["families"]["flips"].get("not_generated").is_none());
+    assert!(compact["families"]["flips"]["not_generated_counts"].is_object());
+    let full_flips = full["families"]["flips"]["items"].as_array().unwrap();
+    let compact_flips = compact["families"]["flips"]["items"].as_array().unwrap();
+    let omitted_flips = compact["families"]["flips"]["omitted_items"]
+        .as_u64()
+        .unwrap() as usize;
+    assert_eq!(compact_flips.len() + omitted_flips, full_flips.len());
+    for compact_item in compact_flips {
+        let full_item = find_full("flips", &compact_item["id"]);
         assert_eq!(compact_item["status"], full_item["status"]);
+        assert_ne!(compact_item["status"], "distinguished");
+        assert_ne!(compact_item["status"], "equivalent");
         assert_eq!(compact_item["killer"], full_item["killer"]);
         for (full_occ, compact_occ) in full_item["occurrences"]
             .as_array()

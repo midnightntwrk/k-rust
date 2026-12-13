@@ -3,7 +3,7 @@
 //! items before [`super::derive`] names them, and their derived part.
 
 use super::{FIELD_VALUE, HEATING, PRODUCTION, REACHED, UNREACHED, WAIVED, at_of, ids, measure};
-use super::{FIRED, MATCHED, UNMATCHED, position, without};
+use super::{DELEGATED_DEPENDENCY, FIRED, MATCHED, UNMATCHED, position, without};
 use crate::results::ProgramRow;
 use kink_native::coverage::GrammarGraph;
 use kink_patch::SentenceRef;
@@ -212,7 +212,12 @@ pub(super) fn family(
     let counted = rules
         .iter()
         .filter(|rule| rule["kind"] != HEATING)
-        .filter(|rule| matches!(rule["status"].as_str(), Some(FIRED | MATCHED | UNMATCHED)))
+        .filter(|rule| {
+            matches!(
+                rule["status"].as_str(),
+                Some(FIRED | MATCHED | UNMATCHED | DELEGATED_DEPENDENCY)
+            )
+        })
         .filter_map(at_of)
         .collect::<BTreeSet<SentenceRef>>();
     let position_of = universe

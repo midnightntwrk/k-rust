@@ -264,6 +264,15 @@ pub struct FlowManifest {
     /// did ([`Self::is_claim_helper`]): `coverage` gives it the status `claim-helper` and lists
     /// no condition flip that changes it.
     pub claim_helpers: BTreeSet<(String, String)>,
+    /// Authored rule and context sentences belonging to delegated dependency packages, each by
+    /// its K module and label (bare, or `MODULE.x`), set by a front end from
+    /// `[coverage] delegate_packages` ([`Self::with_delegated_rules`]). Empty for a decoded
+    /// `FLOW.toml`.
+    pub delegated_rules: BTreeSet<(String, String)>,
+    /// Strict/seqstrict productions belonging to delegated dependency packages, each by its K
+    /// module and K label, set by a front end from `[coverage] delegate_packages`
+    /// ([`Self::with_delegated_strict_productions`]). Empty for a decoded `FLOW.toml`.
+    pub delegated_strict_productions: BTreeSet<(String, String)>,
     /// The functions of the definition's declared ends, as KORE symbols: each end's function of
     /// the configuration and its reason's. A front end that reads declared ends sets them
     /// ([`Self::with_end_functions`]); `coverage` gives an equation only they reach the status
@@ -400,6 +409,14 @@ pub struct SyntaxSelection {
     /// label, the variable as the compiled definition writes it, and the most values a run keeps
     /// of it (k-rust `collectBindings`).
     pub binders: BTreeSet<(String, String, usize)>,
+    /// Authored productions excluded from the syntax and parser-production universes (e.g. those
+    /// declared by delegated dependency packages), by K label (`klabel`). Scoping happens at the
+    /// production level rather than the sort level so own-package constructors added to a
+    /// delegated package's sort remain obligations.
+    pub excluded_productions: BTreeSet<String>,
+    /// Authored sorts whose unlabeled `[token]` productions are excluded from
+    /// `parser_productions` because the sort itself is declared by a delegated dependency package.
+    pub excluded_token_sorts: BTreeSet<String>,
 }
 
 impl SyntaxSelection {
@@ -407,14 +424,21 @@ impl SyntaxSelection {
     /// written under another selection holds other bindings.
     #[must_use]
     pub fn key_value(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut value = serde_json::json!({
             "sorts": self.sorts,
             "binders": self
                 .binders
                 .iter()
                 .map(|(axiom, variable, cap)| serde_json::json!([axiom, variable, cap]))
                 .collect::<Vec<_>>(),
-        })
+        });
+        if !self.excluded_productions.is_empty() {
+            value["excluded_productions"] = serde_json::json!(self.excluded_productions);
+        }
+        if !self.excluded_token_sorts.is_empty() {
+            value["excluded_token_sorts"] = serde_json::json!(self.excluded_token_sorts);
+        }
+        value
     }
 }
 
@@ -501,6 +525,13 @@ pub struct CoverageSection {
     /// the listing, never the universe, which is counted whatever its size: past it, the frontier
     /// items that come last are counted and not listed, with a warning (`crate::coverage`).
     pub max_obligations: NonZeroU64,
+    /// `delegate_packages`: KRS dependency Cargo package names whose coverage obligations are
+    /// delegated to those packages' own corpora, in the order written, without repeats; empty by
+    /// default. Valid only for `[spec] krs` flows.
+    pub delegate_packages: Vec<String>,
+    /// `delegate_modules`: K module names whose coverage obligations are delegated, in the order
+    /// written, without repeats; empty by default.
+    pub delegate_modules: Vec<String>,
     /// `[coverage.rule_windows]`: the rule windows family's own settings ([`DeepFamily`]).
     pub rule_windows: DeepFamily,
     /// `[coverage.syntax_paths]`: the syntax paths family's own settings ([`DeepFamily`]).
@@ -834,6 +865,8 @@ impl Default for CoverageSection {
             parser_productions: false,
             max_obligations: NonZeroU64::new(DEFAULT_MAX_OBLIGATIONS)
                 .expect("the default is positive"),
+            delegate_packages: Vec::new(),
+            delegate_modules: Vec::new(),
             rule_windows: DeepFamily::default(),
             syntax_paths: DeepFamily::default(),
             equation_windows: DeepFamily::default(),
@@ -1790,6 +1823,13 @@ impl ManifestFile {
             .map(coverage)
             .transpose()?
             .unwrap_or_default();
+        if matches!(spec, SpecDecl::K(_)) && !coverage.delegate_packages.is_empty() {
+            return Err(ManifestError::new(
+                "coverage.delegate_packages",
+                "delegate_packages requires a KRS specification ([spec] krs); for a K \
+                 specification, use [coverage] delegate_modules",
+            ));
+        }
         let mut implementations = top
             .get("implementation")
             .map(implementation::implementations)
@@ -2020,6 +2060,8 @@ impl ManifestFile {
             input_decoder: Decoder::default(),
             end_renderer: Renderer::default(),
             claim_helpers: BTreeSet::new(),
+            delegated_rules: BTreeSet::new(),
+            delegated_strict_productions: BTreeSet::new(),
             end_functions,
             config_default_functions: BTreeSet::new(),
             ends: self.ends,
@@ -2679,6 +2721,28 @@ impl FlowManifest {
         self
     }
 
+    /// This manifest with `rules` as its delegated dependency rule/context sentences
+    /// ([`Self::delegated_rules`]), each a `(module, label)`.
+    #[must_use]
+    pub fn with_delegated_rules(
+        mut self,
+        rules: impl IntoIterator<Item = (String, String)>,
+    ) -> Self {
+        self.delegated_rules = rules.into_iter().collect();
+        self
+    }
+
+    /// This manifest with `productions` as its delegated dependency strict/seqstrict productions
+    /// ([`Self::delegated_strict_productions`]), each a `(module, klabel)`.
+    #[must_use]
+    pub fn with_delegated_strict_productions(
+        mut self,
+        productions: impl IntoIterator<Item = (String, String)>,
+    ) -> Self {
+        self.delegated_strict_productions = productions.into_iter().collect();
+        self
+    }
+
     /// This manifest with `functions` (KORE symbols) as the functions of its definition's declared
     /// ends ([`Self::end_functions`]).
     #[must_use]
@@ -2777,6 +2841,74 @@ impl FlowManifest {
         self.claim_helpers
             .iter()
             .any(|(helper_module, helper)| helper_module == module && own(helper) == wanted)
+    }
+
+    /// Whether K module `module` is delegated via `[coverage] delegate_modules`.
+    #[must_use]
+    pub fn is_delegated_module(&self, module: &str) -> bool {
+        self.coverage
+            .delegate_modules
+            .iter()
+            .any(|delegated| delegated == module)
+    }
+
+    /// Whether the rule or context sentence of K module `module` labelled `label` is delegated
+    /// via `[coverage] delegate_modules` or `[coverage] delegate_packages`
+    /// ([`Self::delegated_rules`]). Uses the same bare/module-qualified matching as
+    /// [`Self::is_claim_helper`].
+    #[must_use]
+    pub fn is_delegated_rule(&self, module: &str, label: &str) -> bool {
+        if self.is_delegated_module(module) {
+            return true;
+        }
+        let own = |label: &'_ str| -> String {
+            label
+                .strip_prefix(module)
+                .and_then(|rest| rest.strip_prefix('.'))
+                .unwrap_or(label)
+                .to_owned()
+        };
+        let wanted = own(label);
+        self.delegated_rules
+            .iter()
+            .any(|(delegated_module, delegated)| {
+                delegated_module == module && own(delegated) == wanted
+            })
+    }
+
+    /// Whether the strict/seqstrict production of K module `module` with K label `klabel` is
+    /// delegated via `[coverage] delegate_modules` or `[coverage] delegate_packages`
+    /// ([`Self::delegated_strict_productions`]).
+    #[must_use]
+    pub fn is_delegated_strict_production(&self, module: &str, klabel: &str) -> bool {
+        self.is_delegated_module(module)
+            || self
+                .delegated_strict_productions
+                .iter()
+                .any(|(delegated_module, delegated_label)| {
+                    delegated_module == module && delegated_label == klabel
+                })
+    }
+
+    /// The syntax-selection component of the baseline result cache key: [`SyntaxSelection::key_value`]
+    /// when a front end set [`Self::syntax`], extended with `delegate_modules` when non-empty so
+    /// module-level delegation also invalidates cached binding sets. `None` when neither is set,
+    /// keeping existing cache keys byte-identical.
+    #[must_use]
+    pub fn syntax_key_value(&self) -> Option<serde_json::Value> {
+        let has_modules = !self.coverage.delegate_modules.is_empty();
+        match (&self.syntax, has_modules) {
+            (None, false) => None,
+            (Some(selection), false) => Some(selection.key_value()),
+            (Some(selection), true) => {
+                let mut value = selection.key_value();
+                value["delegate_modules"] = serde_json::json!(self.coverage.delegate_modules);
+                Some(value)
+            }
+            (None, true) => Some(serde_json::json!({
+                "delegate_modules": self.coverage.delegate_modules,
+            })),
+        }
     }
 
     /// This manifest with `syntax` as its reading of the syntax family ([`Self::syntax`]): the
@@ -3206,6 +3338,8 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
             "mcdc",
             "parser_productions",
             "max_obligations",
+            "delegate_packages",
+            "delegate_modules",
             "invariant",
             "pending",
             "rule_windows",
@@ -3267,6 +3401,37 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         }
     }
     let mcdc = if all { Mcdc::All } else { Mcdc::Rules(mcdc) };
+    let unique_names = |field: &str, what: &str| -> Result<Vec<String>, ManifestError> {
+        let key = join("coverage", field);
+        let Some(value) = section.get(field) else {
+            return Ok(Vec::new());
+        };
+        let Some(entries) = value.as_array() else {
+            return Err(ManifestError::new(
+                &key,
+                format!("expected an array of {what}s"),
+            ));
+        };
+        let mut names = Vec::with_capacity(entries.len());
+        for (index, entry) in entries.iter().enumerate() {
+            let name = match entry {
+                Value::String(name) if !name.trim().is_empty() => name.clone(),
+                _ => {
+                    return Err(ManifestError::new(
+                        &key,
+                        format!("entry {index} is not a nonempty string: name a {what}"),
+                    ));
+                }
+            };
+            if names.contains(&name) {
+                return Err(ManifestError::new(&key, format!("names `{name}` twice")));
+            }
+            names.push(name);
+        }
+        Ok(names)
+    };
+    let delegate_packages = unique_names("delegate_packages", "package name")?;
+    let delegate_modules = unique_names("delegate_modules", "K module name")?;
     let invariants = section
         .get("invariant")
         .map(invariants)
@@ -3334,6 +3499,8 @@ fn coverage(value: &Value) -> Result<CoverageSection, ManifestError> {
         mcdc,
         parser_productions,
         max_obligations,
+        delegate_packages,
+        delegate_modules,
         rule_windows,
         syntax_paths,
         equation_windows,

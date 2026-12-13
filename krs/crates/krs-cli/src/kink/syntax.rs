@@ -146,11 +146,19 @@ const COUNTED: [&str; 3] = [
 pub(crate) struct KrsSyntax {
     /// The authored sorts, by K name.
     sorts: BTreeSet<String>,
-    /// Each authored production's Rust name and position, by its K label.
+    /// Authored Cargo packages declaring each authored sort, by K sort name (used to exclude
+    /// unlabeled `[token]` productions whose sort is owned exclusively by delegated packages).
+    sort_packages: BTreeMap<String, BTreeSet<String>>,
+    /// Authored Cargo packages declaring each non-framework production, by K label (used to
+    /// exclude delegated packages' productions at the production level rather than the sort level).
+    production_packages: BTreeMap<String, BTreeSet<String>>,
+    /// Each authored production's Rust name, package, and position, by its K label.
     productions: BTreeMap<String, Value>,
-    /// Each strict production's Rust name and position and the field of each of its
+    /// Each strict production's Rust name, package, position, and the field of each of its
     /// nonterminals in order, by its K label ([`Self::name_heating`]).
     strict: BTreeMap<String, (Value, Vec<String>)>,
+    /// Each strict/seqstrict production's `(K module, K label, Cargo package)`.
+    strict_origins: Vec<(String, String, Option<String>)>,
     /// Every template of a rule or equation, in emission order.
     templates: Vec<Template>,
 }
@@ -164,6 +172,8 @@ struct Template {
     stored: String,
     /// The KRS item of the sentence, as rules are named.
     rule: Option<String>,
+    /// The Cargo package that authored the rule/equation containing this template.
+    package: Option<String>,
     /// The binder as the compiled definition writes it (`VarOp`).
     variable: String,
     literal: Option<String>,
@@ -203,6 +213,10 @@ struct Field {
 impl KrsSyntax {
     /// The syntax family of `emitted`, whose guards `names` reads, positioning declarations in
     /// the source `sources` reads.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "single pass over emitted modules collecting sorts, productions, strictness, and templates"
+    )]
     pub(crate) fn new(
         emitted: &EmittedDefinition,
         names: &GuardNames,
@@ -210,59 +224,87 @@ impl KrsSyntax {
     ) -> Self {
         let definition = &emitted.ir;
         let mut sorts = BTreeSet::new();
+        let mut sort_packages = BTreeMap::<String, BTreeSet<String>>::new();
+        let mut production_packages = BTreeMap::<String, BTreeSet<String>>::new();
         let mut productions = BTreeMap::new();
         let mut strict = BTreeMap::new();
+        let mut strict_origins = Vec::new();
         let text = sources.clone();
         let mut origins =
             krs_exec::Origins::new(Some(Box::new(move |file| text.source_text(file))));
         for module in definition.modules() {
+            let module_name = module.id().as_str();
             for sentence in module.sentences() {
+                let package = sentence_package(sentence.origin());
                 if let DefinitionSentence::Production(production) = sentence
                     && production.attributes().iter().any(|attribute| {
                         matches!(attribute, krs_ir::ProductionAttribute::Strictness { .. })
                     })
-                    && let Some(path) = krs_exec::item_spelling(definition, sentence.origin())
                 {
-                    let span = origins.span(sentence.origin());
-                    let fields = production
-                        .items()
-                        .iter()
-                        .filter_map(|item| match item.kind() {
-                            krs_ir::GrammarProductionItemKind::NonTerminal { field, .. } => {
-                                Some(field.as_str().to_owned())
-                            }
-                            _ => None,
-                        })
-                        .collect();
-                    strict.insert(
-                        production.symbol().emitted_name().to_owned(),
-                        (
-                            json!({
-                                "item": path,
-                                "file": span.as_ref().map(|span| span.file.clone()),
-                                "line": span.as_ref().and_then(|span| span.line),
-                                "column": span.as_ref().and_then(|span| span.column),
-                            }),
-                            fields,
-                        ),
-                    );
+                    let klabel = production.symbol().emitted_name().to_owned();
+                    strict_origins.push((module_name.to_owned(), klabel.clone(), package.clone()));
+                    if let Some(path) = krs_exec::item_spelling(definition, sentence.origin()) {
+                        let span = origins.span(sentence.origin());
+                        let fields = production
+                            .items()
+                            .iter()
+                            .filter_map(|item| match item.kind() {
+                                krs_ir::GrammarProductionItemKind::NonTerminal {
+                                    field, ..
+                                } => Some(field.as_str().to_owned()),
+                                _ => None,
+                            })
+                            .collect();
+                        strict.insert(
+                            klabel,
+                            (
+                                json!({
+                                    "item": path,
+                                    "package": package,
+                                    "file": span.as_ref().map(|span| span.file.clone()),
+                                    "line": span.as_ref().and_then(|span| span.line),
+                                    "column": span.as_ref().and_then(|span| span.column),
+                                }),
+                                fields,
+                            ),
+                        );
+                    }
                 }
                 match sentence {
                     DefinitionSentence::SyntaxSort(sort) if authored(sentence, sort.symbol()) => {
-                        sorts.insert(sort.symbol().emitted_name().to_owned());
+                        let sort_name = sort.symbol().emitted_name().to_owned();
+                        if let Some(pkg) = &package {
+                            sort_packages
+                                .entry(sort_name.clone())
+                                .or_default()
+                                .insert(pkg.clone());
+                        }
+                        sorts.insert(sort_name);
                     }
-                    DefinitionSentence::Production(production)
-                        if authored(sentence, production.symbol()) =>
-                    {
+                    DefinitionSentence::Production(production) => {
+                        let non_framework = sentence.item().is_none_or(|item| {
+                            item.package().k_namespace() != FRAMEWORK_NAMESPACE
+                        });
+                        let klabel = production.symbol().emitted_name().to_owned();
+                        if non_framework && let Some(pkg) = &package {
+                            production_packages
+                                .entry(klabel.clone())
+                                .or_default()
+                                .insert(pkg.clone());
+                        }
+                        if !authored(sentence, production.symbol()) {
+                            continue;
+                        }
                         let Some(path) = krs_exec::item_spelling(definition, sentence.origin())
                         else {
                             continue;
                         };
                         let span = origins.span(sentence.origin());
                         productions.insert(
-                            production.symbol().emitted_name().to_owned(),
+                            klabel,
                             json!({
                                 "item": path,
+                                "package": package,
                                 "file": span.as_ref().map(|span| span.file.clone()),
                                 "line": span.as_ref().and_then(|span| span.line),
                                 "column": span.as_ref().and_then(|span| span.column),
@@ -285,6 +327,7 @@ impl KrsSyntax {
                     label: rule.label.clone(),
                     stored,
                     rule: rule.item.clone(),
+                    package: rule.package.clone(),
                     variable: k_rust::kast::identifier::encode_variable(
                         &site.variable,
                         k_rust::kore::ast::VariableKind::Element,
@@ -299,8 +342,11 @@ impl KrsSyntax {
         }
         Self {
             sorts,
+            sort_packages,
+            production_packages,
             productions,
             strict,
+            strict_origins,
             templates,
         }
     }
@@ -345,15 +391,47 @@ impl KrsSyntax {
         }
     }
 
-    /// kink-flow's reading of the syntax family: the authored sorts, and each enumerated
-    /// template's binder, selected by its sentence's label as the loaded definition stores it and
-    /// capped at its domain's size.
-    pub(crate) fn selection(&self) -> kink_flow::manifest::SyntaxSelection {
+    /// kink-flow's reading of the syntax family: the authored sorts, productions excluded by
+    /// `delegated_packages` (scoped at the production level so extension constructors on a
+    /// delegated package's sort stay in scope), and each enumerated template's binder (omitting
+    /// templates authored by delegated packages so baseline runs record no binders for them).
+    pub(crate) fn selection(
+        &self,
+        delegated_packages: &BTreeSet<String>,
+    ) -> kink_flow::manifest::SyntaxSelection {
+        let excluded_productions = if delegated_packages.is_empty() {
+            BTreeSet::new()
+        } else {
+            self.production_packages
+                .iter()
+                .filter(|(_, pkgs)| {
+                    !pkgs.is_empty() && pkgs.iter().all(|pkg| delegated_packages.contains(pkg))
+                })
+                .map(|(klabel, _)| klabel.clone())
+                .collect()
+        };
+        let excluded_token_sorts = if delegated_packages.is_empty() {
+            BTreeSet::new()
+        } else {
+            self.sort_packages
+                .iter()
+                .filter(|(_, pkgs)| {
+                    !pkgs.is_empty() && pkgs.iter().all(|pkg| delegated_packages.contains(pkg))
+                })
+                .map(|(sort, _)| sort.clone())
+                .collect()
+        };
         kink_flow::manifest::SyntaxSelection {
             sorts: self.sorts.clone(),
             binders: self
                 .templates
                 .iter()
+                .filter(|template| {
+                    !template
+                        .package
+                        .as_deref()
+                        .is_some_and(|pkg| delegated_packages.contains(pkg))
+                })
                 .filter_map(|template| {
                     // A template without a field has no value to record.
                     let layout = template
@@ -368,7 +446,28 @@ impl KrsSyntax {
                     ))
                 })
                 .collect(),
+            excluded_productions,
+            excluded_token_sorts,
         }
+    }
+
+    /// Strict/seqstrict productions `(K module, K label)` authored by any package in
+    /// `delegated_packages`, for [`kink_flow::FlowManifest::with_delegated_strict_productions`].
+    pub(crate) fn delegated_strict_productions(
+        &self,
+        delegated_packages: &BTreeSet<String>,
+    ) -> Vec<(String, String)> {
+        if delegated_packages.is_empty() {
+            return Vec::new();
+        }
+        self.strict_origins
+            .iter()
+            .filter(|(_, _, pkg)| {
+                pkg.as_deref()
+                    .is_some_and(|pkg| delegated_packages.contains(pkg))
+            })
+            .map(|(module, klabel, _)| (module.clone(), klabel.clone()))
+            .collect()
     }
 
     /// Name the syntax family of the `coverage` document `document` (module documentation): each
@@ -806,6 +905,26 @@ fn joint_programs<'b>(
         }
     }
     by_values
+}
+
+/// Cargo package name that authored `origin`, preferring the first authored source range
+/// (matching `krs_compiler::SentenceSources`) and falling back to item provenance frames.
+pub(crate) fn sentence_package(origin: &krs_ir::NodeOrigin) -> Option<String> {
+    if let Some(range) = krs_ir_levels::place::authored_range(origin) {
+        return Some(range.file.package().cargo_name().to_owned());
+    }
+    origin.origin().frames().iter().find_map(|frame| match frame {
+        krs_ir::OriginFrame::Ranged { item, range, .. } => Some(
+            item.as_ref()
+                .map_or_else(|| range.file.package(), krs_ir::StableItemId::package)
+                .cargo_name()
+                .to_owned(),
+        ),
+        krs_ir::OriginFrame::Transformation { item, .. } => {
+            item.as_ref().map(|item| item.package().cargo_name().to_owned())
+        }
+        krs_ir::OriginFrame::Inserted { .. } | krs_ir::OriginFrame::AuthoredItem { .. } => None,
+    })
 }
 
 /// Whether `symbol`, of the syntax sentence `sentence`, is authored (module documentation,

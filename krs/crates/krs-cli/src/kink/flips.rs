@@ -361,12 +361,11 @@ impl FlipPlan {
                 })
                 .collect::<Vec<_>>();
             for (flip_index, flip) in family.obligations.iter().enumerate() {
-                if let Some(not) = claim_helper_flip(family, flip, &labels, &rules, manifest) {
-                    plan.not_generated.push(not);
-                    continue;
-                }
-                if let Some(not) =
-                    open_function_flip(pre_derivation, family, flip, &labels, &fallbacks)
+                if let Some(not) = claim_helper_flip(family, flip, &labels, &rules, manifest)
+                    .or_else(|| delegated_flip(family, flip, &labels, &rules, manifest))
+                    .or_else(|| {
+                        open_function_flip(pre_derivation, family, flip, &labels, &fallbacks)
+                    })
                 {
                     plan.not_generated.push(not);
                     continue;
@@ -645,6 +644,57 @@ fn claim_helper_flip(
             "`{}` changes only claim helpers ({}{function}, which only claims apply): no coverage \
              family counts a claim helper, so the flip is no obligation and is neither spelled \
              nor judged",
+            flip.id,
+            sentences
+                .iter()
+                .map(|label| format!("`{label}`"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
+        sentences,
+        pair: None,
+    })
+}
+
+/// A flip that changes only sentences delegated by `manifest`'s `[coverage] delegate_packages` or
+/// `delegate_modules` is not generated.
+fn delegated_flip(
+    family: &GuardFamily,
+    flip: &Flip,
+    labels: &[String],
+    rules: &[Option<&EmittedRule>],
+    manifest: &FlowManifest,
+) -> Option<FlipNotGenerated> {
+    let edited = flip
+        .sentences
+        .iter()
+        .map(|sentence| rules[*sentence].map(|rule| (rule.module.as_str(), rule.label.as_str())))
+        .collect::<Vec<_>>();
+    if edited.is_empty()
+        || !edited.iter().all(|sentence| {
+            sentence.is_some_and(|(module, label)| manifest.is_delegated_rule(module, label))
+        })
+    {
+        return None;
+    }
+    let sentences = flip
+        .sentences
+        .iter()
+        .map(|sentence| labels[*sentence].clone())
+        .collect::<Vec<_>>();
+    let function = match &family.kind {
+        FamilyKind::Equations { function, .. } => {
+            format!(", equations of `{}`", function.item_name())
+        }
+        FamilyKind::Rules { .. } => String::new(),
+    };
+    Some(FlipNotGenerated {
+        reason: kink_flow::coverage::DELEGATED_DEPENDENCY,
+        id: Some(flip.id.clone()),
+        atom: Some(FlipAtom::of(&family.atoms[flip.atom].kind)),
+        detail: format!(
+            "`{}` changes only delegated dependency rules ({}{function}): delegated dependency \
+             rules are no obligations here, so the flip is neither spelled nor judged",
             flip.id,
             sentences
                 .iter()

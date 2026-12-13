@@ -745,6 +745,18 @@ fn coverage(text: &mut String, document: &Value) {
         if settings["parser_productions"] == true {
             line(text, "parser_productions", "true");
         }
+        for key in ["delegate_packages", "delegate_modules"] {
+            let delegated = settings[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect::<Vec<_>>();
+            if !delegated.is_empty() {
+                line(text, key, &strings(&delegated));
+            }
+        }
         // Each deep family the document computed: its depth and scope decide its universe, and
         // its bound which open items its `open` lists, so a lock names all three.
         for family in ["rule_windows", "syntax_paths", "equation_windows"] {

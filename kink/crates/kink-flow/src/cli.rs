@@ -758,8 +758,9 @@ const COVERAGE_OPTIONS: &[VerbOption] = &[
     CACHE,
     option(
         "--output json|summary-json|text|verdicts",
-        "print the JSON document (default), compact JSON omitting per-item program-ID arrays, a \
-         summary with one line per open target, or the deterministic verdicts rendering",
+        "print the JSON document (default), compact JSON omitting covered/non-obligation items, \
+         clean programs, and witness arrays, a summary with one line per open target, or the \
+         deterministic verdicts rendering",
     ),
 ];
 

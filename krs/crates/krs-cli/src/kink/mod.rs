@@ -154,7 +154,7 @@ mod stop;
 mod syntax;
 mod traces;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -381,6 +381,10 @@ pub fn condition_flips(
 ///
 /// As [`condition_flips`].
 #[doc(hidden)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "linear setup pipeline for standalone condition-flip reading"
+)]
 pub fn condition_flips_reading(
     request: &KinkRequest,
     target_directory: Option<&Path>,
@@ -452,8 +456,22 @@ pub fn condition_flips_reading(
     }
     // The flips skip a family with a claim helper, which they ask of the manifest as every
     // coverage family does.
+    let dependency_packages =
+        active_dependency_packages(&planned.dependency_package_names(), &emitted, &selected.package);
     let manifest = match declared.bind(Some(bound_spec(&emitted))) {
-        Ok(manifest) => manifest.with_claim_helpers(claim_helpers(&emitted)),
+        Ok(manifest) => {
+            let delegated = match validated_delegated_packages(
+                &manifest,
+                &selected.package,
+                &dependency_packages,
+            ) {
+                Ok(delegated) => delegated,
+                Err(error) => return Err(refuse(outcome, error.to_string())),
+            };
+            manifest
+                .with_claim_helpers(claim_helpers(&emitted))
+                .with_delegated_rules(delegated_rules(&emitted, &delegated))
+        }
         Err(error) => return Err(refuse(outcome, error.to_string())),
     };
     let loaded =
@@ -687,6 +705,8 @@ fn flow_command(
         }
     };
     let name = paths.selected.name();
+    let root_package = paths.selected.package.clone();
+    let planned_dependencies = planned.dependency_package_names();
     // `report` prints the stored run document, which needs nothing the build makes: no package is
     // built, and nothing is lowered or emitted.
     if let FlowCommand::Report { options, .. } = &command {
@@ -776,11 +796,15 @@ fn flow_command(
         emit::shown_path(&lock, paths.root),
     );
     let layout_patterns = layout_files(corpus, Verb::Run, !declared.patterns.is_empty()).patterns;
+    let dependency_packages =
+        active_dependency_packages(&planned_dependencies, &emitted, &root_package);
     run_flow(
         command,
         declared,
         Built {
             emitted: &emitted,
+            root_package: &root_package,
+            dependency_packages: &dependency_packages,
             lowering,
             hook_modules,
             observers,
@@ -1128,6 +1152,8 @@ impl LoweringSource {
 /// packages, each prepared when kink-flow first asks for its patterns ([`patterns`]).
 struct Built<'a> {
     emitted: &'a EmittedDefinition,
+    root_package: &'a str,
+    dependency_packages: &'a BTreeSet<String>,
     lowering: LoweringSource,
     /// The package's hook modules ([`HookModules`]).
     hook_modules: HookModules,
@@ -1158,6 +1184,8 @@ fn run_flow(
 ) -> KinkOutcome {
     let Built {
         emitted,
+        root_package,
+        dependency_packages,
         mut lowering,
         hook_modules,
         observers,
@@ -1175,6 +1203,8 @@ fn run_flow(
         declared,
         Bound {
             emitted,
+            root_package,
+            dependency_packages,
             hook_modules,
             observers,
             syntax: &syntax,
@@ -1626,6 +1656,8 @@ fn bound_manifest(
 ) -> Result<(kink_flow::FlowManifest, BoundNames, Resolvers), Value> {
     let Bound {
         emitted,
+        root_package,
+        dependency_packages,
         hook_modules,
         observers,
         syntax,
@@ -1638,6 +1670,9 @@ fn bound_manifest(
         .bind(Some(bound_spec(emitted)))
         .map_err(|error| command.manifest_refused(&error))?
         .with_hook_modules(hook_modules.flow);
+    let delegated_packages =
+        validated_delegated_packages(&manifest, root_package, dependency_packages)
+            .map_err(|error| command.manifest_refused(&error))?;
     let names = cells::CellNames::of(&emitted.ir);
     let (manifest, readings) = cells::bind(manifest, &names)
         .map_err(|unbound| refused(command, "result", unbound.reason, &unbound.detail))?;
@@ -1659,7 +1694,9 @@ fn bound_manifest(
         sources,
     );
     let manifest = manifest
-        .with_syntax(syntax.selection())
+        .with_delegated_rules(delegated_rules(emitted, &delegated_packages))
+        .with_delegated_strict_productions(syntax.delegated_strict_productions(&delegated_packages))
+        .with_syntax(syntax.selection(&delegated_packages))
         .map_err(|error| command.manifest_refused(&error))?;
     let (manifest, stop_items) = stop::bind(manifest, &decoder, &observers, &emitted.ir)
         .map_err(|unbound| refused(command, "stop", unbound.reason, &unbound.detail))?;
@@ -1712,6 +1749,8 @@ fn bound_manifest(
 /// packages.
 struct Bound<'a> {
     emitted: &'a EmittedDefinition,
+    root_package: &'a str,
+    dependency_packages: &'a BTreeSet<String>,
     hook_modules: HookModules,
     observers: render::Observers,
     syntax: &'a syntax::KrsSyntax,
@@ -1926,6 +1965,94 @@ fn claim_helpers(emitted: &EmittedDefinition) -> impl Iterator<Item = (String, S
         .rules
         .iter()
         .filter(|rule| rule.claim_helper)
+        .map(|rule| (rule.module.clone(), rule.label.clone()))
+}
+
+/// Non-root Cargo package names present in the active definition's dependency graph: non-root
+/// facets from the collector plan union any non-root, non-framework package that authored a rule
+/// or sentence in `emitted`.
+fn active_dependency_packages(
+    planned: &BTreeSet<String>,
+    emitted: &EmittedDefinition,
+    root_package: &str,
+) -> BTreeSet<String> {
+    let mut packages = planned.clone();
+    for rule in &emitted.rules {
+        if let Some(pkg) = &rule.package {
+            packages.insert(pkg.clone());
+        }
+    }
+    for module in emitted.ir.modules() {
+        for sentence in module.sentences() {
+            let is_framework = sentence
+                .item()
+                .is_some_and(|item| item.package().k_namespace() == "KRS-FRAMEWORK");
+            if !is_framework
+                && let Some(pkg) = syntax::sentence_package(sentence.origin())
+            {
+                packages.insert(pkg);
+            }
+        }
+    }
+    packages.remove(root_package);
+    packages
+}
+
+/// Strictly validate `[coverage] delegate_packages` against the active definition: reject naming
+/// the root package itself or any package not present in `dependency_packages`.
+fn validated_delegated_packages(
+    manifest: &kink_flow::FlowManifest,
+    root_package: &str,
+    dependency_packages: &BTreeSet<String>,
+) -> Result<BTreeSet<String>, ManifestError> {
+    let mut delegated = BTreeSet::new();
+    for pkg in &manifest.coverage.delegate_packages {
+        if pkg == root_package {
+            return Err(ManifestError::new(
+                "coverage.delegate_packages",
+                format!("cannot delegate the root package `{pkg}` itself"),
+            ));
+        }
+        if !dependency_packages.contains(pkg) {
+            let detail = if dependency_packages.is_empty() {
+                format!(
+                    "unknown dependency package `{pkg}`: the active definition has no dependency \
+                     packages"
+                )
+            } else {
+                let known = dependency_packages
+                    .iter()
+                    .map(|name| format!("`{name}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!(
+                    "unknown dependency package `{pkg}`: not present in the active definition's \
+                     dependency graph (dependencies: {known})"
+                )
+            };
+            return Err(ManifestError::new("coverage.delegate_packages", detail));
+        }
+        delegated.insert(pkg.clone());
+    }
+    Ok(delegated)
+}
+
+/// Authored rule and context sentences `(K module, label)` of `emitted` whose owning Cargo
+/// package is in `delegated_packages`, matching [`claim_helpers`]. Ownership is the sentence's
+/// authored package (`rule.package`), never the head function's package, so an own-package
+/// extension equation on a delegated package's function stays in scope.
+fn delegated_rules<'a>(
+    emitted: &'a EmittedDefinition,
+    delegated_packages: &'a BTreeSet<String>,
+) -> impl Iterator<Item = (String, String)> + 'a {
+    emitted
+        .rules
+        .iter()
+        .filter(|rule| {
+            rule.package
+                .as_deref()
+                .is_some_and(|pkg| delegated_packages.contains(pkg))
+        })
         .map(|rule| (rule.module.clone(), rule.label.clone()))
 }
 

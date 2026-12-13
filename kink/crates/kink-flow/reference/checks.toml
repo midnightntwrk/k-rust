@@ -100,7 +100,7 @@ member = "families.<family>.items[].status"
 stake = { coverage = "measured" }
 rename = false
 words = { fired = "holds", matched = "holds", covered = "holds", reached = "holds", unmatched = "does-not-hold", open = "does-not-hold", unreached = "does-not-hold", undecided = "inconclusive", waived = "waived" }
-not_run = { out-of-scope = 0, claim-helper = 0, invariant = 0, declared-end = 0, no-coverage-signal = 0 }
+not_run = { out-of-scope = 0, claim-helper = 0, invariant = 0, declared-end = 0, delegated-dependency = 0, no-coverage-signal = 0 }
 note = "matched: matched, not fired. waived: waived by [[waiver]] check = \"obligation\", whose reason is its own check (waiver-argument). A not-run word here is no obligation."
 
 [[check]]
