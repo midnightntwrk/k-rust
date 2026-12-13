@@ -370,7 +370,6 @@ interface Binding extends BoundaryBinding {
   parseKast(source: string): { kast: Kast };
   parseKore(source: string): { kore: KoreDocument };
   printKore(kore: KoreDocument): string;
-  replaceKoreAttributes(text: string, edits: { module: string; index: number; attributes: unknown[] }[]): string;
   freeVariables(pattern: unknown): unknown[];
   endShapeViolation(sort: KoreSort, finals: KoreDocument[]): ShapeViolation | null;
 }
@@ -2441,6 +2440,34 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     process.stdout.write(`skipped: the finals fixtures of ${ENDS_AGREE.split(" by ")[0]} (they need --binding and --definition)\n`);
     return { failed, cases };
   }
+  // R13A-05/07. Absence of a schematic reason alone would let an unjudged
+  // verdict pass, admitting a ticket. Each twin states a real schematic pair.
+  for (const id of ["c9270-boundary3-claim", "c9271-boundary3-payload"]) {
+    const dir = `${CONTROLS_DIR}/${id}`;
+    const text = read(`${dir}/${id}.kore`);
+    const start = read(`${dir}/start.kore`);
+    const original = boundaryOf(run.binding, text, "MAIN", start);
+    report(original.verdict === "inside", `${id} owes its end`, original.verdict, "inside");
+    const pairs = run.binding.KoreDefinition.parse(text).sentences({ kind: "Axiom", attribute: "subsort" });
+    const twin = run.binding.replaceKoreAttributes(text, pairs.map(({ module, index, sentence }) => ({
+      module, index, attributes: (sentence as { attributes: KorePattern[] }).attributes
+        .filter((a) => a.name !== "simplification")
+        .map((a) => a.name === "subsort" ? { ...a, args: [] } : a),
+    })));
+    const actual = boundaryOf(run.binding, twin, "MAIN", start);
+    report(actual.verdict === "outside" && actual.reasons.some((r) => r.kind === "schematic-subsort"),
+      `${id} with a schematic pair`, actual.verdict, "outside with schematic-subsort");
+  }
+  // The ground pair on c7135's claim must also be absent from the closure.
+  // Dropping only the missing-sentence diagnostic would conceal this use.
+  {
+    const id = "c7135-readord3-claim-subsort-no-link";
+    const dir = `${CONTROLS_DIR}/${id}`;
+    const actual = boundaryOf(run.binding, read(`${dir}/${id}.kore`), "C7135-READORD3-CLAIM-SUBSORT-NO-LINK", read(`${dir}/start.kore`));
+    const kinds = actual.reasons.map((r) => r.kind);
+    report(actual.verdict === "unjudged" && kinds.includes("injection-off-relation") && !kinds.includes("subsort-axiom-not-injection"),
+      id, `${actual.verdict}: ${kinds.join(", ")}`, "unjudged with injection-off-relation");
+  }
   // c8110 states the pair by attribute alone. In c8113, removing the
   // attributes leaves the one-value sentence. Neither route needs a value run.
   for (const [id, attributeOnly] of [["c8110-naming4-unit-void", true], ["c8113-naming4-overload-cycle", false]] as const) {
@@ -2449,12 +2476,17 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     const start = read(`${dir}/start.kore`);
     const pairs = run.binding.KoreDefinition.parse(text).sentences({ kind: "Axiom", attribute: "subsort" });
     const without = run.binding.replaceKoreAttributes(text, pairs.map(({ module, index }) => ({ module, index, attributes: [] })));
+    const payload = run.binding.replaceKoreAttributes(text, pairs.map(({ module, index, sentence }) => ({
+      module, index, attributes: (sentence as { attributes: KorePattern[] }).attributes
+        .map((a) => a.name === "subsort" ? { ...a, args: [{ tag: "String", value: "note" }] } : a),
+    })));
     const claims = run.binding.replaceKoreAttributes(text, pairs.map(({ module, index, sentence }) => ({
       module, index, attributes: [...(sentence as { attributes: unknown[] }).attributes,
         { tag: "App", name: "simplification", sorts: [], args: [] }],
     })));
     for (const [source, label, want] of [
-      [text, "as written", true], [without, "without attributes", !attributeOnly], [claims, "on claims", false],
+      [text, "as written", true], [without, "without attributes", !attributeOnly],
+      [payload, "with a payload", !attributeOnly], [claims, "on claims", false],
     ] as const) {
       const verdict = boundaryOf(run.binding, source, "M", start);
       const got = verdict.verdict === "outside" && verdict.reasons.some((r) => r.kind === "schematic-subsort");

@@ -1,0 +1,19 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c9271-boundary3-payload.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   R13A-07. The subsort convention requires an empty argument list (kk:t399 (4)).
+#   The annotation carries a string, and the axiom states only top at each sort (kk:t745, Q71).
+#   No injection occurs in the step. The ground start is inside and owes the same end as c9134.
+#   True equals true, so the ensures holds and the result is 1 intersected with the whole carrier (kk:t746, kk:t05, kk:t745).
+#   Only 0 can step and it steps exactly to 1, hence 1 alone is final from 0 (kk:t405, kk:t02, kk:t06).
+
+[inputs]
+DEF = { "$file" = "c9271-boundary3-payload.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "MAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\"))))" } }]

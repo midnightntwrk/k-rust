@@ -1,0 +1,11 @@
+module = "MAIN"
+argument = '''
+R13A-05. The simplification axiom is a claim (kk:t217 (4), Q65).
+Its attribute therefore contributes no pair to the theory (kk:t399 (4), Q72).
+The ground start is inside and owes the same end as c9134.
+The ensures holds by reflexivity, and intersecting 1 with the whole carrier leaves 1 (kk:t05, kk:t746, kk:t745).
+The sole rule takes 0 to 1, a distinct integer to which no rule applies (kk:t405, kk:t02, kk:t06).
+'''
+
+[[end]]
+finals = ['\dv{SortN{}}("1")']
