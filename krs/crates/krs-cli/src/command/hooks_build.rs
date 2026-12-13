@@ -42,7 +42,10 @@
 
 use super::CommandError;
 use crate::metadata::CargoMetadata;
-use crate::plan::{CollectorPlan, ResolvedHooks, valid_identifier_segment};
+use crate::plan::{
+    CollectorPlan, CollectorRuntime, ResolvedHooks, RuntimePatches, extract_runtime_patches,
+    render_patch_sections, valid_identifier_segment,
+};
 use krs_ir::measure::Measurement;
 use krs_ir_levels::{DefinitionIr, DefinitionSentence};
 use sha2::{Digest, Sha256};
@@ -174,7 +177,13 @@ pub(super) fn build_hook_modules(
                         "the definition names hooks of the namespace `{namespace}`, which no selected package's hooks crate serves"
                     ))
                 })?;
-                let source = ModuleSource::of(hooks, served, seed_lock.as_deref())?;
+                let source = ModuleSource::of(
+                    hooks,
+                    served,
+                    seed_lock.as_deref(),
+                    metadata,
+                    plan.runtime(),
+                )?;
                 let directory = target.join("krs").join("hook-modules").join(namespace);
                 source.build(&directory)
             })
@@ -251,6 +260,12 @@ struct ModuleSource<'a> {
     entries: &'a BTreeMap<String, String>,
     /// The lock file the wrapper's is seeded from, when the package's workspace has one.
     seed_lock: Option<&'a Path>,
+    /// `[patch.*]` tables redirecting external `k-rust` workspace crate edges onto the installed
+    /// KRS checkout.
+    patches: RuntimePatches,
+    /// Crate names that may resolve to local path (`source = None`) in `wrapper/Cargo.lock` while
+    /// having a non-path source in the workspace seed `Cargo.lock`.
+    patched_to_path: BTreeSet<String>,
 }
 
 impl<'a> ModuleSource<'a> {
@@ -259,6 +274,8 @@ impl<'a> ModuleSource<'a> {
         hooks: &'a ResolvedHooks,
         served: &'a NamespaceEntries,
         seed_lock: Option<&'a Path>,
+        metadata: &CargoMetadata,
+        runtime: Option<&'a CollectorRuntime>,
     ) -> Result<Self, CommandError> {
         let namespace = hooks.namespace.as_str();
         if let Some((name, version)) = &served.package
@@ -269,7 +286,7 @@ impl<'a> ModuleSource<'a> {
                 hooks.package_name, hooks.package_version
             )));
         }
-        let krs_hooks = hooks
+        let declared_krs_hooks = hooks
             .krs_hooks_manifest
             .as_deref()
             .and_then(Path::parent)
@@ -279,6 +296,28 @@ impl<'a> ModuleSource<'a> {
                     hooks.package_name
                 ))
             })?;
+        let patches = match runtime {
+            Some(runtime) => extract_runtime_patches(
+                metadata,
+                &[hooks.cargo_package_id.as_str()],
+                runtime,
+                "krs-hooks",
+            )?,
+            None => RuntimePatches::default(),
+        };
+        let krs_hooks = runtime
+            .and_then(|runtime| runtime.crate_manifest("krs-hooks"))
+            .and_then(Path::parent)
+            .unwrap_or(declared_krs_hooks);
+        let patched_to_path = if patches.is_empty() {
+            BTreeSet::new()
+        } else {
+            runtime
+                .into_iter()
+                .flat_map(|runtime| runtime.workspace_crates.keys().cloned())
+                .chain(patches.patched_crate_names().map(str::to_owned))
+                .collect()
+        };
         let directory = hooks.manifest_path.parent().ok_or_else(|| {
             CommandError::InvalidMetadata(format!(
                 "manifest path `{}` has no parent directory",
@@ -293,6 +332,8 @@ impl<'a> ModuleSource<'a> {
             krs_hooks,
             entries: &served.entries,
             seed_lock,
+            patches,
+            patched_to_path,
         })
     }
 
@@ -314,7 +355,9 @@ impl<'a> ModuleSource<'a> {
             return Ok(());
         };
         let seed = fs::read(seed_lock).map_err(|source| io_error(seed_lock, source))?;
-        if let Some(snapshot) = normalized_seed_snapshot(&existing, &seed) {
+        if let Some(snapshot) =
+            normalized_seed_snapshot(&existing, &seed, &self.patched_to_path)
+        {
             write_if_changed(&wrapper.join("krs-seed-snapshot.json"), &snapshot)?;
         }
         Ok(())
@@ -351,6 +394,9 @@ impl<'a> ModuleSource<'a> {
             manifest.push_str(" = ");
             manifest.push_str(value);
             manifest.push('\n');
+        }
+        if !self.patches.is_empty() {
+            manifest.push_str(&render_patch_sections(&self.patches));
         }
         manifest
     }
@@ -436,7 +482,7 @@ impl<'a> ModuleSource<'a> {
                 .ok()
                 .zip(fs::read(&snapshot_path).ok())
                 .and_then(|(existing, recorded)| {
-                    normalized_seed_snapshot(&existing, &seed)
+                    normalized_seed_snapshot(&existing, &seed, &self.patched_to_path)
                         .map(|current| current == recorded)
                 })
                 .unwrap_or(false);
@@ -462,20 +508,35 @@ struct NormalizedSeedEntry {
 /// `(name, version, source)` packages present in `wrapper_lock` (skipping packages absent from
 /// `seed`, such as `krs-hook-module-wrapper`).
 ///
+/// For crate names in `patched_to_path` whose `wrapper_lock` entry has `source = None` (redirected
+/// onto the installed local `k-rust` checkout via `[patch.*]`), the strict `source` match against
+/// `seed` is relaxed so `krs-seed-snapshot.json` stays valid instead of reseeding
+/// `wrapper/Cargo.lock` on every run.
+///
 /// Each dependency string in `seed` is normalized against `seed`'s own package table (`"syn"` ->
 /// `"syn 2.0.119"` when unique) so an unrelated workspace member pulling a second version of a
 /// crate does not falsely shift dependency strings, while adding, removing, or bumping any
 /// dependency of the hook crate or its transitive closure changes the snapshot and triggers a
-/// reseed. Returns `None` if either lockfile is unparseable or if any package from `wrapper_lock`
-/// whose name exists in `seed` no longer has its `(name, version, source)` entry in `seed`.
-fn normalized_seed_snapshot(wrapper_lock: &[u8], seed: &[u8]) -> Option<Vec<u8>> {
+/// reseed. Returns `None` if either lockfile is unparseable or if any non-patched package from
+/// `wrapper_lock` whose name exists in `seed` no longer has its `(name, version, source)` entry in
+/// `seed`.
+fn normalized_seed_snapshot(
+    wrapper_lock: &[u8],
+    seed: &[u8],
+    patched_to_path: &BTreeSet<String>,
+) -> Option<Vec<u8>> {
     let wrapper_pkgs = parse_lock_packages(wrapper_lock)?;
     let seed_pkgs = parse_lock_packages(seed)?;
 
     let mut seed_by_key: BTreeMap<(&str, &str, Option<&str>), &RawLockPackage> = BTreeMap::new();
+    let mut seed_by_name: BTreeMap<&str, Vec<&RawLockPackage>> = BTreeMap::new();
     let mut seed_versions_by_name: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for pkg in &seed_pkgs {
-        seed_by_key.insert((pkg.name.as_str(), pkg.version.as_str(), pkg.source.as_deref()), pkg);
+        seed_by_key.insert(
+            (pkg.name.as_str(), pkg.version.as_str(), pkg.source.as_deref()),
+            pkg,
+        );
+        seed_by_name.entry(pkg.name.as_str()).or_default().push(pkg);
         seed_versions_by_name
             .entry(pkg.name.as_str())
             .or_default()
@@ -484,30 +545,48 @@ fn normalized_seed_snapshot(wrapper_lock: &[u8], seed: &[u8]) -> Option<Vec<u8>>
 
     let mut entries = Vec::new();
     for wpkg in &wrapper_pkgs {
-        if !seed_versions_by_name.contains_key(wpkg.name.as_str()) {
+        let Some(candidates) = seed_by_name.get(wpkg.name.as_str()) else {
             continue;
-        }
+        };
         let key = (
             wpkg.name.as_str(),
             wpkg.version.as_str(),
             wpkg.source.as_deref(),
         );
-        let spkg = seed_by_key.get(&key)?;
-        let mut deps = spkg
-            .dependencies
-            .iter()
-            .map(|dep| normalize_dep_spec(dep, &seed_versions_by_name))
-            .collect::<Vec<_>>();
-        deps.sort();
-        entries.push(NormalizedSeedEntry {
-            name: spkg.name.clone(),
-            version: spkg.version.clone(),
-            source: spkg.source.clone(),
-            checksum: spkg.checksum.clone(),
-            dependencies: deps,
-        });
+        let matched: Vec<&RawLockPackage> = if let Some(spkg) = seed_by_key.get(&key) {
+            vec![*spkg]
+        } else if wpkg.source.is_none() && patched_to_path.contains(wpkg.name.as_str()) {
+            let same_version: Vec<&RawLockPackage> = candidates
+                .iter()
+                .copied()
+                .filter(|pkg| pkg.version == wpkg.version)
+                .collect();
+            if same_version.is_empty() {
+                candidates.clone()
+            } else {
+                same_version
+            }
+        } else {
+            return None;
+        };
+        for spkg in matched {
+            let mut deps = spkg
+                .dependencies
+                .iter()
+                .map(|dep| normalize_dep_spec(dep, &seed_versions_by_name))
+                .collect::<Vec<_>>();
+            deps.sort();
+            entries.push(NormalizedSeedEntry {
+                name: spkg.name.clone(),
+                version: spkg.version.clone(),
+                source: spkg.source.clone(),
+                checksum: spkg.checksum.clone(),
+                dependencies: deps,
+            });
+        }
     }
     entries.sort();
+    entries.dedup();
     serde_json::to_vec(&entries).ok()
 }
 
@@ -668,7 +747,8 @@ fn toolchain_command(program: &str) -> Command {
         .env_remove("CARGO_BUILD_RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .env_remove("CARGO_TARGET_DIR")
-        .env_remove("CARGO_BUILD_TARGET_DIR");
+        .env_remove("CARGO_BUILD_TARGET_DIR")
+        .env_remove("CARGO_RESOLVER_LOCKFILE_PATH");
     command
 }
 

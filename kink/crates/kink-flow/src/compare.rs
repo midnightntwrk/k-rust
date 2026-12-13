@@ -255,10 +255,10 @@ pub const EVIDENCE: &str = "testing";
 /// `protocol` already tells a record of one protocol from another's, so the version stays.
 pub const IMPLEMENTATION_ANSWER_VERSION: &str = "kink-flow/implementation-answer/v1";
 /// The directory of the result cache that holds the cached answers.
-const ANSWERS_DIRECTORY: &str = "implementation-answers";
+pub(crate) const ANSWERS_DIRECTORY: &str = "implementation-answers";
 /// The directory of the definition trace cache in the cache directory: the values of the
 /// channels of a program's baseline run ([`TraceKey`]).
-const DEFINITION_TRACES_DIRECTORY: &str = "definition-traces";
+pub(crate) const DEFINITION_TRACES_DIRECTORY: &str = "definition-traces";
 /// The format and meaning of a definition trace entry (its key's `version` and its digest's
 /// domain).
 const DEFINITION_TRACE_VERSION: &str = "kink-flow/definition-trace/v2";

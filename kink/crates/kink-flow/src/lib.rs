@@ -77,6 +77,7 @@ pub mod flips;
 pub mod fuzz;
 pub mod fuzz_filter;
 pub(crate) mod fuzz_goal;
+pub mod gc;
 pub mod grammar_set;
 pub mod guards;
 pub mod invariance;

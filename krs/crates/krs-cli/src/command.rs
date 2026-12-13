@@ -36,6 +36,7 @@ mod counters;
 mod definition_cache;
 mod exec;
 mod failed_items;
+mod gc;
 mod hooks_build;
 mod output;
 mod result_cache;
@@ -49,6 +50,7 @@ use collector::{
 };
 use counters::{count_bundle, count_definition};
 use definition_cache::{DefinitionCache, RunDefinition};
+pub use gc::{DEFAULT_GC_KEEP, GcReport, GcRequest, execute_gc, execute_gc_at};
 use output::{prepare_output, remove_other_emitted, write_output};
 use result_cache::ResultCache;
 use stage_cache::StageCache;

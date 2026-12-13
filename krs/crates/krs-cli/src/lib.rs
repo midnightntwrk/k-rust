@@ -27,11 +27,12 @@ mod render;
 pub use command::{
     CASES_SCHEMA, COMPARE_SCHEMA, CasesOutput, CasesRequest, CollectedDefinition, ColorChoice,
     Command, CommandError, CommandKind, CommandOutcome, CommandRequest, CompareOutput,
-    CompareRequest, CompareSides, DEFAULT_VIEW_BUDGET, EmittedDefinition, EmittedRule, LoadVisit,
-    MessageFormat, ParseRequest, ProgramSource, ProveRequest, RetainedEmission, RunRequest,
-    SESSION_SCHEMA, SearchRequest, SessionRequest, SideFile, TermOutput, collect_descriptors,
-    execute_command, execute_command_measured, execute_command_reported, exit_status,
-    supervise_prove, watch_supervisor,
+    CompareRequest, CompareSides, DEFAULT_GC_KEEP, DEFAULT_VIEW_BUDGET, EmittedDefinition,
+    EmittedRule, GcReport, GcRequest, LoadVisit, MessageFormat, ParseRequest, ProgramSource,
+    ProveRequest, RetainedEmission, RunRequest, SESSION_SCHEMA, SearchRequest, SessionRequest,
+    SideFile, TermOutput, collect_descriptors, execute_command, execute_command_measured,
+    execute_command_reported, execute_gc, execute_gc_at, exit_status, supervise_prove,
+    watch_supervisor,
 };
 pub use diagnostic::{
     DIAGNOSTIC_SCHEMA_VERSION, DiagnosticEnvelope, DiagnosticGeneratedRange, DiagnosticLabel,
@@ -49,7 +50,7 @@ pub use plan::valid_identifier_segment;
 pub use plan::{
     CollectorEntrypoint, CollectorPlan, CollectorRequest, CollectorRuntime, DeclaredComposition,
     DefinitionRequest, FacetSelector, KrsCfg, PackageSelector, PlanningError, PlanningErrorKind,
-    RegistrationMode, ResolvedFacet, ResolvedHooks, ResolvedPackage,
+    RegistrationMode, ResolvedFacet, ResolvedHooks, ResolvedPackage, RuntimeCrate,
 };
 
 pub use render::DiagnosticSources;

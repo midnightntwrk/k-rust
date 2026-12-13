@@ -1,4 +1,7 @@
-use crate::plan::{CollectorKind, CollectorPlan, KrsCfg, RegistrationMode, manifest_directory};
+use crate::plan::{
+    CollectorKind, CollectorPlan, KrsCfg, RegistrationMode, manifest_directory,
+    render_patch_sections,
+};
 use krs_diagnostic::{Diagnostic, Location, ToDiagnostic, codes};
 use sha2::{Digest, Sha256};
 use std::error::Error;
@@ -7,6 +10,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub(crate) const COLLECTOR_MARKER_FILE: &str = ".krs-collector";
+pub(crate) const COLLECTOR_MARKER: &str = MARKER;
 const MARKER: &str = "KRS generated collector package; safe to replace.\n";
 
 /// Deterministic bytes for a generated collector package.
@@ -134,6 +139,7 @@ fn render_manifest(plan: &CollectorPlan, package_name: &str) -> Result<String, G
     if let CollectorKind::Production {
         runtime,
         registration,
+        ..
     } = &plan.kind
     {
         render_runtime_dependency(
@@ -153,7 +159,12 @@ fn render_manifest(plan: &CollectorPlan, package_name: &str) -> Result<String, G
     }
     output.push_str("\n[workspace]\n");
     output.push_str("\n[profile.dev]\ndebug = 0\n");
-    if let CollectorKind::Production { registration, .. } = &plan.kind {
+    if let CollectorKind::Production {
+        registration,
+        patches,
+        ..
+    } = &plan.kind
+    {
         for package in OPTIMIZED_RUNTIME_PACKAGES {
             // Explicit registration is admitted only with `krs`'s `inventory` feature disabled,
             // so KRS brings no `inventory` into the graph, and an override would match nothing.
@@ -165,6 +176,9 @@ fn render_manifest(plan: &CollectorPlan, package_name: &str) -> Result<String, G
             output.push_str("]\nopt-level = ");
             output.push_str(OPTIMIZED_RUNTIME_OPT_LEVEL);
             output.push('\n');
+        }
+        if !patches.is_empty() {
+            output.push_str(&render_patch_sections(patches));
         }
     }
     Ok(output)
