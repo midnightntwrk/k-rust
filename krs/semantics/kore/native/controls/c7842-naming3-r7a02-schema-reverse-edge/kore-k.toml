@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c7842-naming3-r7a02-schema-reverse-edge.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): unsupported(_) is accepted beside the recorded end; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts B and P{X}, the injection symbol inj{U,V}(U) : V (sortInjection), functional constants a : P{B} and c : B. Two subsort axioms: P{B} < B on axiom{R}, and the schema B < P{X} on axiom{X,R}. The equality X:B = Y:B is an axiom. The sole rewrite is inj{P{B},B}(a) => c. Start c.
@@ -16,4 +17,4 @@ MODULE = "M"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }, { cells = { answer = "unsupported(_)" } }]

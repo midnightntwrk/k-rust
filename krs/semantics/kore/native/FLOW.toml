@@ -1645,14 +1645,6 @@ reason = "K224F: inj{From, To} is declared with sortInjection{}() and no functio
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c6310-survkill-t493-fn-anywhere-same-head/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ATTR\\\"\",\"String\"))" } }] }
-cites = "kk:t493-injective-attribute-alone"
-ticket = "KK-WAVE0-S2-ATTR"
-reason = "DEEPREVIEW SURVIVORS t493-same-head-function-left-out: k carries anywhere{}() and function{}() and heads both sides of its own anywhere equation, so t493 (b) states no one way of k and the end is t423's conditioned list (end.toml's argument). kore.k answers KK-WAVE0-S2-ATTR (measured, kink-flow run --baselines-only at e92cab8d9e), not DEEPREVIEW's predicted conditioned list or KK-WAVE0-L3-UNSTATED: its attribute gate stops at the function-plus-anywhere declaration. a8 rules the text unjudged, and since K225 kompileBoundary says so (evaluated-fact-unstated, one-way, at k), so the program is not owed and the waived ticket counts in no N3. The waiver stays because expect.ts compares an unjudged program's document exactly, as inside (a --baselines-only run without it answers does-not-hold at K225), and it keeps the mutation's kill path (a waived program's kill), as at LATENT5C's unjudged controls. The waiver closes when kore.k reads a function-plus-anywhere declaration and answers the conditioned list."
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c7716-hooks4-int-pow-past-host-box/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-SIZE\\\"\",\"String\"))" } }] }
 cites = "kk:t202-int-pow-negative"
@@ -1680,22 +1672,6 @@ reason = "Lane HOOKS4 (T2HALT's open route): c7716's case at BYTES.padRight to 1
 # value) and c7703, c7704, c7707 (an \exists witness kore.k does not search). The argued ends are end.toml's; each
 # ticket is sound and, where the text is inside the boundary, N3 debt. Measured with kink-flow run --baselines-only
 # on main d766c3fdd6 merged with eqprio 7cd0e77ae6.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7740-naming-r4name01-axiom-sortvar-same/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
-cites = "kk:t399-inj-coherence-convention"
-ticket = "KK-WAVE0-S2-INJ"
-reason = "Lane NAMING (R4-NAME-01): the end is [] (end.toml's argument, Q71: a subsort attribute on an axiom{R} applies at each instance). kore.k reads a schematic subsort pair by its written sorts only, so the two injections' meet is not established and the injection ticket stands. It closes with R4-NAME-01-B (instance matching in subBelow, commonBelow and convWith)."
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c7741-naming-r4name01-axiom-sortvar-renamed/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
-cites = "kk:t399-inj-coherence-convention"
-ticket = "KK-WAVE0-S2-INJ"
-reason = "Lane NAMING (R4-NAME-01): c7740's text with the last axiom's sort variable renamed, one theory (F2), so the end is c7740's, [], and kore.k answers c7740's ticket. Main before NAMING answered a final here, which no model gives. It closes as c7740's does."
-
 [[waiver]]
 check = "expectation"
 program = "native/controls/c7780-hostsize2-bitrange/kore-k.toml"

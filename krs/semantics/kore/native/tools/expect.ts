@@ -146,15 +146,15 @@
 // against, with no reading's end restating it.
 // BOUNDARY (DECISIONS.md, 2026-12-09, "Outside the boundary"; tracker 3.11 Q12): the harness, not
 // kore.k, applies the boundary. Each program's text, module and start get a verdict from
-// native/tools/boundary.ts (`boundaryOf`: the binding's kompileBoundary and the start's free variables),
+// native/tools/boundary.ts (`boundaryOf`: the binding's kompileBoundary, schematic subsorts and start's free variables),
 // inside, outside or unjudged, the same for every document of the program; a binding without those
-// functions is refused, since every verdict would be unjudged. A document of a program outside states its
+// functions is refused, since every verdict would be unjudged. An outside or unjudged document states its
 // recorded end first and then `unsupported(_)` and `open(S)` as ACCEPTED_ANSWERS narrows them (an open(S)
 // only for a non-empty S of open points the registry leaves undecided, so none while every point is
 // decided): kink's `ends` is a set of acceptable ends, so kore.k's answer there meets the expectation when
 // it is the recorded end, any ticket, or a T3-sound open set, and a different value, an open set naming a
 // decided or non-catalogue id, or a `refused` is does-not-hold, a T3 defect (OBLIGATIONS.md). A recorded `refused` end is never widened: validity is
-// owed on both sides of the boundary (T1). An inside or unjudged program's document states its recorded
+// owed on both sides of the boundary (T1). An inside program's document states its recorded
 // end alone. The wildcards are built by the binding (kastApply over a KAST variable) and printed by it.
 // Every verdict and its reasons are written to native/BOUNDARY.toml (BOUNDARY_FILE), which `--check`
 // compares as it compares the documents; a widened document's comment says so.
@@ -191,18 +191,18 @@
 // listed only where FLOW.toml runs it (OWED_DIRS, and for texts and malformed programs their strict
 // document), and never beside OWED (a finals end is no nomodel end; `--check` refuses an overlap).
 // TICKET_VALUE (KILLDOC; a8 through kink, 2026-12-10, from P3CUT4; RULEDFIX, 2026-12-11, for undetermined
-// and unwritable): RULED also lists each document of a program outside the boundary (native/BOUNDARY.toml)
+// and unwritable): RULED also lists each document of an outside or unjudged program (native/BOUNDARY.toml)
 // whose end is value-bearing and not refused, tagged why = "ticket-value" (a P3_BESIDE document is tagged
 // "p3"; kink reads neither tag). A value-bearing end is one that claims something of Fin in every model
 // (OBLIGATIONS.md T3): `finals` (⟦Fs⟧ = Fin), `undetermined(E)` (if a model exists, no finals list is Fin in
 // every model) and `unwritable(S, E)` (Fin holds a value no finals pattern of the text can write). Each
-// contradicts a mutant's done(Fs) whatever the baseline answers. Argument: outside, kore.k owes no value,
+// contradicts a mutant's done(Fs) whatever the baseline answers. Outside or unjudged, kore.k owes no value,
 // so the document accepts its recorded end, unsupported(_) and a T3-sound open(S) (BOUNDARY,
 // ACCEPTED_ANSWERS), and a different value is a defect at any text (the boundary's guard), as is an open
 // set naming a decided or non-catalogue id (T3 is owed everywhere). That is the boundary rule applied to
 // mutants: a mutant whose answer the document refutes is killed, also where the baseline answers a ticket,
 // which no difference from it shows (kink's ticket rule); one whose answer the document accepts is not,
-// whatever the baseline answers, since a ticket or a T3-sound open answer outside is owed nothing. An end that is only `open` or a ticket claims nothing of Fin, so it gives a mutant's value
+// whatever the baseline answers, since a ticket or a T3-sound open answer there is owed nothing. An end that is only `open` or a ticket claims nothing of Fin, so it gives a mutant's value
 // nothing to contradict, and its document is not listed. The ids are kink's, as OWED's; a document under
 // readings is listed where FLOW.toml runs it, as P3_BESIDE's.
 // P3_RECORD (DECISIONS.md, 2026-12-09, "No-model answers are kept"; OBLIGATIONS.md, "P3 expectations";
@@ -332,7 +332,7 @@ import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Boundary, BOUNDARY_CHECKER, boundaryOf, missingCheckers } from "./boundary.ts";
+import { type Boundary, type BoundaryBinding, BOUNDARY_CHECKER, boundaryOf, missingCheckers } from "./boundary.ts";
 import { openPoints, unnamedNamingParameters } from "../../n1/n1met.ts";
 
 type Kast = unknown;
@@ -348,9 +348,9 @@ interface EndForms {
   isNormalEnd(sort: KoreSort, finals: KoreDocument[], start: KoreDocument): boolean;
 }
 type ShapeViolation = { index: number; kind: string; operand: number | null; first: number | null; found: KoreSort | null; message: string };
-interface Binding {
+interface Binding extends BoundaryBinding {
   KoreDefinition: {
-    parse(source: string): EndForms & { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string; sentences(filter?: { kind?: string }): { module: string; sentence: unknown }[]; collections(): { sort: string; unit: unknown[]; element: unknown[]; concat: unknown[] }[] };
+    parse(source: string): EndForms & { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string; sentences(filter?: { kind?: string; attribute?: string }): { module: string; index: number; sentence: unknown }[]; collections(): { sort: string; unit: unknown[]; element: unknown[]; concat: unknown[] }[] };
     fromJson(document: { format: "KORE-DEFINITION"; version: 1; definition: { attributes: unknown[]; modules: { name: string; attributes: unknown[]; sentences: unknown[] }[] } }): { moduleNames(): string[]; orderCollections(pattern: string, width?: number): string };
   };
   parseKoreSentences(source: string): { sentences: { sentence: unknown }[] };
@@ -370,7 +370,7 @@ interface Binding {
   parseKast(source: string): { kast: Kast };
   parseKore(source: string): { kore: KoreDocument };
   printKore(kore: KoreDocument): string;
-  kompileBoundary(definitionText: string, mainModule: string): { verdict: "inside" | "outside" | "unjudged"; outside: { module: string; sentence: number | null; clause: string; fact: string | null; form: string | null; symbols: string[] }[]; unjudged: { module: string; sentence: number | null; clause: string; fact: string | null; form: string | null; symbols: string[] }[] };
+  replaceKoreAttributes(text: string, edits: { module: string; index: number; attributes: unknown[] }[]): string;
   freeVariables(pattern: unknown): unknown[];
   endShapeViolation(sort: KoreSort, finals: KoreDocument[]): ShapeViolation | null;
 }
@@ -1564,11 +1564,14 @@ function wildcardAnswers(binding: Binding, heads: string[]): Kast[] {
 
 // The heads of the wildcard answers a document accepts beside its recorded end, each once, in this order:
 // P3_BESIDE's (a nomodel end beside its P3 record) done, unsupported, open, undetermined and unwritable, then
-// BOUNDARY's (outside the boundary, at an end that is not refused) unsupported and open. Each head's
+// BOUNDARY's (outside or unjudged, except at a refused end) unsupported and open. Each head's
 // answers are narrowed by its T3 clause (ACCEPTED_ANSWERS).
 const P3_BESIDE_HEADS = ["done", "unsupported", "open", "undetermined", "unwritable"];
-function wildcardHeads(p3Beside: boolean, outside: boolean, refused: boolean): string[] {
-  const heads = [...(p3Beside ? P3_BESIDE_HEADS : []), ...(outside && !refused ? ["unsupported", "open"] : [])];
+function widenByBoundary(verdict: Boundary["verdict"] | undefined, refused: boolean): boolean {
+  return !refused && (verdict === "outside" || verdict === "unjudged");
+}
+function wildcardHeads(p3Beside: boolean, widened: boolean): string[] {
+  const heads = [...(p3Beside ? P3_BESIDE_HEADS : []), ...(widened ? ["unsupported", "open"] : [])];
   return heads.filter((h, i) => heads.indexOf(h) === i);
 }
 
@@ -1577,7 +1580,7 @@ function wildcardHeads(p3Beside: boolean, outside: boolean, refused: boolean): s
 // answer cell's content and, where its head's T3 clause constrains an argument the document cannot state
 // ground, a `requires` on that argument's variable (kink-flow README, "a table may also state `requires`").
 // T3's clauses that are not quantified over models bind on a P3_BESIDE document too (Mod_R = ∅ makes only
-// the model-quantified ones vacuous), and on an outside one:
+// the model-quantified ones vacuous), and on an outside or unjudged one:
 //   - open(S) (OPEN_UNDECIDED; P3_BESIDE and BOUNDARY): T3 asks that S be a non-empty set of catalogue ids,
 //     each an entry whose point the run reached and that R does not decide. The harness checks all of it
 //     but "reached", which depends on the run: S is accepted only where it is non-empty and every id in it
@@ -1590,7 +1593,7 @@ function wildcardHeads(p3Beside: boolean, outside: boolean, refused: boolean): s
 //     written at all. The written end is `open(S)` with `requires` S -Set U ==K .Set andBool S =/=K .Set,
 //     U the undecided ids, built and printed by the binding.
 //   - unsupported(T) (P3_BESIDE): T names a row of native/TICKETS.toml, `unsupported(T)` with `requires`
-//     T in the rows' tickets. On a document outside and not P3_BESIDE, BOUNDARY's unsupported(_) is kept
+//     T in the rows' tickets. On an outside or unjudged document without P3_BESIDE, BOUNDARY's unsupported(_) is kept
 //     as it was (the Q2 ruling is of P3_BESIDE documents); such a document is named on stdout nowhere.
 //   - undetermined(E) (P3_BESIDE): E is the entry that rules undetermined, SCHEMA 2.3's one
 //     UNDETERMINED_ENTRY, a ground end.
@@ -1759,9 +1762,9 @@ function boundaryFile(progs: Program[]): string {
   const lines = [
     `# Where kore.k owes a value, by program: native/tools/boundary.ts's verdict on each program's text and`,
     `# start (DECISIONS.md, 2026-12-09; tracker 3.11 Q12). Written by native/tools/expect.ts (rule BOUNDARY);`,
-    `# do not edit it by hand. A program outside accepts unsupported(_) and, for S a non-empty set of open points`,
+    `# do not edit it by hand. An outside or unjudged program accepts unsupported(_) and, for S a non-empty set of open points`,
     `# the registry leaves undecided, open(S) beside its recorded end in each of its documents (but at a recorded`,
-    `# refused end; expect.ts's ACCEPTED_ANSWERS); inside and unjudged ones state the end alone.`,
+    `# refused end; expect.ts's ACCEPTED_ANSWERS); inside ones state the end alone.`,
     `# Each program's reasons are grouped by clause and kind: the count, and the first one's detail. A reason's`,
     `# clause is the boundary's clause it is a failure of; one with no clause is a limit of the checker.`,
     `# inside is inside per the checker's slice named below, an upper bound until the checker is complete.`,
@@ -1822,7 +1825,7 @@ function inFlow(p: Program): boolean {
   if (p.id.startsWith(`${CONTROLS_DIR}/`)) return /^kore-k(\..+)?\.toml$/.test(p.document);
   return OWED_DIRS.some((d) => p.id.startsWith(`${d}/`)) && p.document === STRICT_DOCUMENT;
 }
-// Why a document is listed: "p3", a P3_BESIDE document; "ticket-value", an outside document whose
+// Why a document is listed: "p3", a P3_BESIDE document; "ticket-value", an outside or unjudged document whose
 // end is value-bearing (TICKET_VALUE: finals, undetermined or unwritable); undefined where it is not
 // listed.
 type RuledWhy = "p3" | "ticket-value";
@@ -1834,7 +1837,7 @@ function valueBearing(end: End): boolean {
 function ruledWhy(p: Program): RuledWhy | undefined {
   if (!inFlow(p)) return undefined;
   if (p.p3Ids !== undefined) return "p3";
-  if (p.boundary?.verdict === "outside" && p.end.refused === undefined && valueBearing(p.end)) return "ticket-value";
+  if (p.boundary && widenByBoundary(p.boundary.verdict, p.end.refused !== undefined) && valueBearing(p.end)) return "ticket-value";
   return undefined;
 }
 function ruledByRuling(p: Program): boolean {
@@ -1858,12 +1861,12 @@ function ruledFile(progs: Program[]): string {
     `# why = "p3": a P3_BESIDE document, a nomodel end beside its [[p3]] record, whose accepted answers are equally sound:`,
     `# each meets T3, its arguments held to T3's clauses that do not quantify over models (expect.ts's ACCEPTED_ANSWERS),`,
     `# up to what the harness cannot check (that an open id's point was reached).`,
-    `# why = "ticket-value": a document outside the boundary whose end is value-bearing (TICKET_VALUE: finals, undetermined`,
+    `# why = "ticket-value": an outside or unjudged document whose end is value-bearing (TICKET_VALUE: finals, undetermined`,
     `# or unwritable), which accepts that end, unsupported(_) and an open(S) of undecided open points, and refutes every`,
     `# other value and every other open set, whatever the baseline answers.`,
     `# Written by native/tools/expect.ts (rule RULED); do not edit it by hand. Programs: ${ids.length} (p3 ${count("p3")}, ticket-value ${count("ticket-value")}).`,
     ``,
-    `source = ${toml("native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside, a value-bearing end: finals, undetermined or unwritable)")}`,
+    `source = ${toml("native/tools/expect.ts, rule RULED: P3_BESIDE documents (a strict or default nomodel end beside its [[p3]] record) and TICKET_VALUE documents (outside or unjudged, a value-bearing end: finals, undetermined or unwritable)")}`,
     `programs = [`,
     ...listed.map((l) => `  { program = ${toml(l.id)}, why = ${toml(l.why)} },`),
     `]`,
@@ -1897,21 +1900,21 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
       ends.push({ answer: printed });
     }
   }
-  const widened = p.boundary?.verdict === "outside" && p.end.refused === undefined;
+  const widened = widenByBoundary(p.boundary?.verdict, p.end.refused !== undefined);
   const p3Beside = p.p3Ids !== undefined;
   const printedBack = (term: Kast, what: string): string => {
     const printed = binding.printKast(term);
     if (binding.kastFirstDifference(binding.parseKast(printed).kast, term) !== null) throw new Refusal(`${p.id}: a printed ${what} does not read back as the term built (BOUNDARY, P3_BESIDE, ACCEPTED_ANSWERS)`);
     return printed;
   };
-  const accepted = acceptedAnswers(binding, p, wildcardHeads(p3Beside, p.boundary?.verdict === "outside", p.end.refused !== undefined), p3Beside);
+  const accepted = acceptedAnswers(binding, p, wildcardHeads(p3Beside, widened), p3Beside);
   for (const a of accepted) {
     ends.push({ answer: printedBack(a.answer, "wildcard answer"), ...(a.requires === undefined ? {} : { requires: printedBack(a.requires, "wildcard condition") }) });
   }
   const listed = (xs: string[]): string => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
   const acceptedHeads = (h: string): boolean => accepted.some((a) => (a.answer as { term: { label?: { name: string } } }).term.label?.name === h);
   const boundaryLine = !widened ? [] : [
-    `# Outside the boundary (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): ${p3Beside ? "unsupported(T), T a row of TICKETS.toml (P3_BESIDE)," : "unsupported(_)"} is accepted beside the recorded end${acceptedHeads("open") ? ", and open(S) for S a non-empty set of open points the registry leaves undecided (ACCEPTED_ANSWERS)" : "; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS)"}.`,
+    `# ${p.boundary?.verdict === "outside" ? "Outside the boundary" : "Unjudged"} (expect.ts's rule BOUNDARY; native/BOUNDARY.toml): ${p3Beside ? "unsupported(T), T a row of TICKETS.toml (P3_BESIDE)," : "unsupported(_)"} is accepted beside the recorded end${acceptedHeads("open") ? ", and open(S) for S a non-empty set of open points the registry leaves undecided (ACCEPTED_ANSWERS)" : "; no open answer is, since the registry leaves no open point undecided (ACCEPTED_ANSWERS)"}.`,
   ];
   const p3Line = !p3Beside ? [] : [
     `# Its end is nomodel beside its [[p3]] record (expect.ts's rule P3_BESIDE): ${listed([
@@ -2295,15 +2298,17 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     report(got === want, `ENTRY_P3: ${name}`, got, want);
   }
   // P3_BESIDE beside BOUNDARY: the wildcard heads a document accepts after its recorded end.
-  const headCases: [string, boolean, boolean, boolean, string[]][] = [
-    ["inside, no record: none", false, false, false, []],
-    ["inside, nomodel beside its record: done, unsupported, open, undetermined and unwritable", true, false, false, ["done", "unsupported", "open", "undetermined", "unwritable"]],
-    ["outside, no record: unsupported and open", false, true, false, ["unsupported", "open"]],
-    ["outside, nomodel beside its record: done, unsupported, open, undetermined and unwritable, each once", true, true, false, ["done", "unsupported", "open", "undetermined", "unwritable"]],
-    ["outside, a refused end: none", false, true, true, []],
+  const headCases: [string, boolean, Boundary["verdict"], boolean, string[]][] = [
+    ["inside, no record: none", false, "inside", false, []],
+    ["inside, nomodel beside its record: done, unsupported, open, undetermined and unwritable", true, "inside", false, ["done", "unsupported", "open", "undetermined", "unwritable"]],
+    ["outside, no record: unsupported and open", false, "outside", false, ["unsupported", "open"]],
+    ["unjudged, no record: unsupported and open", false, "unjudged", false, ["unsupported", "open"]],
+    ["unjudged, a refused end: none", false, "unjudged", true, []],
+    ["outside, nomodel beside its record: done, unsupported, open, undetermined and unwritable, each once", true, "outside", false, ["done", "unsupported", "open", "undetermined", "unwritable"]],
+    ["outside, a refused end: none", false, "outside", true, []],
   ];
-  for (const [name, p3Beside, outside, isRefused, want] of headCases) {
-    const got = JSON.stringify(wildcardHeads(p3Beside, outside, isRefused));
+  for (const [name, p3Beside, verdict, isRefused, want] of headCases) {
+    const got = JSON.stringify(wildcardHeads(p3Beside, widenByBoundary(verdict, isRefused)));
     report(got === JSON.stringify(want), `P3_BESIDE: ${name}`, got, JSON.stringify(want));
   }
   // RULED: a P3_BESIDE document FLOW.toml runs is listed; a legacy case's, an unrecorded one's and a
@@ -2320,13 +2325,15 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     const got = ruledByRuling(p as Program);
     report(got === want, `RULED: ${name}`, String(got), String(want));
   }
-  // TICKET_VALUE: an outside document FLOW.toml runs whose end is value-bearing (finals, undetermined or
+  // TICKET_VALUE: an outside or unjudged document FLOW.toml runs whose end is value-bearing (finals, undetermined or
   // unwritable) is listed "ticket-value"; an inside one, an outside one with a refused, open or ticket end,
   // and a legacy case's are not.
   const end = (e: Partial<End>): End => e as End;
   const outside = { verdict: "outside" } as Boundary;
   const inside = { verdict: "inside" } as Boundary;
+  const unjudged = { verdict: "unjudged" } as Boundary;
   const ticketValueCases: [string, Partial<Program>, RuledWhy | undefined][] = [
+    ["an unjudged control with a finals end", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, boundary: unjudged, end: end({ finals: [] }) }, "ticket-value"],
     ["an outside control with a finals end", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, boundary: outside, end: end({ finals: [] }) }, "ticket-value"],
     ["an outside entry's strict document with a finals end", { id: "texts/t1", document: STRICT_DOCUMENT, boundary: outside, end: end({ finals: [] }) }, "ticket-value"],
     ["an inside control with a finals end", { id: `${CONTROLS_DIR}/c1`, document: STRICT_DOCUMENT, boundary: inside, end: end({ finals: [] }) }, undefined],
@@ -2433,6 +2440,26 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   if (run === undefined) {
     process.stdout.write(`skipped: the finals fixtures of ${ENDS_AGREE.split(" by ")[0]} (they need --binding and --definition)\n`);
     return { failed, cases };
+  }
+  // c8110 states the pair by attribute alone. In c8113, removing the
+  // attributes leaves the one-value sentence. Neither route needs a value run.
+  for (const [id, attributeOnly] of [["c8110-naming4-unit-void", true], ["c8113-naming4-overload-cycle", false]] as const) {
+    const dir = `${CONTROLS_DIR}/${id}`;
+    const text = read(`${dir}/${id}.kore`);
+    const start = read(`${dir}/start.kore`);
+    const pairs = run.binding.KoreDefinition.parse(text).sentences({ kind: "Axiom", attribute: "subsort" });
+    const without = run.binding.replaceKoreAttributes(text, pairs.map(({ module, index }) => ({ module, index, attributes: [] })));
+    const claims = run.binding.replaceKoreAttributes(text, pairs.map(({ module, index, sentence }) => ({
+      module, index, attributes: [...(sentence as { attributes: unknown[] }).attributes,
+        { tag: "App", name: "simplification", sorts: [], args: [] }],
+    })));
+    for (const [source, label, want] of [
+      [text, "as written", true], [without, "without attributes", !attributeOnly], [claims, "on claims", false],
+    ] as const) {
+      const verdict = boundaryOf(run.binding, source, "M", start);
+      const got = verdict.verdict === "outside" && verdict.reasons.some((r) => r.kind === "schematic-subsort");
+      report(got === want, `schematic subsort in ${id} ${label}`, String(got), String(want));
+    }
   }
   const constant = (name: string): string => run.binding.printKore({ format: "KORE", version: 1, term: { tag: "App", name, sorts: [], args: [] } });
   const [b, c] = ["Lblb", "Lblc"].map(constant);

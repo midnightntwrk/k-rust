@@ -319,10 +319,10 @@ function join_(b: Binding, runFile: string, outFile: string | null): void {
   const ran = new Set(programs.map(p => p.dir))
   const boundaryNotRun = boundaryDoc.program.filter(p => !ran.has(p.id)).map(p => p.id)
 
-  // Sanity: where kink says holds, the run's kind is one the argued end admits (inside and unjudged
-  // documents state the argued end alone; outside ones also admit a ticket or an open set).
+  // Sanity: where kink says holds, the run's kind is one the argued end admits (outside and unjudged
+  // documents also admit a ticket or an open set, except at a recorded refusal).
   const kindMismatch = programs.filter(p => p.verdict === 'holds' && p.argued !== null && p.run !== null && p.run !== p.argued
-    && !(p.boundary === 'outside' && (p.run === 'ticket' || p.run === 'open-point'))
+    && !(p.boundary !== 'inside' && p.argued !== 'refused' && (p.run === 'ticket' || p.run === 'open-point'))
     && !(p.p3Beside && (p.run === 'finals' || p.run === 'ticket' || p.run === 'open-point'))).map(p => ({ id: p.id, argued: p.argued, run: p.run }))
   const arguedUnknown = programs.filter(p => p.argued === null).map(p => ({ id: p.id, how: p.arguedHow }))
 

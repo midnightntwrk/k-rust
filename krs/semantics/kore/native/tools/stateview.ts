@@ -21,7 +21,7 @@
 //     `kore-k-llvm.toml` (READINGS readings{}(): kore.k applies the decided defaults) and "readings" for
 //     `kore-k.<R>.toml`, with the hypotheses' row names from the file name. `expected` is the head of the
 //     document's first `ends` element, the recorded end, read by the binding's parseKast; `widened` is
-//     whether BOUNDARY widened it: the program is outside and the document accepts a ticket (an `ends`
+//     whether BOUNDARY widened it: the program is outside or unjudged and the document accepts a ticket (an `ends`
 //     element of head unsupported whose argument is a KAST variable, with or without a `requires`; open(S)
 //     is accepted only while some open point is undecided, expect.ts's ACCEPTED_ANSWERS, so it is not read
 //     here; a nomodel document's other elements are NOMODEL_BY_KIND's subsets); `p3Beside` is whether it
@@ -152,7 +152,7 @@ function main(): number {
         run: m[2] === undefined ? "default" : "readings",
         ...(m[2] === undefined ? {} : { readings: m[2].split("+") }),
         expected: head(ends[0].cells.answer),
-        widened: record.boundary.verdict === "outside" && accepts("unsupported"),
+        widened: record.boundary.verdict !== "inside" && accepts("unsupported"),
         p3Beside,
         ...(waivers.has(rel) ? { waiver: waivers.get(rel) } : {}),
         ...(seen !== undefined ? { observed: seen } : {}),

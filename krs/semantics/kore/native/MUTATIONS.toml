@@ -944,14 +944,16 @@ id = "eq-owise-premise-dropped"
 misunderstanding = "owise{}() replaces an equation's written premise by 'where no sibling applies', so the premise kompile writes for an owise equation is not read (against kk:t426-eq-owise-beside-numbered-sibling (6): owise adds the number 200 and nothing else, and a convention never drops a conjunct of a written premise). native/controls/c10-t211-owise-premise kills it: there the written owise premise excludes the sibling's applications"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _), Vs:KorePatterns)
-    => topJd(topInAll(Ts) andBool notBool rhsNothing(Q),
-         someJd(cxFa(Cx), droppedVars(varsOfAll(Ts, .List), freeVars(Q, .Set)),
-           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, P, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))))'''
-  replace = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Vs:KorePatterns)
-    => topJd(topInAll(Ts) andBool notBool rhsNothing(Q),
-         someJd(cxFa(Cx), droppedVars(varsOfAll(Ts, .List), freeVars(Q, .Set)),
-           eqUnmark(patVars(P, varsOfAll(Ts, .List)), argsJd(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, twiceArgs(cxFa(Cx), Ts, Vs, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))))))'''
+  find = '''jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _), Vs:KorePatterns)'''
+  replace = '''jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Vs:KorePatterns)'''
+  # The premise now feeds the binding check and the whole-premise retry as well.
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''eqUnmark(patVars(P, varsOfAll(Ts, .List)), wholePrem(Cx, Sg, Stk, Ts, P, Q,
+             manyAcc(cxFa(Cx), varsOfAll(Ts, .List), P, Q,'''
+  replace = '''eqUnmark(patVars(#if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, varsOfAll(Ts, .List)),
+             wholePrem(Cx, Sg, Stk, Ts, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, Q,
+             manyAcc(cxFa(Cx), varsOfAll(Ts, .List), #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, Q,'''
 
 [[mutation]]
 id = "t425-priority-attribute-taken"
@@ -2100,8 +2102,8 @@ id = "t836-tie-nonexec-not-axiom-taken"
 misunderstanding = "an equation axiom carrying non-executable{}() is read as no sentence of the theory, so it is no member of the tie at its number and the other member's value stands (against k-rust-a8's ruling of 2026-12-01, NOMODELSET2: an apart tie with a non-executable member that is an axiom is still kk:t836-written-facts-no-denotation's no model; non-executable{}() is about a backend's use and no sentence gives it meaning in the theory, kk:t214-eq-nonexec-owise's registry reason; kore.k rule t836-tie-nonexec-axiom). The edit judges only the executable equations at each number (execOnly). native/controls/c4180-nomodelset2-t836-tie-nonexec-axiom kills it by value: e1 f(a) = b and e2 f(a) = c, e2 non-executable, both of 50, b and c apart; its end is nomodel(kk:t836-written-facts-no-denotation), and the mutant answers the finals {b} (d steps to f(a), read as b by e1 alone). Measured (RULINGS2, 2026-12-01: krust 48414cea98 krun of the mutant's kcompile, scratch branch m-rulings2-1 at 1ed3dbd5bf on mac-worker, answer.ts --expect): c4180 {b} against its end; native/controls/c16-t214-nonexec ({c} against {b}) and c4051-audit2-t214-owise-both-read (p(g(a), ..) against p(b, ..)) differ by value too"
   [[mutation.edit]]
   file = "kore.k"
-  find = "judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds))"
-  replace = "judgeLevel(Cx, Sg, Stk, Vs, execOnly(eqsNumbered(Es, Sg, N)), lv(.List, jHolds))"
+  find = "readLevel(Cx, Sg, Stk, F, Vs, Es, N, eqsNumbered(Es, Sg, N))"
+  replace = "readLevel(Cx, Sg, Stk, F, Vs, Es, N, execOnly(eqsNumbered(Es, Sg, N)))"
 
 [[mutation]]
 id = "t836-equality-named-t12"
@@ -2228,8 +2230,8 @@ id = "kerr-unit-law-unread"
 misunderstanding = "the attribute unit{}(e{}()) states nothing, so a constructor's application at e() is a term of its own (against kk:t100-ctor-unit [ruling.kore] (2): at c : S, S -> S with one unit{}(e{}()), e of no argument and result S, a convention keyed on the attribute adds c(K, e()) = K and c(e(), K) = K). native/controls/c97-kerr-t100-unit (the end {plus(x, .E)} where {x} is due) and c98-kerr-t100-unit-step (x => .E then meets plus(x, .E) with no apart fact) kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)))'''
-  replace = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorUnreadBy(Cx, F, cxUnread(Cx, F), ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evCtor(F, A)))'''
+  find = '''evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxFa(Cx), F, A)'''
+  replace = '''evCtor(F, A)'''
 
 # N4C5182 (2026-12-10): the unit law at a ground pattern (kore.k section 4, rule [t100-unit-law-pattern]).
 [[mutation]]
@@ -10894,10 +10896,12 @@ id = "k224b-kept-head-ctor-only"
 misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head]; section 5, finalTops; DEEPREVIEW V-K224, K224R-B): every application of a non-function head (symKind ctorKind) holds its arguments' values, so an argument's unwritable end is the application's and a state headed by it is final. Against SCHEMA.md 2.3's unwritable claim (a value of the sort in the end in every model): a head with no one-value fact (an anywhere{}() symbol that kk:t400-ctor-functional's test leaves out) may give nothing at the unwritten value, and then the end holds no value of the sort. The edit restores K224's test, symKind alone. Killed by native/controls/c6280 to c6286 (but c6282), c6290, c6291, c6292, c6294, c6295, c6297 and c6298 (K238, kink-flow run --full --program over c2507, c5901, every control with an unwritable end, c6260 to c6298, c245, c246, c1993, c2508 and c6404, kink-flow-7990363eea). Before K238 native/controls/c6270-k224b-anywhere-head-over-make (end: the start as written, outside the boundary) killed it, the mutant answering unwritable(SortL{}, kk:t356-list-off-range (1)); since K238 c6270's run takes zero steps and the mutant reaches its end, the start as written (begun's zeroStepHeld), so c6270 no longer kills it.'''
   [[mutation.edit]]
   file = "kore.k"
+  rule = "k224b-kept-head"
   find = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
   replace = '''    => symKind(cxSy(Cx), cxAt(Cx), F) ==K ctorKind orBool (false andBool oneValueWhy(cxFa(Cx), F) ==K noWhy andBool plainUnit(unitOf(cxSy(Cx), cxAt(Cx), F))'''
   [[mutation.edit]]
   file = "kore.k"
+  rule = "k224b-kept-head"
   find = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List'''
   replace = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List)'''
 
@@ -10906,6 +10910,7 @@ id = "k224b-kept-head-equated"
 misunderstanding = '''K224B (kore.k section 7, keepsStop, rule [k224b-kept-head], and ctorEqs; DEEPREVIEW V-K224, K224R-C): a constructor-like head's application holds its arguments' values even where a written equation equates it with another term, and an argument's stop passes the equation unapplied. Against the equation, which holds in every model: c(X) = a makes c(mk(0, k(0))) a's element, which holds no list, so unwritable(SortL{}, ..) claims what no model has. The edits restore every layer: keepsStop no longer reads cxEqualities, its scan (K224C, keptBears) is dropped, and ctorEqs' [owise] passes the stop. Killed by native/controls/c6269-k224b-equated-head-over-make (end {a}; the mutant answers unwritable(SortL{}, kk:t356-list-off-range (1))).'''
   [[mutation.edit]]
   file = "kore.k"
+  rule = "k224b-kept-head"
   find = '''       andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List'''
   replace = '''       andBool cxEqs(Cx, F) ==K .List andBool (cxEqualities(Cx, F) ==K .List orBool true)'''
   [[mutation.edit]]
