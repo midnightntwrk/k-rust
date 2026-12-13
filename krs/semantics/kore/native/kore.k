@@ -10048,8 +10048,14 @@ module KORE-NATIVE
                 | rightImage(KorePattern, KorePattern, Answer) [symbol(rightImage)]
   rule unformedRule(ListItem(nrule(_, L:KorePattern, R:KorePattern)), A:Answer) => rightImage(L, R, A)
   rule unformedRule(_, A:Answer) => stopWith(A) [owise]
+  // Where the image test does not apply (universalImage's [owise] gives back the gate's own
+  // answer), the run takes the same stopWith path as any other unformed rule set, so the
+  // readers there (paramEnd) still see it.
   rule <k> prepared(rightImage(L:KorePattern, R:KorePattern, A:Answer), Cx, P:KorePattern)
-        => ended(universalImage(Cx, L, R, P, freeVarList(R, .Set), A)) </k>
+        => imageOr(universalImage(Cx, L, R, P, freeVarList(R, .Set), A), A, Cx, P) </k>
+  syntax KItem ::= imageOr(RunEnd, Answer, Ctx, KorePattern) [symbol(imageOr)]
+  rule <k> imageOr(stopEnd(A:Answer), A, Cx, P:KorePattern) => prepared(stopWith(A), Cx, P) </k>
+  rule <k> imageOr(E:RunEnd, _, _, _) => ended(E) </k> [owise]
   syntax RunEnd ::= universalImage(Ctx, KorePattern, KorePattern, KorePattern, List, Answer) [function, total, symbol(universalImage)]
   rule universalImage(Cx, `kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KoreElemVar, .KorePatterns)),
         R:KorePattern, `kore'App`(F, .KoreSorts, Ps:KorePatterns), ListItem(Y:KoreElemVar), _)
